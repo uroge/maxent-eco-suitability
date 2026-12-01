@@ -43,7 +43,7 @@ const StaticResultMap: React.FC<{
       <div
         ref={containerRef}
         aria-label="Suitability and occurrence map preview"
-        className="absolute inset-0"
+        className="absolute inset-0 h-full w-full"
       />
       {state.status === 'loading' ? (
         <BrandedLoading
