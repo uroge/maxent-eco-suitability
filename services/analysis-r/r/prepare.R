@@ -161,6 +161,8 @@ warp_job <- function(source, grid, target) {
       "-co", "BIGTIFF=IF_SAFER",
       "-ovr", "NONE",
       "-wm", "128",
+      "-s_srs", terra::crs(source$raster),
+      "-t_srs", terra::crs(grid),
       "-te", number(extent[[1L]]), number(extent[[3L]]), number(extent[[2L]]), number(extent[[4L]]),
       "-ts", terra::ncol(grid), terra::nrow(grid),
       "-r", resampling_method(source, grid),
@@ -189,23 +191,53 @@ placement_job <- function(source, grid, target) {
   crop_job(source$path, target, window, source$datasetId)
 }
 
+# Short name of a CRS for messages.
+crs_label <- function(crs) {
+  reference <- sf::st_crs(crs)
+  if (!is.na(reference$epsg)) return(sprintf("EPSG:%d", reference$epsg))
+  name <- reference$Name
+  if (is.null(name) || is.na(name) || !nzchar(name)) "a custom CRS" else substr(name, 1L, 60L)
+}
+
+# Locations in the CRS of the grid. Those that cannot be transformed have no finite coordinates and
+# count as uncovered.
+place_occurrences <- function(coordinates, from, to) {
+  if (same_crs(from, to)) return(coordinates)
+  suppressWarnings(terra::project(coordinates, from = from, to = to))
+}
+
 alignment_actions <- function(sources, template) {
   resampled <- Filter(function(source) !is_aligned(source$raster, template), sources)
   lapply(resampled, function(source) {
     before <- terra::res(source$raster)
     after <- terra::res(template)
+    method <- switch(
+      resampling_method(source, template),
+      average = "averages",
+      bilinear = "interpolation",
+      mode = "the most common class",
+      near = "the nearest class"
+    )
+    if (!same_crs(terra::crs(source$raster), terra::crs(template))) {
+      return(preparation_action(
+        "predictor-reprojected",
+        sprintf(
+          "%s was reprojected from %s to %s with %s.",
+          source$name,
+          crs_label(terra::crs(source$raster)),
+          crs_label(terra::crs(template)),
+          method
+        ),
+        source$datasetId,
+        changes_values = TRUE
+      ))
+    }
     preparation_action(
       "predictor-resampled",
       sprintf(
         "%s was placed on the shared grid with %s, from %s × %s to %s × %s CRS units.",
         source$name,
-        switch(
-          resampling_method(source, template),
-          average = "averages",
-          bilinear = "interpolation",
-          mode = "the most common class",
-          near = "the nearest class"
-        ),
+        method,
         format(signif(before[[1L]], 4)),
         format(signif(before[[2L]], 4)),
         format(signif(after[[1L]], 4)),
@@ -276,7 +308,11 @@ prepare_stack <- function(sources, configuration, coordinates, crs, workspace) {
   dir.create(directory, recursive = TRUE, showWarnings = FALSE, mode = "0700")
   dataset_ids <- vapply(sources, `[[`, character(1), "datasetId")
   template <- shared_template(sources)
-  area <- resolve_study_area(configuration, coordinates, crs, template)
+  grid_crs <- terra::crs(template)
+  placed <- place_occurrences(coordinates, crs, grid_crs)
+  usable <- is.finite(placed[, 1L]) & is.finite(placed[, 2L])
+  if (!any(usable)) abort_validation("OCCURRENCE_CRS_INCOMPATIBLE")
+  area <- resolve_study_area(configuration, coordinates[usable, , drop = FALSE], crs, template)
   window <- study_area_window(template, area$polygon)
   if (is.null(window)) abort_validation("STUDY_AREA_EMPTY")
   factor <- coarsening_factor(window$columns, window$rows, length(sources))
@@ -297,6 +333,12 @@ prepare_stack <- function(sources, configuration, coordinates, crs, workspace) {
   }
 
   actions <- alignment_actions(sources, template)
+  if (!same_crs(crs, grid_crs)) {
+    actions <- c(actions, list(preparation_action(
+      "occurrences-reprojected",
+      sprintf("Occurrences were transformed from %s to %s.", crs_label(crs), crs_label(grid_crs))
+    )))
+  }
   if (factor > 1L) {
     resolution <- terra::res(template)
     actions <- c(actions, list(preparation_action(
@@ -313,6 +355,7 @@ prepare_stack <- function(sources, configuration, coordinates, crs, workspace) {
     )))
   }
   trimmed <- vapply(sources, function(source) {
+    if (!same_crs(terra::crs(source$raster), grid_crs)) return(FALSE)
     terra::ncol(source$raster) * terra::res(source$raster)[[1L]] > terra::ncol(template) * terra::res(template)[[1L]] * 1.001 ||
       terra::nrow(source$raster) * terra::res(source$raster)[[2L]] > terra::nrow(template) * terra::res(template)[[2L]] * 1.001
   }, logical(1))
@@ -352,6 +395,8 @@ prepare_stack <- function(sources, configuration, coordinates, crs, workspace) {
     rasters = rasters,
     stack = combined$stack,
     validCells = combined$validCells,
+    coordinates = placed,
+    crs = grid_crs,
     area = area,
     factor = factor,
     actions = actions

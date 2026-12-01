@@ -397,7 +397,7 @@ expect_code(
     coordinates,
     workspace
   ),
-  "PREDICTOR_CRS_INCOMPATIBLE"
+  "PREDICTOR_COVERAGE_INSUFFICIENT"
 )
 
 csv_profile <- profile_tabular_occurrence(csv_path, "csv")

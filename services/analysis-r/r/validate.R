@@ -297,27 +297,22 @@ open_predictor_sources <- function(datasets, files_by_dataset, predictors) {
   })
 }
 
-# Every predictor must use the CRS of the occurrences.
-assert_compatible_sources <- function(sources, occurrence_crs) {
-  occurrence_reference <- sf::st_crs(occurrence_crs)
+assert_known_crs <- function(sources, occurrence_crs) {
   for (source in sources) {
     if (identical(terra::crs(source$raster), "")) {
       abort_validation("PREDICTOR_CRS_INCOMPATIBLE", source$datasetId)
     }
-    raster_crs <- sf::st_crs(terra::crs(source$raster))
-    if (is.na(raster_crs) || is.na(occurrence_reference) || !isTRUE(raster_crs == occurrence_reference)) {
-      abort_validation("PREDICTOR_CRS_INCOMPATIBLE", source$datasetId)
-    }
   }
+  if (is.na(sf::st_crs(occurrence_crs))) abort_validation("OCCURRENCE_CRS_MISSING")
 }
 
 validate_predictors <- function(datasets, files_by_dataset, configuration, occurrence_crs, coordinates, workspace) {
   predictors <- configuration$predictors
   policy <- input_validation_policy(configuration)
   sources <- open_predictor_sources(datasets, files_by_dataset, predictors)
-  assert_compatible_sources(sources, occurrence_crs)
+  assert_known_crs(sources, occurrence_crs)
   prepared <- prepare_stack(sources, configuration, coordinates, occurrence_crs, workspace)
-  occurrence_values <- extract_raster_values(prepared$stack, coordinates)
+  occurrence_values <- extract_raster_values(prepared$stack, prepared$coordinates)
   coverage <- rowSums(is.finite(as.matrix(occurrence_values))) == length(predictors)
   if (any(!coverage) && identical(policy$coveragePolicy, "require-all")) {
     abort_validation("PREDICTOR_COVERAGE_INSUFFICIENT")
@@ -386,7 +381,7 @@ validate_run <- function(request, capabilities, workspace, emit, capability_path
   datasets <- stats::setNames(manifest$datasets, vapply(manifest$datasets, function(dataset) dataset$dataset$id, character(1)))
   prepared <- validate_predictors(datasets, files_by_dataset, configuration, records$crs, coordinates, workspace)
   coverage <- prepared$coverage
-  coordinates <- coordinates[coverage, , drop = FALSE]
+  coordinates <- prepared$coordinates[coverage, , drop = FALSE]
   if (nrow(coordinates) < 10L) abort_validation("OCCURRENCE_MINIMUM_NOT_MET")
   if (identical(configuration$validation$method, "train-test-split")) {
     evaluation <- floor(nrow(coordinates) * configuration$validation$testFraction)
@@ -410,7 +405,7 @@ validate_run <- function(request, capabilities, workspace, emit, capability_path
       factor = prepared$factor
     ),
     coordinates = coordinates,
-    occurrenceCrs = records$crs,
+    occurrenceCrs = prepared$crs,
     rasters = prepared$rasters,
     stack = prepared$stack,
     configuration = configuration,
