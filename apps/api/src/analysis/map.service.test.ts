@@ -327,4 +327,85 @@ describe('MapService', () => {
     ).rejects.toMatchObject({ statusCode: 404 });
     expect(request).not.toHaveBeenCalled();
   });
+
+  const withRasters = (
+    rasters: Array<Record<string, unknown>>,
+    profileBounds: number[],
+  ) =>
+    new MapService(
+      {
+        findOwned: vi.fn().mockResolvedValue({
+          ...analysis,
+          mapAssets: rasters.map((published, index) => ({
+            ...analysis.mapAssets[0],
+            id: `ml_${String(index).repeat(32)}`,
+            raster: { ...raster, ...published },
+          })),
+          inputProfile: { rasters: [{ bounds: profileBounds }] },
+        }),
+      } as never,
+      {} as never,
+      config as never,
+    );
+
+  const suitabilityTile = (
+    service: MapService,
+    z: number,
+    x: number,
+    y: number,
+  ) =>
+    service.tile(
+      principal,
+      analysisId,
+      `ar_${'4'.padStart(32, '0')}`,
+      z,
+      x,
+      y,
+      undefined,
+    );
+
+  it('uses the published geographic bounds when the inputs covered a larger area', async () => {
+    const request = vi.fn();
+    vi.stubGlobal('fetch', request);
+    const service = withRasters(
+      [{ geographicBounds: [5, 43, 16, 49] }],
+      [-180, -60, 180, 90],
+    );
+    const { bounds } = await service.capabilities(principal, analysisId);
+    expect(bounds).toEqual([5, 43, 16, 49]);
+    await suitabilityTile(service, 6, 10, 22);
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('serves tiles for a projected result by its geographic bounds', async () => {
+    const request = vi
+      .fn()
+      .mockImplementation(async () => new Response(Uint8Array.of(1)));
+    vi.stubGlobal('fetch', request);
+    const service = withRasters(
+      [
+        {
+          crs: 'EPSG:3035',
+          bounds: [4_000_000, 2_500_000, 4_500_000, 2_900_000],
+          geographicBounds: [8, 45, 15, 49],
+        },
+      ],
+      [4_000_000, 2_500_000, 4_500_000, 2_900_000],
+    );
+    const { bounds } = await service.capabilities(principal, analysisId);
+    expect(bounds).toEqual([8, 45, 15, 49]);
+    await suitabilityTile(service, 5, 16, 11);
+    expect(request).toHaveBeenCalledOnce();
+  });
+
+  it('does not hide tiles of an older projected result without geographic bounds', async () => {
+    const request = vi
+      .fn()
+      .mockImplementation(async () => new Response(Uint8Array.of(1)));
+    vi.stubGlobal('fetch', request);
+    const projected = [4_000_000, 2_500_000, 4_500_000, 2_900_000];
+    const service = withRasters([{ bounds: projected }], projected);
+    await suitabilityTile(service, 5, 16, 11);
+    expect(request).toHaveBeenCalledOnce();
+  });
 });

@@ -26,6 +26,32 @@ raster_value_summary <- function(raster) {
   )
 }
 
+# West, south, east, and north in EPSG:4326, or NULL when the raster cannot be placed.
+geographic_bounds <- function(raster) {
+  extent <- terra::ext(raster)
+  if (!isTRUE(sf::st_crs(terra::crs(raster)) == sf::st_crs(4326))) {
+    extent <- tryCatch(
+      terra::ext(terra::project(
+        terra::densify(terra::as.polygons(extent, crs = terra::crs(raster)), max(terra::res(raster)) * 8),
+        "EPSG:4326"
+      )),
+      error = function(error) NULL
+    )
+    if (is.null(extent)) return(NULL)
+  }
+  values <- as.vector(extent)
+  bounds <- c(
+    max(-180, values[[1L]]),
+    max(-90, values[[3L]]),
+    min(180, values[[2L]]),
+    min(90, values[[4L]])
+  )
+  if (any(!is.finite(bounds)) || bounds[[1L]] >= bounds[[3L]] || bounds[[2L]] >= bounds[[4L]]) {
+    return(NULL)
+  }
+  unname(as.list(bounds))
+}
+
 gdal_cog_info <- function(path) {
   output <- tryCatch(
     system2("gdalinfo", c("-json", path), stdout = TRUE, stderr = TRUE),
@@ -66,7 +92,7 @@ verify_cog <- function(path, minimum = -Inf, maximum = Inf) {
   ) {
     abort_model("MODEL_ARTIFACT_GENERATION_FAILED")
   }
-  list(
+  receipt <- list(
     cog = TRUE,
     overviewCount = overview_count,
     compression = compression,
@@ -81,6 +107,8 @@ verify_cog <- function(path, minimum = -Inf, maximum = Inf) {
     minimum = values$minimum,
     maximum = values$maximum
   )
+  receipt$geographicBounds <- geographic_bounds(raster)
+  receipt
 }
 
 write_verified_cog <- function(raster, path, datatype, nodata, resampling, minimum = -Inf, maximum = Inf) {

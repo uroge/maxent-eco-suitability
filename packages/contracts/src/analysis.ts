@@ -1313,6 +1313,19 @@ export const rGeneratedArtifactSchema = z
 
 export type RGeneratedArtifact = z.infer<typeof rGeneratedArtifactSchema>;
 
+export const geographicBoundsSchema = z
+  .tuple([
+    z.number().min(-180).max(180),
+    z.number().min(-90).max(90),
+    z.number().min(-180).max(180),
+    z.number().min(-90).max(90),
+  ])
+  .refine(([west, south, east, north]) => west < east && south < north, {
+    message: 'Geographic bounds must enclose an area.',
+  });
+
+export type GeographicBounds = z.infer<typeof geographicBoundsSchema>;
+
 export const rCogValidationSchema = z
   .object({
     cog: z.literal(true),
@@ -1326,6 +1339,8 @@ export const rCogValidationSchema = z
       z.number().finite(),
       z.number().finite(),
     ]),
+    // West, south, east, and north in EPSG:4326. Results published before this field omit it.
+    geographicBounds: geographicBoundsSchema.optional(),
     resolution: z.tuple([z.number().finite().positive(), z.number().finite().positive()]),
     width: z.number().int().positive(),
     height: z.number().int().positive(),
