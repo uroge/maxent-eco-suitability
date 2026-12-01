@@ -12,7 +12,8 @@
     "lint:fix": "eslint . --fix",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run --config vitest.config.mts",
-    "test:e2e:contract": "playwright test --config playwright.contract.config.ts"
+    "test:e2e:contract": "playwright test --config playwright.contract.config.ts",
+    "test:e2e:contract:stub": "E2E_CLERK_STUB=1 playwright test --config playwright.contract.config.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "7.6.5",

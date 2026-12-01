@@ -3,16 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createExplorationAreaStore } from './exploration-area';
 import { ThresholdControls } from './ThresholdControls';
 
-const { summary, workers, installOverlay, api } = vi.hoisted(() => ({
+const { summary, workers, installOverlay, api, requestWindow } = vi.hoisted(() => ({
   summary: vi.fn(),
   workers: [] as { close: () => void }[],
   installOverlay: vi.fn(),
-  api: {
-    request: async () =>
-      new Response(new Uint8Array([1]), {
-        headers: { 'content-type': 'application/octet-stream' },
-      }),
-  },
+  ...(() => {
+    const requestWindow = vi.fn();
+    return { requestWindow, api: { request: requestWindow } };
+  })(),
 }));
 
 vi.mock('../analysis/api', () => ({ useAnalysisApi: () => api }));
@@ -79,6 +77,12 @@ describe('threshold controls recovery', () => {
         public disconnect(): void {}
       }
     );
+    requestWindow.mockImplementation(
+      async () =>
+        new Response(new Uint8Array([1]), {
+          headers: { 'content-type': 'application/octet-stream' },
+        })
+    );
     installOverlay.mockImplementation(async () => ({ dispose: vi.fn(), setCutoff: vi.fn() }));
   });
 
@@ -133,5 +137,41 @@ describe('threshold controls recovery', () => {
     expect(screen.getByText(/Estimated overlay from reduced-resolution data/)).toBeTruthy();
     act(() => onEstimated(false));
     expect(screen.queryByText(/Estimated overlay/)).toBeNull();
+  });
+
+  it('cancels downloads and releases the worker and overlay when the panel closes', async () => {
+    const dispose = vi.fn();
+    installOverlay.mockImplementation(async () => ({ dispose, setCutoff: vi.fn() }));
+    let signal: AbortSignal | undefined;
+    requestWindow.mockImplementation(
+      (_path: string, options: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          signal = options.signal!;
+          signal.addEventListener('abort', () => reject(signal!.reason));
+        })
+    );
+    const { unmount } = setup();
+    await waitFor(() => expect(signal).toBeDefined());
+    await waitFor(() => expect(installOverlay).toHaveBeenCalledOnce());
+    unmount();
+    expect(signal!.aborted).toBe(true);
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(workers[0]!.close).toHaveBeenCalledOnce();
+  });
+
+  it('removes an overlay that finishes installing after the panel closes', async () => {
+    summary.mockResolvedValue({ valid: 4, qualifying: 1, sum: 2, estimated: false });
+    const dispose = vi.fn();
+    let finish: (layer: unknown) => void = () => undefined;
+    installOverlay.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      })
+    );
+    const { unmount } = setup();
+    await waitFor(() => expect(installOverlay).toHaveBeenCalledOnce());
+    unmount();
+    finish({ dispose, setCutoff: vi.fn() });
+    await waitFor(() => expect(dispose).toHaveBeenCalledOnce());
   });
 });

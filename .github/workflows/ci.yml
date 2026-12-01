@@ -54,6 +54,8 @@ jobs:
           format: table
           severity: CRITICAL,HIGH
           ignore-unfixed: true
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm --filter @ecosuitability/web test:e2e:contract:stub
       - id: clerk-e2e
         env:
           CLERK_TEST_PUBLISHABLE_KEY: ${{ secrets.CLERK_TEST_PUBLISHABLE_KEY }}
@@ -64,7 +66,5 @@ jobs:
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
           fi
-      - if: steps.clerk-e2e.outputs.enabled == 'true'
-        run: pnpm exec playwright install --with-deps chromium
       - if: steps.clerk-e2e.outputs.enabled == 'true'
         run: pnpm test:e2e

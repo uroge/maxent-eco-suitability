@@ -68,7 +68,15 @@ The public Playwright smoke test runs with the root `pnpm test:e2e` command. The
 pnpm --filter @ecosuitability/web test:e2e:contract
 ```
 
-It requires these CI or shell-provided values and never commits them:
+CI runs the same suite without Clerk. The stub replaces Clerk only in `next dev`, so it cannot affect a production build:
+
+```sh
+pnpm --filter @ecosuitability/web test:e2e:contract:stub
+```
+
+Set `E2E_WEB_PORT` when port 3000 is in use. Next.js allows one development server per checkout, so stop `pnpm dev` first.
+
+The suite with real Clerk authentication requires these CI or shell-provided values and never commits them:
 
 ```text
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY

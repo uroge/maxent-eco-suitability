@@ -47,7 +47,7 @@ const state = {
 };
 
 const cors = {
-  'Access-Control-Allow-Origin': 'http://127.0.0.1:3000',
+  'Access-Control-Allow-Origin': `http://127.0.0.1:${process.env.E2E_WEB_PORT ?? 3000}`,
   'Access-Control-Allow-Headers': 'Authorization, Content-Type, Idempotency-Key',
   'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
   'Access-Control-Expose-Headers': 'ETag, Content-Disposition',

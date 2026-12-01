@@ -4,16 +4,18 @@ import { clerk, setupClerkTestingToken } from '@clerk/testing/playwright';
 const analysisId = 'an_0123456789abcdef0123456789abcdef';
 
 test('completes the authenticated analysis workflow against the contract API', async ({ page }) => {
-  await setupClerkTestingToken({ page });
-  await page.goto('/sign-in');
-  await clerk.signIn({
-    page,
-    signInParams: {
-      strategy: 'password',
-      identifier: process.env.E2E_CLERK_USER_EMAIL!,
-      password: process.env.E2E_CLERK_USER_PASSWORD!,
-    },
-  });
+  if (process.env.E2E_CLERK_STUB !== '1') {
+    await setupClerkTestingToken({ page });
+    await page.goto('/sign-in');
+    await clerk.signIn({
+      page,
+      signInParams: {
+        strategy: 'password',
+        identifier: process.env.E2E_CLERK_USER_EMAIL!,
+        password: process.env.E2E_CLERK_USER_PASSWORD!,
+      },
+    });
+  }
 
   await page.goto('/analyses/new?example=1');
   await expect(page.getByRole('heading', { name: 'Validate source data' })).toBeVisible();
@@ -36,6 +38,10 @@ test('completes the authenticated analysis workflow against the contract API', a
   await expect(page.getByRole('heading', { name: 'Lynx lynx' })).toBeVisible();
   await expect(page.getByText('Mean AUC')).toBeVisible();
   await expect(page.getByLabel('Suitability and occurrence map preview')).toBeVisible();
+  // MapLibre's stylesheet overrides the container's position, which can collapse its height.
+  await expect
+    .poll(async () => (await page.locator('.maplibregl-map').boundingBox())?.height ?? 0)
+    .toBeGreaterThan(200);
   await expect(page.getByText(/Worker failed to load/)).toHaveCount(0);
   await page.getByRole('link', { name: 'Explore map' }).click();
   await expect(page.getByRole('heading', { name: 'Map layers' })).toBeVisible();

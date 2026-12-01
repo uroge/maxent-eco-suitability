@@ -43,6 +43,7 @@ async function setup(options: { estimated?: (z: number) => boolean } = {}) {
   }));
   const request = vi.fn().mockResolvedValue(png);
   const onError = vi.fn();
+  const controller = new AbortController();
   const onEstimated = vi.fn();
   const overlay = await installSuitabilityOverlay(
     map as unknown as MapLibreMap,
@@ -50,7 +51,7 @@ async function setup(options: { estimated?: (z: number) => boolean } = {}) {
     0.5,
     loadWindow as never,
     { request } as never,
-    new AbortController().signal,
+    controller.signal,
     onError,
     onEstimated
   );
@@ -63,7 +64,19 @@ async function setup(options: { estimated?: (z: number) => boolean } = {}) {
     Object.assign(view, { zoom, pitch });
     listeners.get('moveend')!();
   };
-  return { overlay, load, move, onEstimated, layers, sources, listeners, setTiles, request };
+  return {
+    overlay,
+    load,
+    move,
+    onEstimated,
+    layers,
+    sources,
+    listeners,
+    setTiles,
+    request,
+    onError,
+    controller,
+  };
 }
 
 describe('suitability overlay resolution', () => {
@@ -94,5 +107,46 @@ describe('suitability overlay resolution', () => {
     await load(6);
     const { color } = request.mock.calls[0]![1] as { color: number };
     expect([...new Uint8Array(Uint32Array.of(color).buffer)]).toEqual([10, 20, 30, 180]);
+  });
+
+  it('draws each tile for the cutoff in its URL and changes tiles only for a new cutoff', async () => {
+    const { overlay, load, layers, sources, setTiles, request } = await setup();
+    expect([...layers]).toEqual(['exploratory-suitability']);
+    expect([...sources.keys()]).toEqual(['exploratory-suitability']);
+    expect((await load(6)).data).toBe(png);
+    expect(request).toHaveBeenCalledWith('mask', expect.objectContaining({ cutoff: 0.5 }));
+    overlay.setCutoff(0.5);
+    expect(setTiles).not.toHaveBeenCalled();
+    overlay.setCutoff(0.75);
+    expect(setTiles).toHaveBeenCalledOnce();
+    expect(setTiles.mock.calls[0]![0][0]).toContain('cutoff=0.75');
+  });
+
+  it('reports a failed tile and draws it empty', async () => {
+    const { load, request, onError } = await setup();
+    request.mockRejectedValueOnce(new Error('unavailable'));
+    const { data } = await load(6);
+    expect([...new Uint8Array(data).slice(1, 4)]).toEqual([0x50, 0x4e, 0x47]);
+    expect(onError).toHaveBeenCalledOnce();
+  });
+
+  it('cancels quietly when the tile or the whole overlay is aborted', async () => {
+    const { load, onError, controller } = await setup();
+    const abort = new AbortController();
+    const cancelled = load(6, abort);
+    abort.abort();
+    await expect(cancelled).rejects.toMatchObject({ name: 'AbortError' });
+    const pending = load(6);
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it('removes its layer, source, protocol, and listener when disposed', async () => {
+    const { overlay, layers, sources, listeners } = await setup();
+    expect(protocols.size).toBe(1);
+    overlay.dispose();
+    expect(layers.size + sources.size + protocols.size + listeners.size).toBe(0);
+    overlay.dispose();
   });
 });
