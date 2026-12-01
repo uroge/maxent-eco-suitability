@@ -1,0 +1,135 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useForm } from 'react-hook-form';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  analysisConfigurationSchema,
+  type AnalysisConfiguration,
+  type AnalysisInputProfile,
+} from '@ecosuitability/contracts';
+import type { ConfigurationFormInput } from './configuration-form-model';
+import { StudyAreaFields } from './StudyAreaFields';
+import { studyAreaPreview } from './study-area-model';
+
+const feature = (longitude: number, latitude: number) => ({
+  type: 'Feature',
+  geometry: { type: 'Point', coordinates: [longitude, latitude] },
+  properties: {},
+});
+
+const raster = (bounds: [number, number, number, number], resolution = 1 / 24) => ({
+  datasetId: 'ds_0123456789abcdef0123456789abcdef',
+  crs: 'EPSG:4326',
+  bounds,
+  width: Math.round((bounds[2] - bounds[0]) / resolution),
+  height: Math.round((bounds[3] - bounds[1]) / resolution),
+  resolution: [resolution, resolution],
+  bandCount: 1,
+  nodata: null,
+  alignedToReference: true,
+});
+
+const profileWith = (...rasters: ReturnType<typeof raster>[]) =>
+  ({
+    rasters,
+    spatialPreview: {
+      type: 'FeatureCollection',
+      features: [feature(6.3, 45.04), feature(14.67, 46.83), feature(12.5, 47.17)],
+    },
+  }) as unknown as AnalysisInputProfile;
+
+const global = raster([-180, -60, 180, 90]);
+
+const Harness: React.FC<{ profile: AnalysisInputProfile; onSave: (value: unknown) => void }> = ({
+  profile,
+  onSave,
+}) => {
+  const form = useForm<ConfigurationFormInput, unknown, AnalysisConfiguration>({
+    resolver: zodResolver(analysisConfigurationSchema),
+    defaultValues: {
+      schemaVersion: 1,
+      speciesName: 'Species',
+      occurrence: { format: 'geojson' },
+      predictors: [
+        {
+          datasetId: 'ds_0123456789abcdef0123456789abcdef',
+          variableName: 'a',
+          type: 'continuous',
+        },
+      ],
+      studyArea: { strategy: 'automatic' },
+      visualization: { terrain: null },
+      seed: 1,
+    },
+  });
+  return (
+    <form onSubmit={form.handleSubmit((value) => onSave(value.studyArea))}>
+      <StudyAreaFields form={form} profile={profile} />
+      <button type="submit">Save</button>
+    </form>
+  );
+};
+
+describe('study area fields', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        public observe(): void {}
+        public unobserve(): void {}
+        public disconnect(): void {}
+      }
+    );
+  });
+
+  afterEach(cleanup);
+
+  it('shows the automatic area and lets the user set a buffer', async () => {
+    const save = vi.fn();
+    render(<Harness profile={profileWith(global)} onSave={save} />);
+    expect(screen.getByText(/within 169 km of the occurrence area/)).toBeTruthy();
+    expect(document.querySelector('[data-study-area]')).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('radio', { name: /my own buffer/ }));
+    const buffer = await screen.findByLabelText<HTMLInputElement>('Buffer in kilometres');
+    expect(buffer.value).toBe('169');
+    fireEvent.change(buffer, { target: { value: '400' } });
+    expect(await screen.findByText(/within 400 km/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledWith({ strategy: 'occurrence-buffer', bufferKm: 400 })
+    );
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Everything the predictors share' }));
+    expect(await screen.findByText(/The whole shared area/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(save).toHaveBeenLastCalledWith({ strategy: 'predictor-intersection' })
+    );
+  });
+
+  it('rejects a buffer outside the supported range', async () => {
+    const save = vi.fn();
+    render(<Harness profile={profileWith(global)} onSave={save} />);
+    fireEvent.click(screen.getByRole('radio', { name: /my own buffer/ }));
+    fireEvent.change(await screen.findByLabelText('Buffer in kilometres'), {
+      target: { value: '5000' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Enter a buffer from 10 to 2,000 km.')).toBeTruthy();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('explains that a projected study area is calculated by preflight', () => {
+    render(<Harness profile={profileWith(raster([4e6, 2e6, 5e6, 3e6], 1000))} onSave={vi.fn()} />);
+    expect(screen.getByText(/Preflight calculates it for every CRS/)).toBeTruthy();
+  });
+
+  it('keeps inputs that already fit the occurrences', () => {
+    const preview = studyAreaPreview(profileWith(raster([5, 44, 16, 48])), {
+      strategy: 'automatic',
+    });
+    expect(preview?.area).toBeNull();
+    expect(preview?.cells).toBe(264 * 96);
+  });
+});

@@ -363,6 +363,9 @@ validation_failure_message <- function(code) {
     PREDICTOR_CRS_INCOMPATIBLE = "Occurrence and predictor coordinate reference systems are incompatible.",
     PREDICTOR_COVERAGE_INSUFFICIENT = "Predictor coverage is incomplete at occurrence locations.",
     OCCURRENCE_COVERAGE_THRESHOLD_NOT_MET = "Occurrence coverage is below the configured threshold.",
+    STUDY_AREA_EMPTY = "The study area contains no cells with data in every predictor.",
+    STUDY_AREA_UNSUPPORTED = "The occurrences are too far apart for a buffer. Use the area shared by every predictor.",
+    INPUT_RESOURCE_LIMIT_EXCEEDED = "The input exceeds the supported size.",
     BACKGROUND_CAPACITY_INSUFFICIENT = "The requested background-point count exceeds the usable predictor cells. Reduce the background-point count."
   )
   if (!is.null(messages[[code]])) messages[[code]] else sprintf("Scientific validation failed: %s.", code)

@@ -190,6 +190,9 @@ importers:
       '@ecosuitability/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@ecosuitability/geo-utils':
+        specifier: workspace:*
+        version: link:../../packages/geo-utils
       '@ecosuitability/ui':
         specifier: workspace:*
         version: link:../../packages/ui

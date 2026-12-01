@@ -376,7 +376,7 @@ write_json_artifact <- function(value, path) {
 
 execute_model <- function(validated, workspace, emit, candidate_completed_at = NULL) {
   configuration <- validated$configuration
-  stack <- terra::rast(validated$rasters)
+  stack <- if (is.null(validated$stack)) terra::rast(validated$rasters) else validated$stack
   predictor_names <- vapply(
     configuration$predictors,
     function(predictor) predictor$variableName,

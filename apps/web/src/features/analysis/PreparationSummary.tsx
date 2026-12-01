@@ -39,7 +39,9 @@ export const PreparationSummary: React.FC<PreparationSummaryProps> = ({ preparat
         <div>
           <dt className="text-muted-foreground">Study area</dt>
           <dd>
-            {strategyLabels[studyArea.strategy]}
+            {studyArea.bufferKm || studyArea.strategy !== 'automatic'
+              ? strategyLabels[studyArea.strategy]
+              : strategyLabels['predictor-intersection']}
             {studyArea.bufferKm ? `, ${Math.round(studyArea.bufferKm)} km buffer` : ''}
           </dd>
         </div>

@@ -114,7 +114,7 @@ export const createDefaultConfiguration = (
       variableName: variableName(entry.files[0]?.originalName ?? '', index),
       type: 'continuous',
     })),
-    studyArea: { strategy: 'predictor-intersection' },
+    studyArea: { strategy: 'automatic' },
     inputValidation: {
       coordinatePolicy: 'reject-all',
       coveragePolicy: 'require-all',

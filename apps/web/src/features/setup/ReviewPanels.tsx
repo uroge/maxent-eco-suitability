@@ -7,6 +7,7 @@ import type {
 } from '@ecosuitability/contracts';
 import { Alert, Badge, Button, Card, Progress, InfoHelp } from '@ecosuitability/ui';
 import { analysisHelp } from '../analysis/analysis-help';
+import { studyAreaLabel } from './study-area-labels';
 import { PreparationSummary } from '../analysis/PreparationSummary';
 
 const list = (values: string[]): string => values.join(', ') || 'None';
@@ -117,7 +118,7 @@ export const ReviewSummaryPanels: React.FC<ReviewSummaryPanelsProps> = ({
               <dt className="text-muted-foreground">
                 Study area <InfoHelp label="Study area">{analysisHelp.studyArea}</InfoHelp>
               </dt>
-              <dd>Predictor intersection</dd>
+              <dd>{studyAreaLabel(config.studyArea)}</dd>
             </div>
             <div>
               <dt className="text-muted-foreground">

@@ -19,3 +19,5 @@ export function geodesicDistanceMetres(
 
   return 2 * earthRadiusMetres * Math.asin(Math.sqrt(haversine));
 }
+
+export * from './occurrence-area';

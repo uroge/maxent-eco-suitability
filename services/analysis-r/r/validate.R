@@ -274,59 +274,48 @@ extract_geotiff_archive <- function(path, workspace, index) {
   target
 }
 
-valid_study_area_cells <- function(rasters) {
-  stack <- terra::rast(rasters)
-  block_plan <- terra::blocks(stack)
-  predictor_count <- terra::nlyr(stack)
-  valid_cells <- 0
-  terra::readStart(stack)
-  on.exit(terra::readStop(stack), add = TRUE)
-  for (block_index in seq_len(block_plan$n)) {
-    values <- terra::readValues(
-      stack,
-      row = block_plan$row[[block_index]],
-      nrows = block_plan$nrows[[block_index]],
-      mat = TRUE
-    )
-    if (is.null(dim(values))) {
-      values <- matrix(values, ncol = predictor_count)
+open_predictor_sources <- function(datasets, files_by_dataset, predictors) {
+  if (length(predictors) > 20L) abort_validation("INPUT_RESOURCE_LIMIT_EXCEEDED")
+  lapply(predictors, function(predictor) {
+    id <- predictor$datasetId
+    dataset <- datasets[[id]]
+    if (is.null(dataset) || !(dataset$dataset$format %in% c("geotiff", "geotiff-zip"))) {
+      abort_validation("PREDICTOR_FILE_UNREADABLE", id)
     }
-    valid_cells <- valid_cells + sum(rowSums(is.finite(values)) == predictor_count)
-  }
-  valid_cells
+    if (dataset$files[[1L]]$size > 2 * 1024^3) abort_validation("INPUT_RESOURCE_LIMIT_EXCEEDED", id)
+    path <- files_by_dataset[[id]][[1L]]
+    raster <- tryCatch(terra::rast(path), error = function(error) NULL)
+    if (is.null(raster)) abort_validation("PREDICTOR_GEOTIFF_INVALID", id)
+    if (terra::nlyr(raster) != 1L) abort_validation("PREDICTOR_LAYER_COUNT_INVALID", id)
+    list(datasetId = id, path = path, raster = raster, type = predictor$type)
+  })
 }
 
-validate_predictors <- function(datasets, files_by_dataset, configuration, occurrence_crs, coordinates) {
+# Every predictor must use one grid in the CRS of the occurrences.
+assert_compatible_sources <- function(sources, occurrence_crs) {
+  occurrence_reference <- sf::st_crs(occurrence_crs)
+  for (source in sources) {
+    if (identical(terra::crs(source$raster), "")) {
+      abort_validation("PREDICTOR_CRS_INCOMPATIBLE", source$datasetId)
+    }
+    if (!terra::compareGeom(sources[[1L]]$raster, source$raster, stopOnError = FALSE)) {
+      abort_validation("PREDICTOR_GRID_INCOMPATIBLE", source$datasetId)
+    }
+    raster_crs <- sf::st_crs(terra::crs(source$raster))
+    if (is.na(raster_crs) || is.na(occurrence_reference) || !isTRUE(raster_crs == occurrence_reference)) {
+      abort_validation("PREDICTOR_CRS_INCOMPATIBLE", source$datasetId)
+    }
+  }
+}
+
+validate_predictors <- function(datasets, files_by_dataset, configuration, occurrence_crs, coordinates, workspace) {
   predictors <- configuration$predictors
   policy <- input_validation_policy(configuration)
-  if (length(predictors) > 20L) abort_validation("INPUT_RESOURCE_LIMIT_EXCEEDED")
-  raster_list <- list()
-  occurrence_values <- list()
-  for (predictor in predictors) {
-    dataset <- datasets[[predictor$datasetId]]
-    if (is.null(dataset) || !(dataset$dataset$format %in% c("geotiff", "geotiff-zip"))) abort_validation("PREDICTOR_FILE_UNREADABLE", predictor$datasetId)
-    if (dataset$files[[1L]]$size > 2 * 1024^3) abort_validation("INPUT_RESOURCE_LIMIT_EXCEEDED", predictor$datasetId)
-    path <- files_by_dataset[[predictor$datasetId]][[1L]]
-    raster <- tryCatch(terra::rast(path), error = function(error) NULL)
-    if (is.null(raster)) abort_validation("PREDICTOR_GEOTIFF_INVALID", predictor$datasetId)
-    if (terra::nlyr(raster) != 1L) abort_validation("PREDICTOR_LAYER_COUNT_INVALID", predictor$datasetId)
-    if (terra::ncell(raster) > 100000000L) abort_validation("INPUT_RESOURCE_LIMIT_EXCEEDED", predictor$datasetId)
-    if (identical(terra::crs(raster), "")) abort_validation("PREDICTOR_CRS_INCOMPATIBLE", predictor$datasetId)
-    if (length(raster_list) > 0L && !terra::compareGeom(raster_list[[1L]], raster, stopOnError = FALSE)) abort_validation("PREDICTOR_GRID_INCOMPATIBLE", predictor$datasetId)
-    raster_crs <- sf::st_crs(terra::crs(raster))
-    occurrence_reference <- sf::st_crs(occurrence_crs)
-    if (is.na(raster_crs) || is.na(occurrence_reference) || !isTRUE(raster_crs == occurrence_reference)) {
-      abort_validation("PREDICTOR_CRS_INCOMPATIBLE", predictor$datasetId)
-    }
-    values <- extract_raster_values(raster, coordinates)[[1L]]
-    occurrence_values[[length(occurrence_values) + 1L]] <- values
-    raster_list[[length(raster_list) + 1L]] <- raster
-  }
-  if (sum(vapply(raster_list, terra::ncell, numeric(1))) > 500000000L) abort_validation("INPUT_RESOURCE_LIMIT_EXCEEDED")
-  coverage <- Reduce(
-    `&`,
-    lapply(occurrence_values, is.finite)
-  )
+  sources <- open_predictor_sources(datasets, files_by_dataset, predictors)
+  assert_compatible_sources(sources, occurrence_crs)
+  prepared <- prepare_stack(sources, configuration, coordinates, occurrence_crs, workspace)
+  occurrence_values <- extract_raster_values(prepared$stack, coordinates)
+  coverage <- rowSums(is.finite(as.matrix(occurrence_values))) == length(predictors)
   if (any(!coverage) && identical(policy$coveragePolicy, "require-all")) {
     abort_validation("PREDICTOR_COVERAGE_INSUFFICIENT")
   }
@@ -338,22 +327,22 @@ validate_predictors <- function(datasets, files_by_dataset, configuration, occur
     abort_validation("OCCURRENCE_COVERAGE_THRESHOLD_NOT_MET")
   }
   if (!any(coverage)) abort_validation("PREDICTOR_COVERAGE_INSUFFICIENT")
-  for (index in seq_along(raster_list)) {
+  for (index in seq_along(predictors)) {
     predictor <- predictors[[index]]
     values <- occurrence_values[[index]][coverage]
     if (identical(predictor$type, "categorical")) {
-      if (any(values != floor(values)) || length(unique(values)) < 2L || length(unique(values)) > 256L) abort_validation("PREDICTOR_CATEGORICAL_INVALID", predictor$datasetId)
+      if (any(values != floor(values)) || length(unique(values)) < 2L || length(unique(values)) > 256L) {
+        abort_validation("PREDICTOR_CATEGORICAL_INVALID", predictor$datasetId)
+      }
     }
   }
-  study_area_cells <- valid_study_area_cells(raster_list)
   background_point_count <- configuration$background$pointCount
-  if (!is.null(background_point_count) && study_area_cells < background_point_count) {
+  if (!is.null(background_point_count) && prepared$validCells < background_point_count) {
     abort_validation("BACKGROUND_CAPACITY_INSUFFICIENT")
   }
-  attr(raster_list, "occurrence_coverage") <- coverage
-  attr(raster_list, "coverage_percent") <- coverage_percent
-  attr(raster_list, "study_area_cells") <- study_area_cells
-  raster_list
+  prepared$coverage <- coverage
+  prepared$coveragePercent <- coverage_percent
+  prepared
 }
 
 validate_run <- function(request, capabilities, workspace, emit, capability_path = NULL) {
@@ -381,8 +370,8 @@ validate_run <- function(request, capabilities, workspace, emit, capability_path
   }
   emit_event(emit, "validating", 60L, "Validating selected predictor rasters.")
   datasets <- stats::setNames(manifest$datasets, vapply(manifest$datasets, function(dataset) dataset$dataset$id, character(1)))
-  rasters <- validate_predictors(datasets, files_by_dataset, configuration, records$crs, coordinates)
-  coverage <- attr(rasters, "occurrence_coverage")
+  prepared <- validate_predictors(datasets, files_by_dataset, configuration, records$crs, coordinates, workspace)
+  coverage <- prepared$coverage
   coordinates <- coordinates[coverage, , drop = FALSE]
   if (nrow(coordinates) < 10L) abort_validation("OCCURRENCE_MINIMUM_NOT_MET")
   if (identical(configuration$validation$method, "train-test-split")) {
@@ -392,18 +381,20 @@ validate_run <- function(request, capabilities, workspace, emit, capability_path
     abort_validation("OCCURRENCE_PARTITION_INVALID")
   }
   emit_event(emit, "validating", 90L, "Scientific input validation completed.")
-  summary <- list(acceptedOccurrences = nrow(coordinates), deduplicatedOccurrences = sum(!unique_rows), invalidCoordinateOccurrences = records$invalidCoordinateOccurrences, uncoveredOccurrences = sum(!coverage), coveragePercent = attr(rasters, "coverage_percent"), selectedPredictors = length(configuration$predictors), validatedAt = format(Sys.time(), "%Y-%m-%dT%H:%M:%OS3Z", tz = "UTC"))
+  summary <- list(acceptedOccurrences = nrow(coordinates), deduplicatedOccurrences = sum(!unique_rows), invalidCoordinateOccurrences = records$invalidCoordinateOccurrences, uncoveredOccurrences = sum(!coverage), coveragePercent = prepared$coveragePercent, selectedPredictors = length(configuration$predictors), validatedAt = format(Sys.time(), "%Y-%m-%dT%H:%M:%OS3Z", tz = "UTC"))
   list(
     summary = summary,
     preparation = preparation_report(
-      rasters[[1L]],
-      configuration$studyArea$strategy %||% "predictor-intersection",
-      attr(rasters, "study_area_cells"),
-      occurrence_actions(summary, occurrence[[1L]]$dataset$id)
+      prepared$stack,
+      prepared$area$strategy,
+      prepared$validCells,
+      c(prepared$actions, occurrence_actions(summary, occurrence[[1L]]$dataset$id)),
+      buffer_km = prepared$area$bufferKm
     ),
     coordinates = coordinates,
     occurrenceCrs = records$crs,
-    rasters = rasters,
+    rasters = prepared$rasters,
+    stack = prepared$stack,
     configuration = configuration,
     configurationFingerprint = request$configurationFingerprint,
     inputFingerprint = request$inputFingerprint

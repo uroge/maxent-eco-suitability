@@ -60,3 +60,166 @@ occurrence_actions <- function(summary, dataset_id) {
     )
   })
 }
+
+maximum_grid_cells <- 4e6
+
+maximum_grid_values <- 60e6
+
+gdal_environment <- function() {
+  c("current", GDAL_CACHEMAX = "128", GDAL_NUM_THREADS = "1", GDAL_PAM_ENABLED = "NO")
+}
+
+# Runs GDAL commands two at a time, which matches the runtime's CPU limit.
+run_gdal <- function(jobs, failure_code = "PREDICTOR_FILE_UNREADABLE") {
+  pending <- seq_along(jobs)
+  running <- list()
+  on.exit(for (job in running) job$process$kill(), add = TRUE)
+  while (length(pending) > 0L || length(running) > 0L) {
+    while (length(pending) > 0L && length(running) < 2L) {
+      job <- jobs[[pending[[1L]]]]
+      pending <- pending[-1L]
+      process <- processx::process$new(
+        job$command,
+        job$arguments,
+        stdout = NULL,
+        stderr = NULL,
+        env = gdal_environment(),
+        cleanup_tree = TRUE
+      )
+      running[[length(running) + 1L]] <- list(process = process, job = job)
+    }
+    running[[1L]]$process$wait(20)
+    finished <- vapply(running, function(item) !item$process$is_alive(), logical(1))
+    for (item in running[finished]) {
+      if (!identical(item$process$get_exit_status(), 0L) || !file.exists(item$job$target)) {
+        abort_validation(failure_code, item$job$datasetId)
+      }
+    }
+    running <- running[!finished]
+  }
+}
+
+# Copies exact cells, so values, data types, and NoData stay as they are in the source.
+crop_job <- function(source, target, window, dataset_id) {
+  list(
+    command = "gdal_translate",
+    arguments = c(
+      "-q",
+      "-of", "GTiff",
+      "-co", "TILED=YES",
+      "-co", "BIGTIFF=IF_SAFER",
+      "-srcwin", window$column, window$row, window$columns, window$rows,
+      source,
+      target
+    ),
+    target = target,
+    datasetId = dataset_id
+  )
+}
+
+# One file that holds every predictor for each cell together. A cell is either valid in every
+# predictor and inside the study area, or NoData in all of them.
+write_stack <- function(rasters, polygon, directory) {
+  sources <- terra::rast(rasters)
+  template <- terra::rast(rasters[[1L]])
+  types <- vapply(rasters, function(raster) terra::datatype(raster)[[1L]], character(1))
+  inside <- NULL
+  if (!is.null(polygon)) {
+    inside <- terra::rasterize(
+      polygon,
+      template,
+      field = 1,
+      background = 0,
+      touches = TRUE,
+      filename = file.path(directory, "study-area.tif"),
+      overwrite = TRUE,
+      wopt = list(datatype = "INT1U")
+    )
+    terra::readStart(inside)
+    on.exit(terra::readStop(inside), add = TRUE)
+  }
+  path <- file.path(directory, "stack.tif")
+  output <- terra::rast(template, nlyrs = length(rasters))
+  layer_count <- length(rasters)
+  terra::readStart(sources)
+  on.exit(terra::readStop(sources), add = TRUE)
+  blocks <- terra::writeStart(
+    output,
+    path,
+    overwrite = TRUE,
+    # Float32 cannot hold every 32-bit integer or Float64 value.
+    datatype = if (any(types %in% c("FLT8S", "INT4S", "INT4U", "INT8S", "INT8U"))) "FLT8S" else "FLT4S",
+    gdal = c("INTERLEAVE=PIXEL", "TILED=YES", "COMPRESS=NONE", "BIGTIFF=IF_SAFER"),
+    n = layer_count + 2L
+  )
+  valid_cells <- 0
+  for (block in seq_len(blocks$n)) {
+    row <- blocks$row[[block]]
+    row_count <- blocks$nrows[[block]]
+    values <- terra::readValues(sources, row = row, nrows = row_count, mat = TRUE)
+    if (is.null(dim(values))) values <- matrix(values, ncol = layer_count)
+    valid <- rowSums(is.finite(values)) == layer_count
+    if (!is.null(inside)) {
+      valid <- valid & terra::readValues(inside, row = row, nrows = row_count) == 1
+    }
+    values[!valid, ] <- NA_real_
+    valid_cells <- valid_cells + sum(valid)
+    terra::writeValues(output, as.vector(values), row, row_count)
+  }
+  terra::writeStop(output)
+  list(stack = terra::rast(path), validCells = valid_cells)
+}
+
+# Turns the source rasters into the data that validation and the model share.
+prepare_stack <- function(sources, configuration, coordinates, crs, workspace) {
+  directory <- file.path(workspace, "prepared")
+  dir.create(directory, recursive = TRUE, showWarnings = FALSE, mode = "0700")
+  template <- terra::rast(sources[[1L]]$raster)
+  area <- resolve_study_area(configuration, coordinates, crs, template)
+  window <- study_area_window(template, area$polygon)
+  if (is.null(window)) abort_validation("STUDY_AREA_EMPTY")
+  cells <- window$columns * window$rows
+  if (cells > maximum_grid_cells || cells * length(sources) > maximum_grid_values) {
+    abort_validation("INPUT_RESOURCE_LIMIT_EXCEEDED")
+  }
+  actions <- list()
+  cropped <- window$columns < terra::ncol(template) || window$rows < terra::nrow(template)
+  rasters <- lapply(sources, `[[`, "raster")
+  if (cropped) {
+    targets <- file.path(directory, sprintf("%s.tif", vapply(sources, `[[`, character(1), "datasetId")))
+    run_gdal(lapply(seq_along(sources), function(index) {
+      crop_job(sources[[index]]$path, targets[[index]], window, sources[[index]]$datasetId)
+    }))
+    rasters <- lapply(targets, terra::rast)
+    actions <- c(actions, list(preparation_action(
+      "study-area-cropped",
+      sprintf(
+        "Predictors were cropped from %s × %s to %s × %s cells around the occurrences, with a %s km buffer.",
+        format(terra::ncol(template), big.mark = ","),
+        format(terra::nrow(template), big.mark = ","),
+        format(window$columns, big.mark = ","),
+        format(window$rows, big.mark = ","),
+        format(round(area$bufferKm), big.mark = ",")
+      ),
+      vapply(sources, `[[`, character(1), "datasetId")
+    )))
+  } else if (!is.null(area$polygon)) {
+    actions <- c(actions, list(preparation_action(
+      "study-area-masked",
+      sprintf(
+        "Cells farther than %s km from the occurrence area were left out.",
+        format(round(area$bufferKm), big.mark = ",")
+      ),
+      vapply(sources, `[[`, character(1), "datasetId")
+    )))
+  }
+  combined <- write_stack(rasters, area$polygon, directory)
+  if (combined$validCells == 0) abort_validation("STUDY_AREA_EMPTY")
+  list(
+    rasters = rasters,
+    stack = combined$stack,
+    validCells = combined$validCells,
+    area = area,
+    actions = actions
+  )
+}

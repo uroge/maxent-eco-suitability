@@ -22,6 +22,7 @@ import { analysisHelp } from '../analysis/analysis-help';
 import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts';
 import { analysisKeys, useAnalysisApi } from '../analysis/api';
 import { QueryStateAlert } from '../analysis/QueryStateAlert';
+import { studyAreaLabel } from '../setup/study-area-labels';
 import { PreparationSummary } from '../analysis/PreparationSummary';
 import { ResultChart } from './ResultChart';
 import { ResultMapPreview } from './ResultMapPreview';
@@ -237,7 +238,7 @@ export const OverviewScreen: React.FC<{ analysisId: string }> = ({ analysisId })
                   <dt className="text-muted-foreground">
                     Study area <InfoHelp label="Study area">{analysisHelp.studyArea}</InfoHelp>
                   </dt>
-                  <dd>Predictor intersection</dd>
+                  <dd>{studyAreaLabel(value.configuration.studyArea)}</dd>
                 </div>
                 <div>
                   <dt className="text-muted-foreground">

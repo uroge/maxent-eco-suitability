@@ -604,6 +604,19 @@ const identifierSchema = z
 
 const featureClassSchema = z.enum(['linear', 'quadratic', 'product', 'hinge', 'threshold']);
 
+export const studyAreaConfigurationSchema = z.discriminatedUnion('strategy', [
+  z.object({ strategy: z.literal('predictor-intersection') }).strict(),
+  z.object({ strategy: z.literal('automatic') }).strict(),
+  z
+    .object({
+      strategy: z.literal('occurrence-buffer'),
+      bufferKm: z.number().finite().min(10).max(2000),
+    })
+    .strict(),
+]);
+
+export type StudyAreaConfiguration = z.infer<typeof studyAreaConfigurationSchema>;
+
 export const analysisConfigurationSchema = z
   .object({
     schemaVersion: z.literal(1),
@@ -649,10 +662,7 @@ export const analysisConfigurationSchema = z
           .strict()
       )
       .min(1),
-    studyArea: z
-      .object({ strategy: z.literal('predictor-intersection') })
-      .strict()
-      .default({ strategy: 'predictor-intersection' }),
+    studyArea: studyAreaConfigurationSchema.default({ strategy: 'predictor-intersection' }),
     inputValidation: z
       .object({
         coordinatePolicy: z.enum(['reject-all', 'exclude-invalid']),
@@ -983,6 +993,8 @@ export const scientificValidationFailureCodeSchema = z.enum([
   'PREDICTOR_VALUES_INVALID',
   'PREDICTOR_CATEGORICAL_INVALID',
   'PREDICTOR_COVERAGE_INSUFFICIENT',
+  'STUDY_AREA_EMPTY',
+  'STUDY_AREA_UNSUPPORTED',
   'BACKGROUND_CAPACITY_INSUFFICIENT',
   'MODEL_TRAINING_FAILED',
   'MODEL_EVALUATION_FAILED',

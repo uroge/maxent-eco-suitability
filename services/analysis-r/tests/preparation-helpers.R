@@ -3,6 +3,7 @@
 source("r/validate.R")
 source("r/profile.R")
 source("r/raster-assets.R")
+source("r/study-area.R")
 source("r/prepare.R")
 source("r/model.R")
 
@@ -50,8 +51,8 @@ write_test_raster <- function(name, raster, datatype = "FLT4S") {
   path
 }
 
-write_test_csv <- function(coordinates, name = "occurrences.csv") {
-  path <- file.path(test_workspace, name)
+write_test_csv <- function(coordinates) {
+  path <- tempfile("occurrences-", tmpdir = test_workspace, fileext = ".csv")
   utils::write.csv(
     data.frame(longitude = coordinates[, 1L], latitude = coordinates[, 2L]),
     path,
