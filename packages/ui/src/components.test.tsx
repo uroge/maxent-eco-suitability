@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   AnimatedBrandMark,
   Badge,
@@ -8,8 +8,13 @@ import {
   BrandedLoading,
   Button,
   Card,
+  FormField,
   IconButton,
+  InfoHelp,
+  Input,
 } from './index';
+
+afterEach(cleanup);
 
 describe('shared UI primitives', () => {
   it('renders button variants and disabled semantics', () => {
@@ -116,6 +121,71 @@ describe('shared UI primitives', () => {
       'shadow-card'
     );
     expect(screen.getByRole('button', { name: 'Open map inspector' })).toBeDefined();
+  });
+
+  it('opens info help on focus and dismisses it with Escape', () => {
+    render(<InfoHelp label="Threshold">A suitability cutoff.</InfoHelp>);
+
+    const trigger = screen.getByRole('button', { name: 'About Threshold' });
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    act(() => trigger.focus());
+
+    expect(screen.getByRole('tooltip').textContent).toBe('A suitability cutoff.');
+    expect(trigger.getAttribute('aria-describedby')).toBe(screen.getByRole('tooltip').id);
+
+    fireEvent.keyDown(trigger, { key: 'Escape' });
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('opens info help on pointer hover and dismisses it on an outside press', async () => {
+    render(
+      <>
+        <InfoHelp label="Threshold">A suitability cutoff.</InfoHelp>
+        <button type="button">Continue</button>
+      </>
+    );
+
+    const trigger = screen.getByRole('button', { name: 'About Threshold' });
+    fireEvent.pointerMove(trigger, { pointerType: 'mouse' });
+
+    expect((await screen.findByRole('tooltip')).textContent).toBe('A suitability cutoff.');
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('toggles help on activation without submitting a form', () => {
+    const submit = vi.fn();
+
+    render(
+      <form onSubmit={submit}>
+        <FormField
+          htmlFor="folds"
+          label="Folds"
+          description="Choose how many groups to make."
+          help="Each group gets one turn as the test set."
+        >
+          <Input id="folds" aria-describedby="folds-description" />
+        </FormField>
+      </form>
+    );
+
+    const trigger = screen.getByRole('button', { name: 'About Folds' });
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Folds',
+        description: 'Choose how many groups to make.',
+      })
+    ).toBeDefined();
+
+    fireEvent.click(trigger);
+    expect(screen.getByRole('tooltip').textContent).toBe(
+      'Each group gets one turn as the test set.'
+    );
+    fireEvent.pointerDown(trigger);
+    fireEvent.click(trigger);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    expect(submit).not.toHaveBeenCalled();
   });
 
   it('renders accessible static and animated brand marks from the shared geometry', () => {

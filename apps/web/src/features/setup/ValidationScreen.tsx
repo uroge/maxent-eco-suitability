@@ -74,7 +74,7 @@ export const ValidationScreen: React.FC<{ analysisId: string }> = ({ analysisId 
       analysisId={analysisId}
       current="validation"
       title="Validate source data"
-      description="Profiling inspects source structure, coordinate candidates, projection, grids, coverage, and a simplified spatial preview before model choices are applied."
+      description="Check what the app found in your files. If the locations and environmental maps look right, continue to Configuration."
     >
       {profile.isError ? (
         <QueryStateAlert

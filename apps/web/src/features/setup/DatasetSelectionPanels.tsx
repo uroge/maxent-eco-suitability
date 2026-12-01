@@ -2,6 +2,8 @@
 
 import {
   Card,
+  FormField,
+  InfoHelp,
   Select,
   SelectContent,
   SelectItem,
@@ -9,6 +11,7 @@ import {
   SelectValue,
 } from '@ecosuitability/ui';
 import { UploadCloud } from 'lucide-react';
+import { analysisHelp } from '../analysis/analysis-help';
 import { formatAccept } from './data-upload-model';
 import type { OccurrenceFormat } from './upload-workflow-machine';
 
@@ -34,19 +37,33 @@ export const DatasetSelectionPanels: React.FC<DatasetSelectionPanelsProps> = ({
   <div className="grid gap-6 lg:grid-cols-2">
     {!hasOccurrence ? (
       <Card className="p-6">
-        <h2 className="text-lg font-semibold">Occurrence records</h2>
-        <Select value={format} onValueChange={(value) => onFormatChange(value as OccurrenceFormat)}>
-          <SelectTrigger aria-label="Occurrence format" className="mt-5">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="csv">CSV</SelectItem>
-            <SelectItem value="xlsx">XLSX</SelectItem>
-            <SelectItem value="geojson">GeoJSON</SelectItem>
-            <SelectItem value="gpkg">GeoPackage</SelectItem>
-            <SelectItem value="shapefile">Shapefile components</SelectItem>
-          </SelectContent>
-        </Select>
+        <h2 className="text-lg font-semibold">
+          Occurrence records{' '}
+          <InfoHelp label="Occurrence records">{analysisHelp.occurrence}</InfoHelp>
+        </h2>
+        <FormField
+          className="mt-3"
+          htmlFor="occurrence-format"
+          label="Occurrence format"
+          description="Match your file type. Use CSV or XLSX for a table with coordinate columns."
+          help="GeoJSON, GeoPackage, and Shapefile store locations as map points. A Shapefile uses several files with the same base name."
+        >
+          <Select
+            value={format}
+            onValueChange={(value) => onFormatChange(value as OccurrenceFormat)}
+          >
+            <SelectTrigger id="occurrence-format" aria-describedby="occurrence-format-description">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="csv">CSV</SelectItem>
+              <SelectItem value="xlsx">XLSX</SelectItem>
+              <SelectItem value="geojson">GeoJSON</SelectItem>
+              <SelectItem value="gpkg">GeoPackage</SelectItem>
+              <SelectItem value="shapefile">Shapefile components</SelectItem>
+            </SelectContent>
+          </Select>
+        </FormField>
         <label className="mt-5 flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-border-strong bg-surface-subtle p-5 text-center text-sm">
           <UploadCloud className="mb-2 text-primary" />
           Choose occurrence file{format === 'shapefile' ? 's' : ''}
@@ -64,7 +81,10 @@ export const DatasetSelectionPanels: React.FC<DatasetSelectionPanelsProps> = ({
       </Card>
     ) : (
       <Card className="p-6">
-        <h2 className="text-lg font-semibold">Occurrence records</h2>
+        <h2 className="text-lg font-semibold">
+          Occurrence records{' '}
+          <InfoHelp label="Occurrence records">{analysisHelp.occurrence}</InfoHelp>
+        </h2>
         <p className="mt-2 text-sm text-muted-foreground">
           An occurrence dataset is attached. Use Replace above to preserve it until a new upload is
           verified.
@@ -72,9 +92,13 @@ export const DatasetSelectionPanels: React.FC<DatasetSelectionPanelsProps> = ({
       </Card>
     )}
     <Card className="p-6">
-      <h2 className="text-lg font-semibold">Environmental predictors</h2>
+      <h2 className="text-lg font-semibold">
+        Environmental predictors{' '}
+        <InfoHelp label="Environmental predictors">{analysisHelp.predictor}</InfoHelp>
+      </h2>
       <p className="mt-2 text-sm text-muted-foreground">
-        Choose individual GeoTIFFs or ZIP archives containing one GeoTIFF.
+        Choose at least one environmental map covering your observation locations. Upload each layer
+        as a GeoTIFF (.tif or .tiff) or a ZIP containing one GeoTIFF.
       </p>
       <label className="mt-5 flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-border-strong bg-surface-subtle p-5 text-center text-sm">
         <UploadCloud className="mb-2 text-primary" />

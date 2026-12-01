@@ -13,6 +13,7 @@ import {
   DialogDescription,
   DialogTitle,
   DialogTrigger,
+  InfoHelp,
   Progress,
 } from '@ecosuitability/ui';
 import { Clock3 } from 'lucide-react';
@@ -121,9 +122,20 @@ export const RunScreen: React.FC<{ analysisId: string }> = ({ analysisId }) => {
             </span>
           </div>
           <Progress className="mt-6" value={value?.progress?.percent ?? 0} />
-          <div className="mt-3 flex justify-between text-xs text-muted-foreground">
-            <span>{value?.progress?.stage ?? 'queued'}</span>
-            <span>Attempt {value?.progress?.attempt ?? '—'}</span>
+          <div className="mt-3 flex flex-wrap items-center justify-between text-xs text-muted-foreground">
+            <span>
+              {value?.progress?.stage ?? 'queued'}
+              <InfoHelp label="Analysis stage">
+                The current step. The app checks the files, trains and evaluates the model, then
+                makes the map and downloads.
+              </InfoHelp>
+            </span>
+            <span>
+              Attempt {value?.progress?.attempt ?? '—'}
+              <InfoHelp label="Run attempt">
+                The number of times processing has started, including any automatic retries.
+              </InfoHelp>
+            </span>
           </div>
         </Card>
         {cancelError ? (

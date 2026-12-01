@@ -152,7 +152,7 @@ export const ReviewScreen: React.FC<{ analysisId: string }> = ({ analysisId }) =
       analysisId={analysisId}
       current="review"
       title="Review and queue"
-      description="Preflight applies the final scientific policies to the exact input and configuration revisions. Queueing freezes that validated snapshot."
+      description="Check your files and settings before starting the analysis. Use Edit to make changes before queueing."
     >
       {dependencyError ? (
         <QueryStateAlert
@@ -195,9 +195,9 @@ export const ReviewScreen: React.FC<{ analysisId: string }> = ({ analysisId }) =
         onRetry={() => void createPreflight(true).then(() => preflight.refetch())}
       />
       <Alert className="mt-6" variant="information">
-        Queueing freezes input revision {value?.inputRevision ?? '—'} and configuration revision{' '}
-        {value?.configurationRevision ?? '—'}. Execution repeats scientific validation before
-        training.
+        Queueing starts the run with input revision {value?.inputRevision ?? '—'} and configuration
+        revision {value?.configurationRevision ?? '—'}. You can edit your choices until you queue
+        the run.
       </Alert>
       <div className="mt-8 flex justify-between gap-3">
         <Button asChild variant="secondary">

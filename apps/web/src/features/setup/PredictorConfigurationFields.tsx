@@ -4,6 +4,8 @@ import { Controller, useFieldArray, useWatch } from 'react-hook-form';
 import {
   Card,
   Checkbox,
+  FormField,
+  InfoHelp,
   Input,
   Select,
   SelectContent,
@@ -11,6 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ecosuitability/ui';
+import { analysisHelp } from '../analysis/analysis-help';
 import {
   variableName,
   type ConfigurationFormApi,
@@ -55,9 +58,16 @@ export const PredictorConfigurationFields: React.FC<PredictorConfigurationFields
 
   return (
     <Card className="p-6">
-      <h2 className="text-lg font-semibold">Predictors</h2>
+      <h2 className="text-lg font-semibold">
+        Predictors <InfoHelp label="Predictors">{analysisHelp.predictor}</InfoHelp>
+      </h2>
       <p className="mt-2 text-sm text-muted-foreground">
-        Select at least one attached raster, then give it a unique model-safe name and type.
+        Select at least one environmental layer. Give each layer a unique name that starts with a
+        letter and uses letters, numbers, or underscores.
+      </p>
+      <p className="mt-2 text-sm text-muted-foreground" id="predictor-type-description">
+        Choose Continuous for measurements like temperature, or Categorical for groups like forest
+        or grassland.
       </p>
       <div className="mt-5 space-y-4">
         {predictors.map((entry) => {
@@ -65,6 +75,8 @@ export const PredictorConfigurationFields: React.FC<PredictorConfigurationFields
             (field) => field.datasetId === entry.dataset.id
           );
           const selected = index >= 0;
+          const nameId = `predictor-name-${entry.dataset.id}`;
+          const typeId = `predictor-type-${entry.dataset.id}`;
           return (
             <div className="rounded-lg border border-border p-4" key={entry.dataset.id}>
               <label className="flex min-h-10 items-center gap-3">
@@ -76,31 +88,43 @@ export const PredictorConfigurationFields: React.FC<PredictorConfigurationFields
               </label>
               {selected ? (
                 <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_12rem]">
-                  <Input
-                    aria-label={`Variable name for ${entry.files[0]?.originalName}`}
-                    {...form.register(`predictors.${index}.variableName`)}
-                  />
+                  <FormField htmlFor={nameId} label="Variable name">
+                    <Input
+                      id={nameId}
+                      aria-label={`Variable name for ${entry.files[0]?.originalName}`}
+                      {...form.register(`predictors.${index}.variableName`)}
+                    />
+                  </FormField>
                   <Controller
                     control={form.control}
                     name={`predictors.${index}.type`}
                     render={({ field }) => (
-                      <Select
-                        value={field.value}
-                        onValueChange={(value) => {
-                          field.onChange(value);
-                          if (value === 'categorical' && terrain?.datasetId === entry.dataset.id) {
-                            form.setValue('visualization.terrain', null);
-                          }
-                        }}
+                      <FormField
+                        htmlFor={typeId}
+                        label="Variable type"
+                        help={analysisHelp.predictorType}
                       >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="continuous">Continuous</SelectItem>
-                          <SelectItem value="categorical">Categorical</SelectItem>
-                        </SelectContent>
-                      </Select>
+                        <Select
+                          value={field.value}
+                          onValueChange={(value) => {
+                            field.onChange(value);
+                            if (
+                              value === 'categorical' &&
+                              terrain?.datasetId === entry.dataset.id
+                            ) {
+                              form.setValue('visualization.terrain', null);
+                            }
+                          }}
+                        >
+                          <SelectTrigger id={typeId} aria-describedby="predictor-type-description">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="continuous">Continuous</SelectItem>
+                            <SelectItem value="categorical">Categorical</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </FormField>
                     )}
                   />
                   <input type="hidden" {...form.register(`predictors.${index}.datasetId`)} />

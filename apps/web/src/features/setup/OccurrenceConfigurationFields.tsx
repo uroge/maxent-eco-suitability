@@ -42,10 +42,12 @@ export const OccurrenceConfigurationFields: React.FC<OccurrenceConfigurationFiel
       <FormField
         htmlFor="species"
         label="Species name"
+        description="If you choose a species column, enter the name as it appears in that column."
         error={form.formState.errors.speciesName?.message}
       >
         <Input
           id="species"
+          aria-describedby={form.formState.errors.speciesName ? undefined : 'species-description'}
           invalid={Boolean(form.formState.errors.speciesName)}
           {...form.register('speciesName')}
         />
@@ -55,9 +57,14 @@ export const OccurrenceConfigurationFields: React.FC<OccurrenceConfigurationFiel
           control={form.control}
           name="occurrence.worksheet"
           render={({ field }) => (
-            <FormField htmlFor="worksheet" label="Worksheet">
+            <FormField
+              htmlFor="worksheet"
+              label="Worksheet"
+              description="Choose the spreadsheet tab that contains the observation rows."
+              help="Only the selected worksheet supplies locations for this analysis."
+            >
               <Select value={field.value} onValueChange={field.onChange}>
-                <SelectTrigger id="worksheet">
+                <SelectTrigger id="worksheet" aria-describedby="worksheet-description">
                   <SelectValue placeholder="Select worksheet" />
                 </SelectTrigger>
                 <SelectContent>
@@ -79,9 +86,14 @@ export const OccurrenceConfigurationFields: React.FC<OccurrenceConfigurationFiel
           control={form.control}
           name="occurrence.layer"
           render={({ field }) => (
-            <FormField htmlFor="gpkg-layer" label="GeoPackage point layer">
+            <FormField
+              htmlFor="gpkg-layer"
+              label="GeoPackage point layer"
+              description="Choose the layer with a point for each observation."
+              help="A GeoPackage can hold several maps or tables in one file. Select the point layer with the locations you want to model."
+            >
               <Select value={field.value ?? ''} onValueChange={field.onChange}>
-                <SelectTrigger id="gpkg-layer">
+                <SelectTrigger id="gpkg-layer" aria-describedby="gpkg-layer-description">
                   <SelectValue placeholder="Select layer" />
                 </SelectTrigger>
                 <SelectContent>
@@ -104,9 +116,17 @@ export const OccurrenceConfigurationFields: React.FC<OccurrenceConfigurationFiel
             control={form.control}
             name="occurrence.longitudeColumn"
             render={({ field }) => (
-              <FormField htmlFor="longitude-column" label="Longitude column">
+              <FormField
+                htmlFor="longitude-column"
+                label="Longitude column"
+                description="Choose the column for east–west position, often called longitude or lon."
+                help="Use decimal degrees. Positive values are east of Greenwich, and negative values are west."
+              >
                 <Select value={field.value} onValueChange={field.onChange}>
-                  <SelectTrigger id="longitude-column">
+                  <SelectTrigger
+                    id="longitude-column"
+                    aria-describedby="longitude-column-description"
+                  >
                     <SelectValue placeholder="Select longitude" />
                   </SelectTrigger>
                   <SelectContent>
@@ -124,9 +144,17 @@ export const OccurrenceConfigurationFields: React.FC<OccurrenceConfigurationFiel
             control={form.control}
             name="occurrence.latitudeColumn"
             render={({ field }) => (
-              <FormField htmlFor="latitude-column" label="Latitude column">
+              <FormField
+                htmlFor="latitude-column"
+                label="Latitude column"
+                description="Choose the column for north–south position, often called latitude or lat."
+                help="Use decimal degrees. Positive values are north of the equator, and negative values are south."
+              >
                 <Select value={field.value} onValueChange={field.onChange}>
-                  <SelectTrigger id="latitude-column">
+                  <SelectTrigger
+                    id="latitude-column"
+                    aria-describedby="latitude-column-description"
+                  >
                     <SelectValue placeholder="Select latitude" />
                   </SelectTrigger>
                   <SelectContent>
@@ -147,7 +175,8 @@ export const OccurrenceConfigurationFields: React.FC<OccurrenceConfigurationFiel
               <FormField
                 htmlFor="species-column"
                 label="Species column"
-                description="Optional; use when the file contains multiple taxa."
+                description="Select this column if the file contains observations for several species."
+                help="The analysis can use the species column to select observations that match the species name above."
               >
                 <Select
                   value={field.value ?? noSelection}
@@ -155,7 +184,7 @@ export const OccurrenceConfigurationFields: React.FC<OccurrenceConfigurationFiel
                     field.onChange(value === noSelection ? undefined : value)
                   }
                 >
-                  <SelectTrigger id="species-column">
+                  <SelectTrigger id="species-column" aria-describedby="species-column-description">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

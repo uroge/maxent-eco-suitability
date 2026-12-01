@@ -5,7 +5,8 @@ import type {
   AnalysisInputProfileResponse,
   AnalysisPreflight,
 } from '@ecosuitability/contracts';
-import { Alert, Badge, Button, Card, Progress } from '@ecosuitability/ui';
+import { Alert, Badge, Button, Card, Progress, InfoHelp } from '@ecosuitability/ui';
+import { analysisHelp } from '../analysis/analysis-help';
 
 const list = (values: string[]): string => values.join(', ') || 'None';
 
@@ -36,7 +37,10 @@ export const ReviewSummaryPanels: React.FC<ReviewSummaryPanelsProps> = ({
         </div>
         <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
           <div>
-            <dt className="text-muted-foreground">Input revision</dt>
+            <dt className="text-muted-foreground">
+              Input revision{' '}
+              <InfoHelp label="Input revision">{analysisHelp.inputRevision}</InfoHelp>
+            </dt>
             <dd>{inputRevision ?? '—'}</dd>
           </div>
           <div>
@@ -44,19 +48,29 @@ export const ReviewSummaryPanels: React.FC<ReviewSummaryPanelsProps> = ({
             <dd>{inputs?.inputs.datasets.length ?? '—'}</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Occurrence records</dt>
+            <dt className="text-muted-foreground">
+              Occurrence records{' '}
+              <InfoHelp label="Occurrence records">{analysisHelp.occurrence}</InfoHelp>
+            </dt>
             <dd>{profile?.profile.occurrence.recordCount ?? 'Unknown'}</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Duplicates reported</dt>
+            <dt className="text-muted-foreground">
+              Duplicates reported{' '}
+              <InfoHelp label="Duplicates reported">{analysisHelp.duplicates}</InfoHelp>
+            </dt>
             <dd>{profile?.profile.occurrence.duplicateCoordinateCount ?? 'Pending mapping'}</dd>
           </div>
           <div className="sm:col-span-2">
-            <dt className="text-muted-foreground">Occurrence CRS</dt>
+            <dt className="text-muted-foreground">
+              Occurrence CRS <InfoHelp label="Occurrence CRS">{analysisHelp.crs}</InfoHelp>
+            </dt>
             <dd className="font-mono text-xs">{profile?.profile.occurrence.crs ?? 'Unknown'}</dd>
           </div>
           <div className="sm:col-span-2">
-            <dt className="text-muted-foreground">Predictor files</dt>
+            <dt className="text-muted-foreground">
+              Predictor files <InfoHelp label="Predictor files">{analysisHelp.predictor}</InfoHelp>
+            </dt>
             <dd>
               {list(
                 inputs?.inputs.datasets
@@ -81,46 +95,74 @@ export const ReviewSummaryPanels: React.FC<ReviewSummaryPanelsProps> = ({
               <dd>{config.speciesName}</dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">Revision</dt>
+              <dt className="text-muted-foreground">
+                Revision <InfoHelp label="Revision">{analysisHelp.configurationRevision}</InfoHelp>
+              </dt>
               <dd>{configuration.revision}</dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">Predictors</dt>
+              <dt className="text-muted-foreground">
+                Predictors <InfoHelp label="Predictors">{analysisHelp.predictor}</InfoHelp>
+              </dt>
               <dd>{config.predictors.length}</dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">Types</dt>
+              <dt className="text-muted-foreground">
+                Types <InfoHelp label="Types">{analysisHelp.predictorType}</InfoHelp>
+              </dt>
               <dd>{list(config.predictors.map((item) => `${item.variableName}: ${item.type}`))}</dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">Study area</dt>
+              <dt className="text-muted-foreground">
+                Study area <InfoHelp label="Study area">{analysisHelp.studyArea}</InfoHelp>
+              </dt>
               <dd>Predictor intersection</dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">Background</dt>
+              <dt className="text-muted-foreground">
+                Background <InfoHelp label="Background">{analysisHelp.background}</InfoHelp>
+              </dt>
               <dd>{config.background.pointCount.toLocaleString()} random points</dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">Coordinates</dt>
+              <dt className="text-muted-foreground">
+                Coordinates{' '}
+                <InfoHelp label="Coordinates">
+                  What happens when an observation has invalid coordinates.
+                </InfoHelp>
+              </dt>
               <dd>{config.inputValidation?.coordinatePolicy ?? 'reject-all'}</dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">Coverage</dt>
+              <dt className="text-muted-foreground">
+                Coverage{' '}
+                <InfoHelp label="Coverage">
+                  The missing-data policy and the minimum share of valid, unique locations that must
+                  have data in every layer.
+                </InfoHelp>
+              </dt>
               <dd>
                 {config.inputValidation?.coveragePolicy ?? 'require-all'} ·{' '}
                 {config.inputValidation?.minimumCoveragePercent ?? 100}%
               </dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">Features</dt>
+              <dt className="text-muted-foreground">
+                Features <InfoHelp label="Features">{analysisHelp.features}</InfoHelp>
+              </dt>
               <dd>{list(config.model.featureClasses)}</dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">Regularization</dt>
+              <dt className="text-muted-foreground">
+                Regularization{' '}
+                <InfoHelp label="Regularization">{analysisHelp.regularization}</InfoHelp>
+              </dt>
               <dd>{config.model.regularizationMultiplier}</dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">Evaluation</dt>
+              <dt className="text-muted-foreground">
+                Evaluation <InfoHelp label="Evaluation">{analysisHelp.evaluation}</InfoHelp>
+              </dt>
               <dd>
                 {config.validation.method === 'k-fold'
                   ? `${config.validation.folds} folds`
@@ -128,24 +170,34 @@ export const ReviewSummaryPanels: React.FC<ReviewSummaryPanelsProps> = ({
               </dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">Seed</dt>
+              <dt className="text-muted-foreground">
+                Seed <InfoHelp label="Seed">{analysisHelp.seed}</InfoHelp>
+              </dt>
               <dd className="font-mono">{config.seed}</dd>
             </div>
             <div className="sm:col-span-2">
-              <dt className="text-muted-foreground">Terrain</dt>
+              <dt className="text-muted-foreground">
+                Terrain <InfoHelp label="Terrain">{analysisHelp.terrain}</InfoHelp>
+              </dt>
               <dd>
                 {config.visualization.terrain
                   ? `Elevation dataset ${config.visualization.terrain.datasetId}, metres`
                   : 'Disabled'}
               </dd>
             </div>
+            <div className="sm:col-span-2">
+              <dt className="text-muted-foreground">
+                Configuration fingerprint{' '}
+                <InfoHelp label="Configuration fingerprint">
+                  {analysisHelp.configurationFingerprint}
+                </InfoHelp>
+              </dt>
+              <dd className="break-all font-mono text-xs">{configuration.fingerprint}</dd>
+            </div>
           </dl>
         ) : (
           <p className="mt-4 text-sm text-muted-foreground">Loading configuration…</p>
         )}
-        <p className="mt-4 break-all font-mono text-xs text-muted-foreground">
-          {configuration?.fingerprint}
-        </p>
       </Card>
     </div>
   );
@@ -166,7 +218,12 @@ export const PreflightPanel: React.FC<PreflightPanelProps> = ({
 }) => (
   <Card className="mt-6 overflow-hidden">
     <div className="flex items-center justify-between border-b border-border p-6">
-      <h2 className="font-semibold">Authoritative preflight</h2>
+      <h2 className="font-semibold">
+        Authoritative preflight{' '}
+        <InfoHelp label="Authoritative preflight">
+          A check of the current files and settings before the analysis can start.
+        </InfoHelp>
+      </h2>
       {preflight ? (
         <Badge
           variant={

@@ -1,6 +1,15 @@
 import type { MapCapabilities } from '@ecosuitability/contracts';
-import { Alert, Button, Checkbox, Slider } from '@ecosuitability/ui';
+import { Alert, Button, Checkbox, InfoHelp, Slider } from '@ecosuitability/ui';
 import { Layers3 } from 'lucide-react';
+import { analysisHelp } from '../analysis/analysis-help';
+
+const layerHelp: Record<MapCapabilities['layers'][number]['kind'], string> = {
+  suitability: analysisHelp.suitability,
+  threshold: analysisHelp.threshold,
+  predictor: analysisHelp.predictor,
+  occurrences: 'Observation locations retained after the input checks.',
+  background: analysisHelp.background,
+};
 
 type MapLayerPanelProps = {
   capabilities: MapCapabilities | undefined;
@@ -30,6 +39,9 @@ export const MapLayerPanel: React.FC<MapLayerPanelProps> = ({
       <Layers3 size={18} />
       Map layers
     </h2>
+    <p className="mt-2 text-sm text-muted-foreground">
+      Turn layers on to compare the prediction with observations or environmental conditions.
+    </p>
     {capabilities?.basemaps.length ? (
       <label className="mt-5 block text-sm font-medium">
         Basemap
@@ -49,13 +61,16 @@ export const MapLayerPanel: React.FC<MapLayerPanelProps> = ({
     <div className="mt-5 space-y-4">
       {capabilities?.layers.map((layer) => (
         <div key={layer.id}>
-          <label className="flex min-h-10 items-center gap-3 text-sm">
-            <Checkbox
-              checked={activeLayers.has(layer.id)}
-              onCheckedChange={(checked) => onLayerChange(layer.id, checked === true)}
-            />
-            {layer.label}
-          </label>
+          <div className="flex items-center">
+            <label className="flex min-h-10 items-center gap-3 text-sm">
+              <Checkbox
+                checked={activeLayers.has(layer.id)}
+                onCheckedChange={(checked) => onLayerChange(layer.id, checked === true)}
+              />
+              {layer.label}
+            </label>
+            <InfoHelp label={layer.label}>{layerHelp[layer.kind]}</InfoHelp>
+          </div>
           {activeLayers.has(layer.id) && layer.legend.length ? (
             <ul aria-label={`${layer.label} legend`} className="ml-8 mt-1 space-y-1">
               {layer.legend.map((entry) => (
@@ -75,9 +90,16 @@ export const MapLayerPanel: React.FC<MapLayerPanelProps> = ({
         </div>
       ))}
     </div>
-    <label className="mt-6 block text-xs font-medium text-muted-foreground">Raster opacity</label>
+    <div className="mt-6 text-xs font-medium text-muted-foreground">
+      Raster opacity
+      <InfoHelp label="Raster opacity">
+        Lower opacity makes the environmental and suitability grids more transparent so you can see
+        the map underneath.
+      </InfoHelp>
+    </div>
     <Slider
       className="mt-2"
+      thumbLabel="Raster opacity"
       min={0}
       max={1}
       step={0.05}
