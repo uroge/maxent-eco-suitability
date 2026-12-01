@@ -23,6 +23,10 @@ async function execute(message: RasterRequest): Promise<void> {
   };
   try {
     switch (message.operation) {
+      case 'load':
+        await moduleReady();
+        reply(null);
+        break;
       case 'store':
         windows.set(message.key, decodeRasterWindow(message.buffer));
         reply({ estimated: windows.get(message.key)!.overview > 0 });

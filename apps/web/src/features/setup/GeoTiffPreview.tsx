@@ -4,6 +4,10 @@ import { useEffect, useState } from 'react';
 import { createRasterWorker } from '../raster/raster-worker-client';
 import { maxPreviewBytes, type RasterPreview } from '../raster/raster-worker-protocol';
 
+const moduleLoadMilliseconds = 30_000;
+
+const decodeMilliseconds = 5_000;
+
 type GeoTiffPreviewProps = { file: File };
 
 export const GeoTiffPreview: React.FC<GeoTiffPreviewProps> = ({ file }) => {
@@ -15,13 +19,23 @@ export const GeoTiffPreview: React.FC<GeoTiffPreviewProps> = ({ file }) => {
     }
     let active = true;
     let worker: ReturnType<typeof createRasterWorker> | undefined;
-    const timer = window.setTimeout(() => {
-      worker?.close();
-      setResult(null);
-    }, 5000);
+    let timer: number | undefined;
+    function limit(milliseconds: number) {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        worker?.close();
+        setResult(null);
+      }, milliseconds);
+    }
     async function preview() {
       try {
         worker = createRasterWorker();
+        limit(moduleLoadMilliseconds);
+        await worker.request('load', {});
+        if (!active) {
+          return;
+        }
+        limit(decodeMilliseconds);
         const next = await worker.request('preview', { file });
         if (active) {
           setResult(next);

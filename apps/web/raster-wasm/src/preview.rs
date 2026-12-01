@@ -190,7 +190,7 @@ pub(super) fn decode(input: &[u8], output: &mut [u8]) -> Option<usize> {
     let ColorType::Gray(bits @ (1 | 2 | 4 | 8 | 16 | 32 | 64)) = decoder.colortype().ok()? else {
         return None;
     };
-    if width == 0 || height == 0 || !matches!(compression, 1 | 8 | 32946) {
+    if width == 0 || height == 0 || !matches!(compression, 1 | 5 | 8 | 32946) {
         return None;
     }
     let (epsg, bounds) = georeference(&mut decoder, width, height)?;
@@ -275,5 +275,69 @@ mod tests {
         let max = f64::from_le_bytes(output[64..72].try_into().unwrap());
         assert!(min.is_finite() && min < max);
         assert_eq!(decode(b"not a TIFF", &mut output), None);
+    }
+
+    struct Preview {
+        size: [u32; 4],
+        epsg: u32,
+        values: [f64; 6],
+        pixels: Vec<u8>,
+    }
+
+    fn preview(input: &[u8]) -> Option<Preview> {
+        let mut output = vec![0; HEADER_BYTES + 256 * 256 * 4];
+        let length = decode(input, &mut output)?;
+        let int = |at: usize| u32::from_le_bytes(output[at..at + 4].try_into().unwrap());
+        let float = |at: usize| f64::from_le_bytes(output[at..at + 8].try_into().unwrap());
+        Some(Preview {
+            size: [int(0), int(4), int(8), int(12)],
+            epsg: int(16),
+            values: [24, 32, 40, 48, 56, 64].map(float),
+            pixels: output[HEADER_BYTES..length].to_vec(),
+        })
+    }
+
+    #[test]
+    fn previews_lzw_with_floating_point_prediction_and_nodata() {
+        let result = preview(include_bytes!("../fixtures/lzw-float.tif")).unwrap();
+        assert_eq!(result.size, [16, 8, 16, 8]);
+        assert_eq!(result.epsg, 4326);
+        assert_eq!(result.values, [8.0, 45.0, 12.0, 47.0, 0.5, 63.5]);
+        assert_eq!(result.pixels[..8], [0, 0, 0, 0, 0, 0, 0, 255]);
+        assert_eq!(result.pixels[result.pixels.len() - 4..], [255; 4]);
+    }
+
+    #[test]
+    fn previews_tiled_lzw_with_horizontal_prediction() {
+        let result = preview(include_bytes!("../fixtures/lzw-tiled.tif")).unwrap();
+        assert_eq!(result.size, [32, 32, 32, 32]);
+        assert_eq!(result.epsg, 32632);
+        assert_eq!(
+            result.values,
+            [400000.0, 4999040.0, 400960.0, 5000000.0, 0.0, 1270.0]
+        );
+    }
+
+    #[test]
+    fn offsets_pixel_is_point_bounds_by_half_a_cell() {
+        let result = preview(include_bytes!("../fixtures/pixel-is-point.tif")).unwrap();
+        assert_eq!(result.values, [9.5, 44.5, 13.5, 46.5, 0.0, 7.0]);
+    }
+
+    #[test]
+    fn rejects_unsupported_oversized_and_damaged_files() {
+        assert!(preview(include_bytes!("../fixtures/jpeg.tif")).is_none());
+        assert!(preview(include_bytes!("../fixtures/oversized.tif")).is_none());
+        assert!(preview(&vec![0; MAX_BYTES + 1]).is_none());
+        let valid = include_bytes!("../fixtures/lzw-float.tif");
+        for length in 0..valid.len() {
+            preview(&valid[..length]);
+        }
+        for index in 0..valid.len() {
+            let mut damaged = valid.to_vec();
+            damaged[index] ^= 0xff;
+            preview(&damaged);
+        }
+        assert!(preview(&valid[..valid.len() / 2]).is_none());
     }
 }

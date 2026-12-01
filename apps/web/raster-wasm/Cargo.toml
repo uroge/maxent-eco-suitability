@@ -8,7 +8,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 png = "=0.18.0"
-tiff = { version = "=0.11.3", default-features = false, features = ["deflate"] }
+tiff = { version = "=0.11.3", default-features = false, features = ["deflate", "lzw"] }
 
 [profile.release]
 opt-level = "s"
