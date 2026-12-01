@@ -6,6 +6,8 @@ node_modules
 **/.next
 **/dist
 **/coverage
+apps/web/raster-wasm/target
+apps/web/public/raster-v1.wasm
 **/*.tsbuildinfo
 playwright-report
 test-results

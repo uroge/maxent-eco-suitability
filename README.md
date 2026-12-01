@@ -39,6 +39,20 @@ pnpm docker:infra
 pnpm dev
 ```
 
+Host-based web development builds the browser raster module with Rust. Install
+Rustup, then run `rustup toolchain install 1.93.0 --profile minimal --target wasm32-unknown-unknown`.
+The web Docker build installs the pinned toolchain in its build stage.
+
+To compare the browser raster implementations, run
+`pnpm --filter @ecosuitability/web benchmark:raster` and open the printed URL.
+The benchmark runs the WASM and TypeScript implementations in the same worker
+against the bundled elevation GeoTIFF and a larger synthetic fixture. It reports
+startup and fetch times, median and p95 processing latency, and WASM linear
+memory high-water size. It profiles each implementation in a fresh worker
+to compare sampled memory peaks when the browser exposes worker memory.
+Set `RASTER_BENCHMARK_HOST=0.0.0.0` to run the benchmark from a mobile device on
+the same network.
+
 The local Compose file binds Redis and SeaweedFS plus the private runtime
 health/API ports to loopback only. The host-run API uses TiTiler at
 `http://localhost:8081`; the host-run worker uses the R runtime at

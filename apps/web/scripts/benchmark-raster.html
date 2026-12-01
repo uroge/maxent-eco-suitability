@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Raster worker benchmark</title>
+  <style>
+    body {
+      margin: 2rem auto;
+      padding: 0 1rem;
+      max-width: 72rem;
+      font: 1rem system-ui;
+    }
+    button {
+      min-height: 2.5rem;
+    }
+    pre {
+      overflow: auto;
+      padding: 1rem;
+      background: #f4f4f4;
+    }
+  </style>
+  <h1>Raster worker benchmark</h1>
+  <button type="button">Run desktop or mobile benchmark</button>
+  <pre aria-live="polite"></pre>
+  <script type="module">
+    const button = document.querySelector('button');
+    const output = document.querySelector('pre');
+    function run(fixture, profile) {
+      const start = performance.now();
+      return new Promise((resolve, reject) => {
+        const worker = new Worker('/benchmark.js', { type: 'module' });
+        worker.onerror = (error) => {
+          worker.terminate();
+          reject(error);
+        };
+        worker.onmessage = async ({ data, ports }) => {
+          if (data.sampleMemory) {
+            let bytes = null;
+            try {
+              const measure = await performance.measureUserAgentSpecificMemory?.();
+              const dedicated = measure?.breakdown.filter(({ attribution }) =>
+                attribution.some(
+                  ({ url, scope }) =>
+                    scope === 'DedicatedWorkerGlobalScope' && url?.endsWith('/benchmark.js')
+                )
+              );
+              if (dedicated?.length) {
+                bytes = dedicated.reduce((total, item) => total + item.bytes, 0);
+              }
+            } catch {
+              // Some browsers expose the API but prevent access to attribution.
+            }
+            ports[0].postMessage(bytes);
+            ports[0].close();
+            return;
+          }
+          worker.terminate();
+          if (data.error) {
+            reject(new Error(data.error));
+            return;
+          }
+          resolve({ ...data, workerRoundTripMs: performance.now() - start });
+        };
+        worker.postMessage({ fixture, profile });
+      });
+    }
+    async function benchmark(fixture) {
+      const timing = await run(fixture);
+      timing.memory.wasm = await run(fixture, 'wasm');
+      timing.memory.typescript = await run(fixture, 'typescript');
+      return timing;
+    }
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      output.textContent = 'Running…';
+      try {
+        output.textContent = JSON.stringify(
+          [await benchmark('/example.tif'), await benchmark('/large.tif')],
+          null,
+          2
+        );
+      } catch (error) {
+        output.textContent = String(error);
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</html>

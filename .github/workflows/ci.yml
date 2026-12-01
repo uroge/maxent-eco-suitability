@@ -31,6 +31,8 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with: { node-version: 24.19.0, cache: pnpm }
       - run: pnpm install --frozen-lockfile
+      - run: rustup toolchain install 1.93.0 --profile minimal --target wasm32-unknown-unknown
+      - run: pnpm --filter @ecosuitability/web test:raster-wasm
       - run: pipx install uv==0.9.5
       - run: pnpm tiles:lint && pnpm tiles:test
       - run: pnpm check

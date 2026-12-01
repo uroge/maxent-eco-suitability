@@ -36,10 +36,30 @@ test('completes the authenticated analysis workflow against the contract API', a
   await expect(page.getByRole('heading', { name: 'Lynx lynx' })).toBeVisible();
   await expect(page.getByText('Mean AUC')).toBeVisible();
   await expect(page.getByLabel('Suitability and occurrence map preview')).toBeVisible();
+  await expect(page.getByText(/Worker failed to load/)).toHaveCount(0);
   await page.getByRole('link', { name: 'Explore map' }).click();
   await expect(page.getByRole('heading', { name: 'Map layers' })).toBeVisible();
   await page.locator('.maplibregl-canvas').click({ position: { x: 200, y: 200 } });
   await expect(page.getByText('0.8200')).toBeVisible();
+  await expect(page.getByText(/Worker failed to load/)).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Explore threshold' }).click();
+  const cutoff = page.getByRole('slider', { name: 'Exploratory suitability cutoff' });
+  await expect(cutoff).toHaveAttribute('aria-valuenow', '0.53');
+  await expect(page.getByText(/50% of valid cells meet the cutoff/)).toBeVisible();
+  await cutoff.press('End');
+  await expect(page.getByText(/Ground footprint: 0% of valid cells/)).toBeVisible();
+  await page.getByRole('button', { name: 'Reset to published cutoff' }).click();
+  await expect(cutoff).toHaveAttribute('aria-valuenow', '0.53');
+  await page.getByRole('button', { name: 'Enter coordinates' }).click();
+  await page
+    .getByLabel('Longitude and latitude, one pair per line')
+    .fill('18,44\n20,44\n20,46\n18,46');
+  await page.getByRole('button', { name: 'Apply coordinates' }).click();
+  await expect(page.getByText('Mean suitability')).toBeVisible();
+  await expect(page.getByText('0.500', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Clear area' }).click();
+  await expect(page.getByText('Mean suitability')).toHaveCount(0);
 
   await page.getByRole('link', { name: 'Diagnostics' }).click();
   await expect(page.getByText('Pooled held-out ROC')).toBeVisible();

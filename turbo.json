@@ -7,9 +7,16 @@
     },
     "@ecosuitability/web#build": {
       "dependsOn": ["^build"],
-      "outputs": [".next/**", "!.next/cache/**"],
-      "env": ["VERCEL", "NEXT_PUBLIC_*", "API_INTERNAL_URL", "CLIENT_BRAND", "CLERK_SECRET_KEY"],
-      "passThroughEnv": ["ENABLE_EXPERIMENTAL_COREPACK"]
+      "outputs": [".next/**", "!.next/cache/**", "public/raster-v1.wasm"],
+      "env": [
+        "VERCEL",
+        "NEXT_PUBLIC_*",
+        "API_INTERNAL_URL",
+        "CLIENT_BRAND",
+        "CLERK_SECRET_KEY",
+        "RASTER_WASM_PREBUILT"
+      ],
+      "passThroughEnv": ["ENABLE_EXPERIMENTAL_COREPACK", "RUSTUP_HOME", "CARGO_HOME"]
     },
     "lint": {
       "dependsOn": ["^build", "^lint"],

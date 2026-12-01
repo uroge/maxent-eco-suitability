@@ -7,10 +7,13 @@ from typing import Annotated, Literal
 
 import numpy
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Response
+from rasterio.errors import RasterioError
 from rio_tiler.colormap import cmap
 from rio_tiler.errors import PointOutsideBounds, TileOutsideBounds
 from rio_tiler.io import COGReader
 from rio_tiler.utils import render
+
+from .suitability import display_tile, statistical_window
 
 OBJECT_KEY = re.compile(r"^analyses/an_[a-z0-9]{32}/(?:results|map-assets)/[A-Za-z0-9._/-]+$")
 MAX_TILE_BYTES = 2 * 1024 * 1024
@@ -115,6 +118,39 @@ def tile(
         media_type="image/png",
         headers={"Cache-Control": "private, max-age=300"},
     )
+
+
+@app.get("/v1/suitability/tile", dependencies=[Depends(require_secret)])
+def suitability_tile(
+    key: Annotated[str, Query(min_length=1, max_length=1024)],
+    z: Annotated[int, Query(ge=0, le=22)],
+    x: Annotated[int, Query(ge=0)],
+    y: Annotated[int, Query(ge=0)],
+) -> Response:
+    if x >= 2**z or y >= 2**z:
+        raise HTTPException(status_code=400, detail="Invalid tile coordinates")
+    try:
+        content = display_tile(source_path(key), z, x, y)
+    except (RasterioError, ValueError) as error:
+        raise HTTPException(status_code=502, detail="Raster window unavailable") from error
+    return Response(content, media_type="application/octet-stream")
+
+
+@app.get("/v1/suitability/window", dependencies=[Depends(require_secret)])
+def suitability_window(
+    key: Annotated[str, Query(min_length=1, max_length=1024)],
+    west: Annotated[float, Query(ge=-180, le=180)],
+    south: Annotated[float, Query(ge=-85.051129, le=85.051129)],
+    east: Annotated[float, Query(ge=-180, le=180)],
+    north: Annotated[float, Query(ge=-85.051129, le=85.051129)],
+) -> Response:
+    if not west < east or not south < north:
+        raise HTTPException(status_code=400, detail="Invalid raster bounds")
+    try:
+        content = statistical_window(source_path(key), (west, south, east, north))
+    except (RasterioError, ValueError) as error:
+        raise HTTPException(status_code=502, detail="Raster window unavailable") from error
+    return Response(content, media_type="application/octet-stream")
 
 
 @app.get("/v1/point", dependencies=[Depends(require_secret)])

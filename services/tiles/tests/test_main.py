@@ -1,4 +1,5 @@
 import importlib
+import struct
 from pathlib import Path
 
 import numpy
@@ -97,6 +98,73 @@ def test_health_is_public(monkeypatch) -> None:
 def test_tile_boundary_hides_auth_failures(monkeypatch) -> None:
     response = client(monkeypatch).get("/v1/tiles/suitability/0/0/0.png", params={"key": "x"})
     assert response.status_code == 404
+
+
+def test_raw_window_preserves_scores_and_centers(monkeypatch, raster_fixtures) -> None:
+    test_client = client(monkeypatch)
+    params = {
+        "key": raster_fixtures["suitability"],
+        "west": -180,
+        "south": -85,
+        "east": 180,
+        "north": 85,
+    }
+    assert test_client.get("/v1/suitability/window", params=params).status_code == 404
+    response = test_client.get(
+        "/v1/suitability/window", params=params, headers={"x-tile-secret": SECRET}
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/octet-stream"
+    magic, width, height, flags, overview = struct.unpack_from("<4sIIHH", response.content)
+    assert (magic, width, height, flags, overview) == (b"ESR1", 256, 128, 1, 0)
+    count = width * height
+    scores = numpy.frombuffer(response.content, "<f4", count=count, offset=16)
+    centers = numpy.frombuffer(response.content, "<f8", count=2 * count, offset=16 + 4 * count)
+    assert numpy.isnan(scores[0])
+    assert scores[255] == 1
+    assert scores[128] == pytest.approx(128 / 255)
+    assert scores[256] != scores[256]  # NoData persists into the next row.
+    assert centers[0] < centers[2] < 0
+    assert centers[1] > centers[513] > 0
+
+
+def test_raw_display_tile_preserves_mask(monkeypatch, raster_fixtures) -> None:
+    response = client(monkeypatch).get(
+        "/v1/suitability/tile",
+        params={"key": raster_fixtures["suitability"], "z": 0, "x": 0, "y": 0},
+        headers={"x-tile-secret": SECRET},
+    )
+    assert response.status_code == 200
+    assert struct.unpack_from("<4sIIHH", response.content) == (b"ESR1", 256, 256, 0, 0)
+    scores = numpy.frombuffer(response.content, "<f4", offset=16)
+    assert numpy.isnan(scores).any()
+    assert numpy.nanmax(scores) == 1
+
+
+def test_projected_window_selects_overview_within_budget(monkeypatch, tmp_path) -> None:
+    from rasterio.warp import transform_bounds
+
+    width = 512
+    source = tmp_path / "source.tif"
+    target = tmp_path / "projected.tif"
+    extent = transform_bounds("EPSG:4326", "EPSG:32632", 8, 45, 10, 47)
+    with rasterio.open(
+        source, "w", driver="GTiff", width=width, height=width, count=1,
+        dtype="float32", crs="EPSG:32632",
+        transform=from_bounds(*extent, width, width), nodata=-9999,
+    ) as dataset:
+        dataset.write(numpy.full((width, width), 0.5, dtype="float32"), 1)
+    copy_raster(source, target, driver="COG", overview_count=1)
+    monkeypatch.setattr(importlib.import_module("app.main"), "source_path", lambda _: str(target))
+    response = client(monkeypatch).get(
+        "/v1/suitability/window",
+        params={"key": "fixture", "west": 7, "south": 44, "east": 11, "north": 48},
+        headers={"x-tile-secret": SECRET},
+    )
+    assert response.status_code == 200
+    _, columns, rows, flags, overview = struct.unpack_from("<4sIIHH", response.content)
+    assert (columns, rows, flags, overview) == (256, 256, 3, 1)
+    assert len(response.content) == 16 + 20 * columns * rows
 
 
 def test_object_keys_are_scoped() -> None:

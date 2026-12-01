@@ -1,6 +1,6 @@
 'use client';
 
-import type { RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import type { MapCapabilities, MapInspection } from '@ecosuitability/contracts';
 import {
   Alert,
@@ -41,6 +41,7 @@ type MapViewportProps = {
   onInspectorOpenChange: (open: boolean) => void;
   onInspectRetry: (coordinates: Coordinates) => void;
   onReset: (resetBearing: boolean) => void;
+  exploration?: ReactNode;
 };
 
 export const MapViewport: React.FC<MapViewportProps> = ({
@@ -66,6 +67,7 @@ export const MapViewport: React.FC<MapViewportProps> = ({
   onInspectorOpenChange,
   onInspectRetry,
   onReset,
+  exploration,
 }) => (
   <div className="grid h-full min-h-0 lg:grid-cols-[18rem_1fr_20rem]">
     <aside className="hidden border-r border-border bg-surface p-5 lg:block">
@@ -83,6 +85,7 @@ export const MapViewport: React.FC<MapViewportProps> = ({
     </aside>
     <div className="relative isolate min-h-[65vh] overflow-hidden bg-muted lg:min-h-0">
       <div ref={container} className="absolute inset-0 z-0 h-full w-full" />
+      {exploration}
       {mapLoading ? (
         <div className="absolute inset-0 z-10 grid place-items-center bg-surface/80 text-sm text-muted-foreground">
           Loading authenticated map layers…

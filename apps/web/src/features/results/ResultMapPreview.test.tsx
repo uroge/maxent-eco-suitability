@@ -55,6 +55,7 @@ vi.mock('../analysis/api', () => ({
 }));
 
 vi.mock('maplibre-gl', () => ({
+  setWorkerUrl: vi.fn(),
   NavigationControl: class NavigationControl {},
   Map: class Map {
     public constructor(options: (typeof mapOptions)[number]) {

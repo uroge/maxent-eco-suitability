@@ -11,8 +11,14 @@ import {
 import type {
   MapCapabilitiesResponse,
   MapInspectionResponse,
+  SuitabilityWindowQuery,
 } from '@ecosuitability/contracts';
-import { analysisIdSchema, mapLayerIdSchema } from '@ecosuitability/contracts';
+import {
+  analysisIdSchema,
+  mapLayerIdSchema,
+  suitabilityWindowFormat,
+  suitabilityWindowQuerySchema,
+} from '@ecosuitability/contracts';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { AuthenticationGuard } from '../platform/auth/authentication.guard';
@@ -45,6 +51,27 @@ export class MapController {
         analysisId,
       ),
     };
+  }
+
+  @Get('suitability-window')
+  public async suitabilityWindow(
+    @Req() request: AuthenticatedRequest,
+    @Param('analysisId', new ZodValidationPipe(analysisIdSchema))
+    analysisId: string,
+    @Query(new ZodValidationPipe(suitabilityWindowQuerySchema))
+    query: SuitabilityWindowQuery,
+    @Headers('x-request-id') requestId: string | undefined,
+    @Res() response: Response,
+  ): Promise<void> {
+    const body = await this.maps.suitabilityWindow(
+      request.principal!,
+      analysisId,
+      query,
+      requestId,
+    );
+    response.setHeader('Content-Type', suitabilityWindowFormat.mediaType);
+    response.setHeader('Cache-Control', 'private, no-store');
+    response.send(Buffer.from(body));
   }
 
   @Get('tiles/:layerId/:z/:x/:y')

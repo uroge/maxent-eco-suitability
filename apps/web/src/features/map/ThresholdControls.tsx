@@ -1,0 +1,98 @@
+'use client';
+
+import { useState, type RefObject } from 'react';
+import type { Map as MapLibreMap } from 'maplibre-gl';
+import { Button, Slider } from '@ecosuitability/ui';
+import { AreaSummary } from './AreaSummary';
+import {
+  formatQualifyingShare,
+  useRasterSummary,
+  useSuitabilityExploration,
+} from './useSuitabilityExploration';
+
+type ThresholdControlsProps = {
+  analysisId: string;
+  bounds: [number, number, number, number];
+  mapRef: RefObject<MapLibreMap | null>;
+  drawingRef: RefObject<boolean>;
+  ready: boolean;
+  styleRevision: number;
+  publishedCutoff: number;
+};
+
+export const ThresholdControls: React.FC<ThresholdControlsProps> = ({
+  analysisId,
+  bounds,
+  mapRef,
+  drawingRef,
+  ready,
+  styleRevision,
+  publishedCutoff,
+}) => {
+  const [cutoff, setCutoff] = useState(publishedCutoff);
+  const { session, footprint, overlayError, unavailable } = useSuitabilityExploration(
+    analysisId,
+    mapRef,
+    ready,
+    styleRevision,
+    bounds,
+    cutoff
+  );
+  const summary = useRasterSummary(session, footprint, cutoff);
+
+  return (
+    <div className="space-y-2">
+      <p className="text-xs text-muted-foreground">
+        Exploratory view. Published results and downloads use {publishedCutoff.toString()}.
+      </p>
+      <div className="flex items-center justify-between gap-2">
+        <span>Suitability cutoff</span>
+        <output>{cutoff.toString()}</output>
+      </div>
+      <Slider
+        value={[cutoff]}
+        min={0}
+        max={1}
+        step={0.001}
+        thumbLabel="Exploratory suitability cutoff"
+        disabled={unavailable}
+        onValueChange={([value]) => {
+          if (value !== undefined) {
+            setCutoff(value);
+          }
+        }}
+      />
+      <Button size="sm" variant="outline" onClick={() => setCutoff(publishedCutoff)}>
+        Reset to published cutoff
+      </Button>
+      <p className="text-xs" role="status">
+        {unavailable || summary.status === 'error' ? (
+          'Ground footprint summary unavailable.'
+        ) : summary.status === 'loading' ? (
+          'Calculating ground footprint…'
+        ) : summary.data?.valid ? (
+          <>
+            {summary.data.estimated ? 'Estimated ground footprint' : 'Ground footprint'}:{' '}
+            {formatQualifyingShare(summary.data.qualifying, summary.data.valid)} of valid cells meet
+            the cutoff.
+          </>
+        ) : (
+          'No valid cells in the ground footprint.'
+        )}
+      </p>
+      {overlayError ? (
+        <p className="text-xs" role="status">
+          Some overlay tiles are unavailable.
+        </p>
+      ) : null}
+      <AreaSummary
+        mapRef={mapRef}
+        drawingRef={drawingRef}
+        ready={ready}
+        styleRevision={styleRevision}
+        session={session}
+        cutoff={cutoff}
+      />
+    </div>
+  );
+};

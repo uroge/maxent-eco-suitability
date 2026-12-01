@@ -13,6 +13,29 @@ const tile = Buffer.from(
   'base64'
 );
 
+function suitabilityWindow(display) {
+  const width = display ? 256 : 2;
+  const height = display ? 256 : 1;
+  const count = width * height;
+  const scoresEnd = 16 + count * 4;
+  const body = Buffer.alloc(scoresEnd + (display ? 0 : count * 16));
+  body.write('ESR1');
+  body.writeUInt32LE(width, 4);
+  body.writeUInt32LE(height, 8);
+  body.writeUInt16LE(display ? 0 : 1, 12);
+  for (let index = 0; index < count; index += 1) {
+    body.writeFloatLE(index % 2 === 0 ? 0.25 : 0.75, 16 + index * 4);
+  }
+  if (!display) {
+    const latitude = 6_378_137 * Math.asinh(Math.tan(Math.PI / 4));
+    body.writeDoubleLE((6_378_137 * 18.5 * Math.PI) / 180, scoresEnd);
+    body.writeDoubleLE(latitude, scoresEnd + 8);
+    body.writeDoubleLE((6_378_137 * 19.5 * Math.PI) / 180, scoresEnd + 16);
+    body.writeDoubleLE(latitude, scoresEnd + 24);
+  }
+  return body;
+}
+
 const state = {
   status: 'draft',
   inputRevision: 0,
@@ -485,6 +508,11 @@ createServer(async (request, response) => {
   if (url.pathname.includes('/map/tiles/')) {
     response.writeHead(200, { ...cors, 'Content-Type': 'image/png' });
     response.end(tile);
+    return;
+  }
+  if (url.pathname.endsWith('/map/suitability-window')) {
+    response.writeHead(200, { ...cors, 'Content-Type': 'application/octet-stream' });
+    response.end(suitabilityWindow(url.searchParams.has('z')));
     return;
   }
   if (url.pathname.includes('/map/vectors/')) {
