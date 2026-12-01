@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -6,6 +6,13 @@ import { MapExploration } from './MapExploration';
 import { disposeMapResources } from './map-resources';
 
 const publishedCutoff = 0.423987;
+
+const firstAnalysis = 'an_0123456789abcdef0123456789abcdef';
+
+const secondAnalysis = 'an_1123456789abcdef0123456789abcdef';
+
+const coordinateLabel = 'Longitude and latitude, one pair per line';
+
 vi.stubGlobal(
   'ResizeObserver',
   class ResizeObserver {
@@ -23,6 +30,10 @@ const mocks = vi.hoisted(() => ({
   removeFeatures: vi.fn(),
   addFeatures: vi.fn().mockReturnValue([{ valid: true, id: 'area' }]),
   clear: vi.fn(),
+  selectFeature: vi.fn(),
+  getMode: vi.fn().mockReturnValue('static'),
+  getSnapshot: vi.fn().mockReturnValue([]),
+  getSnapshotFeature: vi.fn(),
 }));
 
 vi.mock('../analysis/api', () => ({
@@ -34,7 +45,12 @@ vi.mock('./useSuitabilityExploration', async (original) => {
   const actual = await original<typeof import('./useSuitabilityExploration')>();
   return {
     ...actual,
-    useSuitabilityExploration: () => ({ session: {}, footprint: null, unavailable: false }),
+    useSuitabilityExploration: () => ({
+      session: {},
+      footprint: null,
+      unavailable: false,
+      retry: vi.fn(),
+    }),
     useRasterSummary: (_session: unknown, footprint: unknown) => ({
       status: footprint ? 'ready' : 'loading',
       data: footprint ? { valid: 10, qualifying: 3, sum: 5, estimated: false } : undefined,
@@ -52,6 +68,10 @@ vi.mock('terra-draw', () => ({
     public readonly addFeatures = mocks.addFeatures;
     public readonly removeFeatures = mocks.removeFeatures;
     public readonly clear = mocks.clear;
+    public readonly selectFeature = mocks.selectFeature;
+    public readonly getMode = mocks.getMode;
+    public readonly getSnapshot = mocks.getSnapshot;
+    public readonly getSnapshotFeature = mocks.getSnapshotFeature;
     public on(): void {}
   },
   TerraDrawPolygonMode: class {},
@@ -69,10 +89,11 @@ function setup() {
   });
   const map = {} as MapLibreMap;
   const query = new QueryClient();
-  const create = (revision: number) => (
+  const create = (revision: number, analysisId = firstAnalysis) => (
     <QueryClientProvider client={query}>
       <MapExploration
-        analysisId="an_0123456789abcdef0123456789abcdef"
+        key={analysisId}
+        analysisId={analysisId}
         bounds={[-10, -10, 10, 10]}
         mapRef={mapRef}
         drawingRef={drawingRef}
@@ -85,7 +106,12 @@ function setup() {
   const drawingRef = { current: false };
   const view = render(create(1));
   fireEvent.click(screen.getByRole('button', { name: 'Explore threshold' }));
-  return { map, rerenderStyle: () => view.rerender(create(2)) };
+  return {
+    map,
+    drawingRef,
+    rerenderStyle: () => view.rerender(create(2)),
+    switchAnalysis: () => view.rerender(create(1, secondAnalysis)),
+  };
 }
 
 describe('map exploration', () => {
@@ -124,5 +150,121 @@ describe('map exploration', () => {
     expect(mocks.removeFeatures).toHaveBeenCalledWith(['area']);
     fireEvent.click(screen.getByRole('button', { name: 'Clear area' }));
     expect(screen.queryByText('Mean suitability')).toBeNull();
+  });
+
+  const togglePanel = () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Explore threshold' }));
+
+  const enabledButton = async (name: string) => {
+    const button = await screen.findByRole('button', { name });
+    await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+    return button;
+  };
+
+  async function applyTriangle() {
+    fireEvent.click(await enabledButton('Enter coordinates'));
+    fireEvent.change(screen.getByLabelText(coordinateLabel), {
+      target: { value: '0, 0\n2, 0\n1, 2' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply coordinates' }));
+  }
+
+  const sketch = {
+    id: 'sketch',
+    type: 'Feature',
+    geometry: {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [5, 6],
+          [7, 8],
+          [9, 9],
+          [5, 6],
+        ],
+      ],
+    },
+    properties: { mode: 'polygon', currentlyDrawing: true, committedCoordinateCount: 2 },
+  };
+
+  it('restores the cutoff and completed area when the panel reopens', async () => {
+    const { switchAnalysis } = setup();
+    fireEvent.keyDown(
+      await screen.findByRole('slider', { name: 'Exploratory suitability cutoff' }),
+      { key: 'End' }
+    );
+    await applyTriangle();
+    togglePanel();
+    expect(screen.queryByText('Mean suitability')).toBeNull();
+    mocks.addFeatures.mockClear();
+    togglePanel();
+    const slider = await screen.findByRole('slider', { name: 'Exploratory suitability cutoff' });
+    expect(slider.getAttribute('aria-valuenow')).toBe('1');
+    expect(screen.getByText('Mean suitability')).toBeTruthy();
+    await waitFor(() =>
+      expect(mocks.addFeatures).toHaveBeenCalledWith([expect.objectContaining({ id: 'area' })])
+    );
+
+    switchAnalysis();
+    togglePanel();
+    const next = await screen.findByRole('slider', { name: 'Exploratory suitability cutoff' });
+    expect(next.getAttribute('aria-valuenow')).toBe(String(publishedCutoff));
+    expect(screen.queryByText('Mean suitability')).toBeNull();
+  });
+
+  it('keeps an unfinished sketch as coordinates when the basemap changes', async () => {
+    const { map, drawingRef, rerenderStyle } = setup();
+    fireEvent.click(await enabledButton('Draw area'));
+    expect(drawingRef.current).toBe(true);
+    mocks.getMode.mockReturnValueOnce('polygon');
+    mocks.getSnapshot.mockReturnValueOnce([sketch]);
+    act(() => disposeMapResources(map));
+    expect(drawingRef.current).toBe(false);
+    rerenderStyle();
+    const field = await screen.findByLabelText<HTMLTextAreaElement>(coordinateLabel);
+    expect(field.value).toBe('5, 6\n7, 8');
+  });
+
+  it('keeps an unfinished sketch and resumes map inspection when the panel closes', async () => {
+    const { drawingRef } = setup();
+    fireEvent.click(await enabledButton('Draw area'));
+    mocks.getMode.mockReturnValueOnce('polygon');
+    mocks.getSnapshot.mockReturnValueOnce([sketch]);
+    togglePanel();
+    expect(drawingRef.current).toBe(false);
+    togglePanel();
+    const field = await screen.findByLabelText<HTMLTextAreaElement>(coordinateLabel);
+    expect(field.value).toBe('5, 6\n7, 8');
+  });
+
+  it('keeps unfinished edits to an area when the basemap changes', async () => {
+    const { map, rerenderStyle } = setup();
+    await applyTriangle();
+    fireEvent.click(await enabledButton('Edit area'));
+    const edited = {
+      id: 'area',
+      type: 'Feature',
+      geometry: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [0, 0],
+            [4, 0],
+            [1, 5],
+            [0, 0],
+          ],
+        ],
+      },
+      properties: { mode: 'polygon', selected: true },
+    };
+    mocks.getMode.mockReturnValueOnce('select');
+    mocks.getSnapshotFeature.mockReturnValueOnce(edited);
+    mocks.addFeatures.mockClear();
+    act(() => disposeMapResources(map));
+    rerenderStyle();
+    await waitFor(() =>
+      expect(mocks.addFeatures).toHaveBeenCalledWith([
+        expect.objectContaining({ geometry: edited.geometry, properties: { mode: 'polygon' } }),
+      ])
+    );
   });
 });

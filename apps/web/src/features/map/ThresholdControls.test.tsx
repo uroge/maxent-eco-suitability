@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createExplorationAreaStore } from './exploration-area';
 import { ThresholdControls } from './ThresholdControls';
 
 const { summary, workers, installOverlay, api } = vi.hoisted(() => ({
@@ -51,6 +52,7 @@ function setup() {
   const map = { on: vi.fn(), off: vi.fn() };
   const mapRef = { current: map as never };
   const drawingRef = { current: false };
+  const areaStore = createExplorationAreaStore();
   return render(
     <ThresholdControls
       analysisId="an_0123456789abcdef0123456789abcdef"
@@ -59,6 +61,9 @@ function setup() {
       drawingRef={drawingRef}
       ready
       styleRevision={1}
+      areaStore={areaStore}
+      cutoff={0.5}
+      onCutoffChange={vi.fn()}
       publishedCutoff={0.5}
     />
   );

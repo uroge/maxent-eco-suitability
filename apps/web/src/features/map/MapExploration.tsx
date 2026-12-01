@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { analysisResultOverviewResponseSchema } from '@ecosuitability/contracts';
 import { Button } from '@ecosuitability/ui';
 import { analysisKeys, useAnalysisApi } from '../analysis/api';
+import { createExplorationAreaStore } from './exploration-area';
 import { ThresholdControls } from './ThresholdControls';
 
 type MapExplorationProps = {
@@ -26,6 +27,8 @@ export const MapExploration: React.FC<MapExplorationProps> = ({
   styleRevision,
 }) => {
   const [open, setOpen] = useState(false);
+  const [cutoff, setCutoff] = useState<number | null>(null);
+  const [areaStore] = useState(createExplorationAreaStore);
   const api = useAnalysisApi();
   const overview = useQuery({
     enabled: open,
@@ -63,6 +66,9 @@ export const MapExploration: React.FC<MapExplorationProps> = ({
               drawingRef={drawingRef}
               ready={ready}
               styleRevision={styleRevision}
+              areaStore={areaStore}
+              cutoff={cutoff ?? overview.data.overview.metrics.threshold.threshold}
+              onCutoffChange={setCutoff}
               publishedCutoff={overview.data.overview.metrics.threshold.threshold}
             />
           ) : overview.isError ? (

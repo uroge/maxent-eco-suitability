@@ -4,6 +4,13 @@ import { useCallback, useEffect, useId, useReducer, useRef, useState, type RefOb
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { GeoJSONStoreFeatures, TerraDraw } from 'terra-draw';
 import { Button } from '@ecosuitability/ui';
+import {
+  completeArea,
+  coordinateText,
+  sketchCoordinates,
+  type ExplorationArea,
+  type ExplorationAreaStore,
+} from './exploration-area';
 import { polygonRegion, type ViewFootprint } from './exploration-geometry';
 import { mapColor } from './map-colors';
 import { registerMapResource } from './map-resources';
@@ -16,6 +23,7 @@ import {
 type AreaSummaryProps = {
   mapRef: RefObject<MapLibreMap | null>;
   drawingRef: RefObject<boolean>;
+  areaStore: ExplorationAreaStore;
   ready: boolean;
   styleRevision: number;
   session: ExplorationSession | null;
@@ -31,16 +39,18 @@ type DrawingState = {
   error?: string;
 };
 
-const initialState: DrawingState = {
+const initialState = (area: ExplorationArea): DrawingState => ({
   available: false,
-  hasArea: false,
+  hasArea: area.feature !== null,
   mode: 'idle',
-  footprint: null,
-};
+  footprint: area.footprint,
+  error: area.error,
+});
 
 export const AreaSummary: React.FC<AreaSummaryProps> = ({
   mapRef,
   drawingRef,
+  areaStore,
   ready,
   styleRevision,
   session,
@@ -49,13 +59,13 @@ export const AreaSummary: React.FC<AreaSummaryProps> = ({
 }) => {
   const [state, update] = useReducer(
     (previous: DrawingState, next: Partial<DrawingState>) => ({ ...previous, ...next }),
-    initialState
+    areaStore,
+    (store) => initialState(store.get())
   );
   const drawRef = useRef<TerraDraw | null>(null);
-  const saved = useRef<GeoJSONStoreFeatures | null>(null);
   const restoreInspection = useRef<number | undefined>(undefined);
   const coordinateId = useId();
-  const [coordinates, setCoordinates] = useState<string | null>(null);
+  const [coordinates, showCoordinates] = useState(() => areaStore.get().coordinates);
   const summary = useRasterSummary(session, state.footprint, cutoff);
 
   const stopInteraction = useCallback(() => {
@@ -68,25 +78,25 @@ export const AreaSummary: React.FC<AreaSummaryProps> = ({
     update({ mode: 'idle' });
   }, [drawingRef]);
 
-  function complete(feature: GeoJSONStoreFeatures, simple: boolean) {
-    if (feature.geometry.type !== 'Polygon') {
-      return;
-    }
-    saved.current = { ...feature, properties: { mode: 'polygon' } };
-    update({ hasArea: true });
-    try {
-      if (!simple) {
-        throw new Error('Edit the area so its edges do not cross.');
+  const complete = useCallback(
+    (feature: GeoJSONStoreFeatures, simple: boolean) => {
+      if (feature.geometry.type !== 'Polygon') {
+        return;
       }
-      const region = polygonRegion(feature.geometry.coordinates[0] ?? []);
-      update({ footprint: { regions: [region], estimated: false }, error: undefined });
-    } catch (error) {
-      update({
-        footprint: null,
-        error: error instanceof Error ? error.message : 'Area unavailable.',
-      });
-    }
-  }
+      const area = completeArea(feature, simple);
+      areaStore.set(area);
+      update({ hasArea: true, footprint: area.footprint, error: area.error });
+    },
+    [areaStore]
+  );
+
+  const setCoordinates = useCallback(
+    (text: string | null) => {
+      areaStore.set({ coordinates: text });
+      showCoordinates(text);
+    },
+    [areaStore]
+  );
 
   const actions = useRef<{ finish: () => void; setCoordinates: (text: string) => void } | null>(
     null
@@ -99,6 +109,7 @@ export const AreaSummary: React.FC<AreaSummaryProps> = ({
     }
     let disposed = false;
     let draw: TerraDraw | undefined;
+    let isSimple: ((feature: GeoJSONStoreFeatures) => boolean) | undefined;
     void Promise.all([import('terra-draw'), import('terra-draw-maplibre-gl-adapter')])
       .then(
         ([
@@ -136,6 +147,7 @@ export const AreaSummary: React.FC<AreaSummaryProps> = ({
             ],
           });
           const current = draw;
+          isSimple = (feature) => ValidateNotSelfIntersecting(feature).valid;
           drawRef.current = current;
           function finish(feature: GeoJSONStoreFeatures) {
             complete(feature, ValidateNotSelfIntersecting(feature).valid);
@@ -148,12 +160,13 @@ export const AreaSummary: React.FC<AreaSummaryProps> = ({
             }
           });
           current.start();
-          if (saved.current) {
-            current.addFeatures([saved.current]);
+          const restored = areaStore.get().feature;
+          if (restored) {
+            current.addFeatures([restored]);
           }
           actions.current = {
             finish() {
-              const id = saved.current?.id;
+              const id = areaStore.get().feature?.id;
               const feature = id === undefined ? undefined : current.getSnapshotFeature(id);
               if (feature) {
                 finish(feature);
@@ -196,8 +209,9 @@ export const AreaSummary: React.FC<AreaSummaryProps> = ({
                 if (!added?.valid || added.id === undefined) {
                   throw new Error('The coordinates could not be added to the map.');
                 }
-                if (saved.current?.id !== undefined) {
-                  current.removeFeatures([saved.current.id]);
+                const replaced = areaStore.get().feature?.id;
+                if (replaced !== undefined) {
+                  current.removeFeatures([replaced]);
                 }
                 finish({ ...feature, id: added.id });
                 setCoordinates(null);
@@ -221,9 +235,32 @@ export const AreaSummary: React.FC<AreaSummaryProps> = ({
       drawingRef.current = false;
       drawRef.current = null;
       actions.current = null;
+      const mode = draw?.getMode();
+      if (draw && mode === 'polygon') {
+        const text = sketchCoordinates(draw.getSnapshot());
+        if (text !== null) {
+          setCoordinates(text);
+        }
+      } else if (draw && mode === 'select') {
+        const id = areaStore.get().feature?.id;
+        const feature = id === undefined ? undefined : draw.getSnapshotFeature(id);
+        if (feature) {
+          complete(feature, isSimple?.(feature) ?? false);
+        }
+      }
+      update({ mode: 'idle' });
       draw?.stop();
     });
-  }, [drawingRef, mapRef, ready, stopInteraction, styleRevision]);
+  }, [
+    areaStore,
+    complete,
+    drawingRef,
+    mapRef,
+    ready,
+    setCoordinates,
+    stopInteraction,
+    styleRevision,
+  ]);
 
   function begin(mode: 'drawing' | 'editing') {
     const draw = drawRef.current;
@@ -232,9 +269,10 @@ export const AreaSummary: React.FC<AreaSummaryProps> = ({
     }
     window.clearTimeout(restoreInspection.current);
     drawingRef.current = true;
-    if (mode === 'editing' && saved.current?.id !== undefined) {
+    const id = areaStore.get().feature?.id;
+    if (mode === 'editing' && id !== undefined) {
       draw.setMode('select');
-      draw.selectFeature(saved.current.id);
+      draw.selectFeature(id);
     } else {
       draw.setMode('polygon');
     }
@@ -243,7 +281,7 @@ export const AreaSummary: React.FC<AreaSummaryProps> = ({
 
   function clear() {
     drawRef.current?.clear();
-    saved.current = null;
+    areaStore.set({ feature: null, footprint: null, error: undefined });
     setCoordinates(null);
     stopInteraction();
     update({ hasArea: false, footprint: null, error: undefined });
@@ -281,13 +319,10 @@ export const AreaSummary: React.FC<AreaSummaryProps> = ({
             variant="ghost"
             disabled={!canDraw}
             onClick={() => {
-              const geometry = saved.current?.geometry;
+              const geometry = areaStore.get().feature?.geometry;
               setCoordinates(
                 geometry?.type === 'Polygon'
-                  ? (geometry.coordinates[0] ?? [])
-                      .slice(0, -1)
-                      .map((point) => point.join(', '))
-                      .join('\n')
+                  ? coordinateText((geometry.coordinates[0] ?? []).slice(0, -1))
                   : ''
               );
               update({ error: undefined });

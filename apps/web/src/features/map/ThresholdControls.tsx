@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, type RefObject } from 'react';
+import type { RefObject } from 'react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { Button, Slider } from '@ecosuitability/ui';
+import type { ExplorationAreaStore } from './exploration-area';
 import { AreaSummary } from './AreaSummary';
 import {
   formatQualifyingShare,
@@ -17,6 +18,9 @@ type ThresholdControlsProps = {
   drawingRef: RefObject<boolean>;
   ready: boolean;
   styleRevision: number;
+  areaStore: ExplorationAreaStore;
+  cutoff: number;
+  onCutoffChange: (cutoff: number) => void;
   publishedCutoff: number;
 };
 
@@ -27,9 +31,11 @@ export const ThresholdControls: React.FC<ThresholdControlsProps> = ({
   drawingRef,
   ready,
   styleRevision,
+  areaStore,
+  cutoff,
+  onCutoffChange,
   publishedCutoff,
 }) => {
-  const [cutoff, setCutoff] = useState(publishedCutoff);
   const { session, footprint, overlayError, overlayEstimated, unavailable, retry } =
     useSuitabilityExploration(analysisId, mapRef, ready, styleRevision, bounds, cutoff);
   const summary = useRasterSummary(session, footprint, cutoff);
@@ -52,11 +58,11 @@ export const ThresholdControls: React.FC<ThresholdControlsProps> = ({
         disabled={unavailable}
         onValueChange={([value]) => {
           if (value !== undefined) {
-            setCutoff(value);
+            onCutoffChange(value);
           }
         }}
       />
-      <Button size="sm" variant="outline" onClick={() => setCutoff(publishedCutoff)}>
+      <Button size="sm" variant="outline" onClick={() => onCutoffChange(publishedCutoff)}>
         Reset to published cutoff
       </Button>
       <p className="text-xs" role="status">
@@ -92,6 +98,7 @@ export const ThresholdControls: React.FC<ThresholdControlsProps> = ({
       <AreaSummary
         mapRef={mapRef}
         drawingRef={drawingRef}
+        areaStore={areaStore}
         ready={ready}
         styleRevision={styleRevision}
         session={session}
