@@ -20,3 +20,4 @@ services/tiles/**/__pycache__/
 apps/web/raster-wasm/target/
 apps/web/public/raster-v1.wasm
 EcoSuitability GIS App Design
+.scratch/
