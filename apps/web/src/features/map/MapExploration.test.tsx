@@ -42,6 +42,8 @@ vi.mock('./useSuitabilityExploration', async (original) => {
   };
 });
 
+vi.mock('./map-colors', () => ({ mapColor: () => '#2f6bff' }));
+
 vi.mock('terra-draw', () => ({
   TerraDraw: class {
     public readonly setMode = mocks.setMode;

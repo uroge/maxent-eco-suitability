@@ -14,6 +14,8 @@ vi.mock('maplibre-gl', () => ({
   removeProtocol: (scheme: string) => protocols.delete(scheme),
 }));
 
+vi.mock('./map-colors', () => ({ mapColor: () => '#0a141e' }));
+
 const png = new ArrayBuffer(8);
 
 async function setup(options: { estimated?: (z: number) => boolean } = {}) {
@@ -61,13 +63,12 @@ async function setup(options: { estimated?: (z: number) => boolean } = {}) {
     Object.assign(view, { zoom, pitch });
     listeners.get('moveend')!();
   };
-  return { overlay, load, move, onEstimated, layers, sources, listeners, setTiles };
+  return { overlay, load, move, onEstimated, layers, sources, listeners, setTiles, request };
 }
 
 describe('suitability overlay resolution', () => {
   beforeEach(() => {
     protocols.clear();
-    document.documentElement.style.setProperty('--suitability-4', '#fde725');
   });
 
   it('reports estimated tiles only while the view draws their zoom', async () => {
@@ -86,5 +87,12 @@ describe('suitability overlay resolution', () => {
     await load(6);
     move(9, 55);
     expect(onEstimated).toHaveBeenLastCalledWith(true);
+  });
+
+  it('packs the overlay color as translucent RGBA bytes', async () => {
+    const { load, request } = await setup();
+    await load(6);
+    const { color } = request.mock.calls[0]![1] as { color: number };
+    expect([...new Uint8Array(Uint32Array.of(color).buffer)]).toEqual([10, 20, 30, 180]);
   });
 });

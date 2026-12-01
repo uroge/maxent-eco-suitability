@@ -5,8 +5,8 @@ import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { GeoJSONStoreFeatures, TerraDraw } from 'terra-draw';
 import { Button } from '@ecosuitability/ui';
 import { polygonRegion, type ViewFootprint } from './exploration-geometry';
+import { mapColor } from './map-colors';
 import { registerMapResource } from './map-resources';
-import { suitabilityColor } from './suitability-overlay';
 import {
   formatQualifyingShare,
   useRasterSummary,
@@ -108,7 +108,7 @@ export const AreaSummary: React.FC<AreaSummaryProps> = ({
           if (disposed) {
             return;
           }
-          const color = suitabilityColor();
+          const color = mapColor('--exploration-area');
           draw = new TerraDraw({
             adapter: new TerraDrawMapLibreGLAdapter({ map, coordinatePrecision: 9 }),
             modes: [

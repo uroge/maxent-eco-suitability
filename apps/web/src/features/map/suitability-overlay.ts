@@ -1,5 +1,6 @@
 import type { Map as MapLibreMap, RasterTileSource } from 'maplibre-gl';
 import type { RasterWorker } from '../raster/raster-worker-client';
+import { mapColor } from './map-colors';
 import type { createSuitabilityWindowCache } from './suitability-window-cache';
 
 export const suitabilityOverlayId = 'exploratory-suitability';
@@ -8,13 +9,6 @@ const maximumZoom = 22;
 
 // MapLibre zooms are based on 512-pixel tiles, and the overlay uses 256-pixel tiles.
 const tileZoomOffset = 1;
-
-export function suitabilityColor(): `#${string}` {
-  const color = getComputedStyle(document.documentElement)
-    .getPropertyValue('--suitability-4')
-    .trim();
-  return color as `#${string}`;
-}
 
 export async function installSuitabilityOverlay(
   map: MapLibreMap,
@@ -30,7 +24,7 @@ export async function installSuitabilityOverlay(
   signal.throwIfAborted();
   const scheme = `suitability-${crypto.randomUUID()}`;
   const tileUrl = (cutoff: number) => `${scheme}://mask/{z}/{x}/{y}?cutoff=${cutoff}`;
-  const rgb = Number.parseInt(suitabilityColor().slice(1), 16);
+  const rgb = Number.parseInt(mapColor('--exploration-overlay').slice(1), 16);
   const packedColor = ((rgb >> 16) | (rgb & 0xff00) | ((rgb & 0xff) << 16) | (180 << 24)) >>> 0;
   const emptyImage = Uint8Array.from(
     atob(
