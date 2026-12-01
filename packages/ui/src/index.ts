@@ -19,6 +19,7 @@ export {
 } from './components/Dialog';
 export { EmptyState } from './components/EmptyState';
 export { FormField } from './components/FormField';
+export { InfoHelp } from './components/InfoHelp';
 export { Input } from './components/Input';
 export { IconButton } from './components/IconButton';
 export { PageContainer } from './components/PageContainer';

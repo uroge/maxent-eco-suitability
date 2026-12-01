@@ -7,7 +7,8 @@ import {
   analysisResultManifestResponseSchema,
   type AnalysisArtifact,
 } from '@ecosuitability/contracts';
-import { Alert, Card, Skeleton } from '@ecosuitability/ui';
+import { Alert, Card, Skeleton, InfoHelp } from '@ecosuitability/ui';
+import { analysisHelp } from '../analysis/analysis-help';
 import { analysisKeys, useAnalysisApi } from '../analysis/api';
 import { DownloadArtifactRow } from './DownloadArtifactRow';
 import { QueryStateAlert } from '../analysis/QueryStateAlert';
@@ -62,7 +63,7 @@ export const DownloadsScreen: React.FC<{ analysisId: string }> = ({ analysisId }
     <div className="mx-auto max-w-5xl px-5 py-8 sm:px-8">
       <h1 className="text-3xl font-semibold tracking-tight">Downloads</h1>
       <p className="mt-2 text-sm text-muted-foreground">
-        Verified artifacts and reproducibility metadata from the frozen execution snapshot.
+        Download the maps, model scores, and run details to keep or use in other tools.
       </p>
       {result.isPending ? <Skeleton className="mt-6 h-80 w-full" /> : null}
       {result.isError ? (
@@ -89,28 +90,52 @@ export const DownloadsScreen: React.FC<{ analysisId: string }> = ({ analysisId }
             </Alert>
           ) : null}
           <Card className="mt-6 p-5">
-            <h2 className="font-semibold">Reproducibility</h2>
+            <h2 className="font-semibold">
+              Reproducibility{' '}
+              <InfoHelp label="Reproducibility">
+                These details record the inputs and settings used for this analysis so you can
+                identify or repeat the run.
+              </InfoHelp>
+            </h2>
             <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
               <div>
-                <dt className="text-muted-foreground">Input revision</dt>
+                <dt className="text-muted-foreground">
+                  Input revision{' '}
+                  <InfoHelp label="Input revision">{analysisHelp.inputRevision}</InfoHelp>
+                </dt>
                 <dd className="font-mono">{manifest.reproducibility.inputRevision}</dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Configuration revision</dt>
+                <dt className="text-muted-foreground">
+                  Configuration revision{' '}
+                  <InfoHelp label="Configuration revision">
+                    {analysisHelp.configurationRevision}
+                  </InfoHelp>
+                </dt>
                 <dd className="font-mono">{manifest.reproducibility.configurationRevision}</dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Random seed</dt>
+                <dt className="text-muted-foreground">
+                  Random seed <InfoHelp label="Random seed">{analysisHelp.seed}</InfoHelp>
+                </dt>
                 <dd className="font-mono">{manifest.reproducibility.seed}</dd>
               </div>
               <div className="sm:col-span-2 lg:col-span-3">
-                <dt className="text-muted-foreground">Input fingerprint</dt>
+                <dt className="text-muted-foreground">
+                  Input fingerprint{' '}
+                  <InfoHelp label="Input fingerprint">{analysisHelp.inputFingerprint}</InfoHelp>
+                </dt>
                 <dd className="break-all font-mono text-xs">
                   {manifest.reproducibility.inputFingerprint}
                 </dd>
               </div>
               <div className="sm:col-span-2 lg:col-span-3">
-                <dt className="text-muted-foreground">Configuration fingerprint</dt>
+                <dt className="text-muted-foreground">
+                  Configuration fingerprint{' '}
+                  <InfoHelp label="Configuration fingerprint">
+                    {analysisHelp.configurationFingerprint}
+                  </InfoHelp>
+                </dt>
                 <dd className="break-all font-mono text-xs">
                   {manifest.reproducibility.configurationFingerprint}
                 </dd>

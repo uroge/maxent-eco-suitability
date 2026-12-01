@@ -1,5 +1,6 @@
 import type { AnalysisInputProfile } from '@ecosuitability/contracts';
 import {
+  InfoHelp,
   Alert,
   Badge,
   Card,
@@ -11,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from '@ecosuitability/ui';
+import { analysisHelp } from '../analysis/analysis-help';
 import { CheckCircle2, CircleAlert } from 'lucide-react';
 import { QueryStateAlert } from '../analysis/QueryStateAlert';
 import { SpatialProfilePreview } from './SpatialProfilePreview';
@@ -40,19 +42,30 @@ export const ValidationProfileResults: React.FC<{
         <h2 className="font-semibold">Occurrence source</h2>
         <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
           <div>
-            <dt className="text-muted-foreground">Records</dt>
+            <dt className="text-muted-foreground">
+              Records <InfoHelp label="Records">{analysisHelp.occurrence}</InfoHelp>
+            </dt>
             <dd>{profile.occurrence.recordCount ?? 'Unknown'}</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Duplicates</dt>
+            <dt className="text-muted-foreground">
+              Duplicates <InfoHelp label="Duplicates">{analysisHelp.duplicates}</InfoHelp>
+            </dt>
             <dd>{profile.occurrence.duplicateCoordinateCount ?? 'Pending mapping'}</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">CRS</dt>
+            <dt className="text-muted-foreground">
+              CRS <InfoHelp label="CRS">{analysisHelp.crs}</InfoHelp>
+            </dt>
             <dd className="font-mono text-xs">{profile.occurrence.crs ?? 'Unknown'}</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Sources</dt>
+            <dt className="text-muted-foreground">
+              Sources{' '}
+              <InfoHelp label="Sources">
+                Worksheets or map layers available inside the uploaded file.
+              </InfoHelp>
+            </dt>
             <dd>{values(profile.occurrence.layers)}</dd>
           </div>
           <div className="sm:col-span-2">
@@ -60,15 +73,33 @@ export const ValidationProfileResults: React.FC<{
             <dd>{values(profile.occurrence.columns)}</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Longitude candidates</dt>
+            <dt className="text-muted-foreground">
+              Longitude candidates{' '}
+              <InfoHelp label="Longitude candidates">
+                Columns that may contain east–west coordinates. Confirm the correct one in
+                Configuration.
+              </InfoHelp>
+            </dt>
             <dd>{values(profile.occurrence.longitudeCandidates)}</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Latitude candidates</dt>
+            <dt className="text-muted-foreground">
+              Latitude candidates{' '}
+              <InfoHelp label="Latitude candidates">
+                Columns that may contain north–south coordinates. Confirm the correct one in
+                Configuration.
+              </InfoHelp>
+            </dt>
             <dd>{values(profile.occurrence.latitudeCandidates)}</dd>
           </div>
           <div className="sm:col-span-2">
-            <dt className="text-muted-foreground">Species candidates</dt>
+            <dt className="text-muted-foreground">
+              Species candidates{' '}
+              <InfoHelp label="Species candidates">
+                Columns that may contain species names. Confirm the correct one if your file
+                contains several species.
+              </InfoHelp>
+            </dt>
             <dd>{values(profile.occurrence.speciesCandidates)}</dd>
           </div>
         </dl>
@@ -85,7 +116,7 @@ export const ValidationProfileResults: React.FC<{
         <div className="p-5">
           <h2 className="font-semibold">Occurrence source options</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Every bounded worksheet or point layer available for Configuration.
+            These are the worksheets or map layers you can choose in Configuration.
           </p>
         </div>
         <div className="overflow-x-auto">
@@ -93,7 +124,13 @@ export const ValidationProfileResults: React.FC<{
             <TableHeader>
               <TableRow>
                 <TableHead>Source</TableHead>
-                <TableHead>Geometry</TableHead>
+                <TableHead>
+                  Geometry{' '}
+                  <InfoHelp label="Geometry">
+                    The shape stored in the source. Tabular data store locations in columns. A point
+                    layer stores a map point for each location.
+                  </InfoHelp>
+                </TableHead>
                 <TableHead>Records</TableHead>
                 <TableHead>Columns</TableHead>
                 <TableHead>Longitude candidates</TableHead>
@@ -121,18 +158,47 @@ export const ValidationProfileResults: React.FC<{
     {profile.rasters.length ? (
       <Card className="overflow-hidden">
         <div className="p-5">
-          <h2 className="font-semibold">Raster metadata</h2>
+          <h2 className="font-semibold">
+            Raster metadata{' '}
+            <InfoHelp label="Raster metadata">
+              Properties of the uploaded environmental map grids.
+            </InfoHelp>
+          </h2>
         </div>
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Dataset</TableHead>
-                <TableHead>CRS</TableHead>
-                <TableHead>Dimensions</TableHead>
-                <TableHead>Resolution</TableHead>
-                <TableHead>Nodata</TableHead>
-                <TableHead>Aligned</TableHead>
+                <TableHead>
+                  CRS <InfoHelp label="CRS">{analysisHelp.crs}</InfoHelp>
+                </TableHead>
+                <TableHead>
+                  Dimensions{' '}
+                  <InfoHelp label="Dimensions">
+                    Number of columns by number of rows in the map grid.
+                  </InfoHelp>
+                </TableHead>
+                <TableHead>
+                  Resolution{' '}
+                  <InfoHelp label="Resolution">
+                    Width by height of one grid cell, in the units of the coordinate reference
+                    system.
+                  </InfoHelp>
+                </TableHead>
+                <TableHead>
+                  Nodata{' '}
+                  <InfoHelp label="Nodata">
+                    The value reserved for cells where the environmental measurement is missing.
+                  </InfoHelp>
+                </TableHead>
+                <TableHead>
+                  Aligned{' '}
+                  <InfoHelp label="Aligned">
+                    Whether this grid lines up with the first predictor grid. The analysis checks
+                    the selected layers together.
+                  </InfoHelp>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

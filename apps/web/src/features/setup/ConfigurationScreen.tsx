@@ -164,7 +164,7 @@ const ConfigurationForm: React.FC<ConfigurationFormProps> = ({
       analysisId={analysisId}
       current="configuration"
       title="Configure the model"
-      description="Resolve source mappings, select predictors, choose validation policies, and set reproducible maxnet parameters."
+      description="Choose which observations and environmental layers to use, how to handle incomplete data, and how to check the model."
     >
       <form className="space-y-6" onSubmit={submit}>
         {form.formState.errors.root?.message ? (

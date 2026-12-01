@@ -42,7 +42,7 @@ export const DataScreen: React.FC<{ analysisId: string; example?: boolean }> = (
       analysisId={analysisId}
       current="data"
       title="Add analysis data"
-      description="Files upload directly to temporary object storage and remain available for 48 hours. Replacement keeps the current dataset active until its new files are verified."
+      description="Add the locations where you observed the species and the environmental maps you want to use. Uploaded files are available for 48 hours."
     >
       {example ? (
         <>

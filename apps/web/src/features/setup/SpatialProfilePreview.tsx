@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import type { AnalysisInputProfile } from '@ecosuitability/contracts';
-import { Alert, EmptyState } from '@ecosuitability/ui';
+import { Alert, EmptyState, InfoHelp } from '@ecosuitability/ui';
+import { analysisHelp } from '../analysis/analysis-help';
 import {
   buildSpatialProfileModel,
   type SpatialBounds,
@@ -152,25 +153,40 @@ export const SpatialProfilePreview: React.FC<SpatialProfilePreviewProps> = ({ pr
       {model.message ? <p className="text-sm text-muted-foreground">{model.message}</p> : null}
       <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
         <div>
-          <dt className="text-xs text-muted-foreground">Occurrence records</dt>
+          <dt className="text-xs text-muted-foreground">
+            Occurrence records{' '}
+            <InfoHelp label="Occurrence records">{analysisHelp.occurrence}</InfoHelp>
+          </dt>
           <dd className="mt-1 font-mono">{model.recordCount ?? 'Unknown'}</dd>
         </div>
         <div>
-          <dt className="text-xs text-muted-foreground">Previewed points</dt>
+          <dt className="text-xs text-muted-foreground">
+            Previewed points{' '}
+            <InfoHelp label="Previewed points">
+              The map may display a sample of the observation locations.
+            </InfoHelp>
+          </dt>
           <dd className="mt-1 font-mono">{model.previewPointCount}</dd>
         </div>
         <div>
-          <dt className="text-xs text-muted-foreground">Predictors</dt>
+          <dt className="text-xs text-muted-foreground">
+            Predictors <InfoHelp label="Predictors">{analysisHelp.predictor}</InfoHelp>
+          </dt>
           <dd className="mt-1 font-mono">{model.predictorCount}</dd>
         </div>
         <div>
-          <dt className="text-xs text-muted-foreground">CRS</dt>
+          <dt className="text-xs text-muted-foreground">
+            CRS <InfoHelp label="CRS">{analysisHelp.crs}</InfoHelp>
+          </dt>
           <dd className="mt-1 truncate font-mono text-xs" title={model.crsLabel}>
             {model.crsLabel}
           </dd>
         </div>
         <div>
-          <dt className="text-xs text-muted-foreground">Shared coverage</dt>
+          <dt className="text-xs text-muted-foreground">
+            Shared coverage{' '}
+            <InfoHelp label="Shared coverage">{analysisHelp.sharedCoverage}</InfoHelp>
+          </dt>
           <dd className="mt-1 font-mono text-xs">{percentage(model.overlapPercent)}</dd>
         </div>
       </dl>

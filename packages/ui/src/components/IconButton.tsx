@@ -1,7 +1,7 @@
 import type React from 'react';
 import { cn } from '../lib/cn';
 
-type IconButtonProps = Omit<React.ComponentPropsWithoutRef<'button'>, 'children'> & {
+type IconButtonProps = Omit<React.ComponentProps<'button'>, 'children'> & {
   children: React.ReactNode;
   label: string;
 };

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import type { AnalysisDiagnostics } from '@ecosuitability/contracts';
 import {
+  InfoHelp,
   Card,
   Select,
   SelectContent,
@@ -16,6 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from '@ecosuitability/ui';
+import { analysisHelp } from '../analysis/analysis-help';
 import {
   Area,
   AreaChart,
@@ -36,20 +38,40 @@ export const EvaluationDiagnostics: React.FC<{
   <div className="mt-6 space-y-6">
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {[
-        { label: 'Mean AUC', metric: metrics.auc.mean },
-        { label: 'AUC standard deviation', metric: metrics.auc.standardDeviation },
-        { label: 'Minimum AUC', metric: metrics.auc.minimum },
-        { label: 'Maximum AUC', metric: metrics.auc.maximum },
-      ].map(({ label, metric }) => (
+        { label: 'Mean AUC', metric: metrics.auc.mean, help: analysisHelp.meanAuc },
+        {
+          label: 'AUC standard deviation',
+          metric: metrics.auc.standardDeviation,
+          help: analysisHelp.aucSpread,
+        },
+        {
+          label: 'Minimum AUC',
+          metric: metrics.auc.minimum,
+          help: 'Lowest AUC across the evaluation runs.',
+        },
+        {
+          label: 'Maximum AUC',
+          metric: metrics.auc.maximum,
+          help: 'Highest AUC across the evaluation runs.',
+        },
+      ].map(({ label, metric, help }) => (
         <Card className="p-5" key={label}>
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
+          <p className="text-xs uppercase tracking-wide text-muted-foreground">
+            {label} <InfoHelp label={label}>{help}</InfoHelp>
+          </p>
           <p className="mt-2 font-mono text-2xl font-semibold">{metric.toFixed(3)}</p>
         </Card>
       ))}
     </div>
     <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
       <Card className="p-6">
-        <h2 className="font-semibold">Pooled held-out ROC</h2>
+        <h2 className="font-semibold">
+          Pooled held-out ROC{' '}
+          <InfoHelp label="Pooled held-out ROC">
+            Combines scores for reserved observations and background points across evaluation runs.
+            The curve shows how the share of each group marked suitable changes with the cutoff.
+          </InfoHelp>
+        </h2>
         <div className="mt-4 h-80">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={metrics.pooledRoc}>
@@ -79,9 +101,22 @@ export const EvaluationDiagnostics: React.FC<{
           <TableHeader>
             <TableRow>
               <TableHead>Run</TableHead>
-              <TableHead>AUC</TableHead>
-              <TableHead>Presence</TableHead>
-              <TableHead>Background</TableHead>
+              <TableHead>
+                AUC <InfoHelp label="AUC">{analysisHelp.auc}</InfoHelp>
+              </TableHead>
+              <TableHead>
+                Presence{' '}
+                <InfoHelp label="Presence">
+                  Number of observed locations used to test this run.
+                </InfoHelp>
+              </TableHead>
+              <TableHead>
+                Background{' '}
+                <InfoHelp label="Background">
+                  Number of sampled comparison locations scored in this run. These locations also
+                  help train the model.
+                </InfoHelp>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -105,13 +140,43 @@ export const EvaluationDiagnostics: React.FC<{
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Threshold</TableHead>
-              <TableHead>Sensitivity</TableHead>
-              <TableHead>Specificity</TableHead>
-              <TableHead>True positive</TableHead>
-              <TableHead>False negative</TableHead>
-              <TableHead>True negative</TableHead>
-              <TableHead>False positive</TableHead>
+              <TableHead>
+                Threshold <InfoHelp label="Threshold">{analysisHelp.threshold}</InfoHelp>
+              </TableHead>
+              <TableHead>
+                Sensitivity{' '}
+                <InfoHelp label="Sensitivity">
+                  Share of tested observations scored at or above the cutoff.
+                </InfoHelp>
+              </TableHead>
+              <TableHead>
+                Specificity{' '}
+                <InfoHelp label="Specificity">
+                  Share of tested background points scored below the cutoff.
+                </InfoHelp>
+              </TableHead>
+              <TableHead>
+                True positive{' '}
+                <InfoHelp label="True positive">
+                  Tested observations at or above the cutoff.
+                </InfoHelp>
+              </TableHead>
+              <TableHead>
+                False negative{' '}
+                <InfoHelp label="False negative">Tested observations below the cutoff.</InfoHelp>
+              </TableHead>
+              <TableHead>
+                True negative{' '}
+                <InfoHelp label="True negative">
+                  Tested background points below the cutoff.
+                </InfoHelp>
+              </TableHead>
+              <TableHead>
+                False positive{' '}
+                <InfoHelp label="False positive">
+                  Tested background points at or above the cutoff.
+                </InfoHelp>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -139,9 +204,25 @@ export const EvaluationDiagnostics: React.FC<{
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>False-positive rate</TableHead>
-              <TableHead>True-positive rate</TableHead>
-              <TableHead>Threshold</TableHead>
+              <TableHead>
+                False-positive rate{' '}
+                <InfoHelp label="False-positive rate">
+                  Share of tested background points scoring at or above each cutoff.
+                </InfoHelp>
+              </TableHead>
+              <TableHead>
+                True-positive rate{' '}
+                <InfoHelp label="True-positive rate">
+                  Share of tested observations scoring at or above each cutoff.
+                </InfoHelp>
+              </TableHead>
+              <TableHead>
+                Trial cutoff
+                <InfoHelp label="Trial cutoff">
+                  A suitability score used to calculate the two rates in this row. The map uses the
+                  selected cutoff shown in the threshold summary.
+                </InfoHelp>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -163,7 +244,10 @@ export const ImportanceDiagnostics: React.FC<{
   importance: AnalysisDiagnostics['importance'];
 }> = ({ importance }) => (
   <Card className="mt-6 p-6">
-    <h2 className="font-semibold">Permutation importance</h2>
+    <h2 className="font-semibold">
+      Permutation importance{' '}
+      <InfoHelp label="Permutation importance">{analysisHelp.importance}</InfoHelp>
+    </h2>
     <div className="mt-4 h-80">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={importance.variables}>
@@ -180,7 +264,9 @@ export const ImportanceDiagnostics: React.FC<{
         <TableRow>
           <TableHead>Variable</TableHead>
           <TableHead>Importance</TableHead>
-          <TableHead>Percent</TableHead>
+          <TableHead>
+            Percent <InfoHelp label="Importance percent">{analysisHelp.importancePercent}</InfoHelp>
+          </TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -212,9 +298,16 @@ export const ResponseDiagnostics: React.FC<{
   return (
     <Card className="mt-6 p-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="font-semibold">Response curve · {activeCurve.variable}</h2>
+        <h2 className="font-semibold">
+          Response curve · {activeCurve.variable}{' '}
+          <InfoHelp label="Response curve">{analysisHelp.response}</InfoHelp>
+        </h2>
         <Select value={activeCurve.variable} onValueChange={setSelectedCurve}>
-          <SelectTrigger className="w-full sm:w-64" aria-label="Response curve predictor">
+          <SelectTrigger
+            className="w-full sm:w-64"
+            aria-label="Response curve predictor"
+            aria-describedby="response-curve-choice"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -226,6 +319,9 @@ export const ResponseDiagnostics: React.FC<{
           </SelectContent>
         </Select>
       </div>
+      <p className="mt-2 text-sm text-muted-foreground" id="response-curve-choice">
+        Choose an environmental variable to see how the model score changes across its values.
+      </p>
       <div className="mt-4 h-80">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={curveData}>
@@ -240,8 +336,15 @@ export const ResponseDiagnostics: React.FC<{
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Predictor value</TableHead>
-            <TableHead>Suitability</TableHead>
+            <TableHead>
+              Predictor value{' '}
+              <InfoHelp label="Predictor value">
+                The measurement or category code used along this response curve.
+              </InfoHelp>
+            </TableHead>
+            <TableHead>
+              Suitability <InfoHelp label="Suitability">{analysisHelp.suitability}</InfoHelp>
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

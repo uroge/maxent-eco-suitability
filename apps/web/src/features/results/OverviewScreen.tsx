@@ -7,6 +7,7 @@ import {
   analysisResultOverviewResponseSchema,
 } from '@ecosuitability/contracts';
 import {
+  InfoHelp,
   Button,
   Card,
   Skeleton,
@@ -17,6 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from '@ecosuitability/ui';
+import { analysisHelp } from '../analysis/analysis-help';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { analysisKeys, useAnalysisApi } from '../analysis/api';
 import { QueryStateAlert } from '../analysis/QueryStateAlert';
@@ -68,28 +70,34 @@ export const OverviewScreen: React.FC<{ analysisId: string }> = ({ analysisId })
           </div>
           <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Card className="p-5">
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">Mean AUC</p>
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                Mean AUC <InfoHelp label="Mean AUC">{analysisHelp.meanAuc}</InfoHelp>
+              </p>
               <p className="mt-2 font-mono text-3xl font-semibold">
                 {metric(value.metrics.auc.mean)}
               </p>
             </Card>
             <Card className="p-5">
               <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                AUC standard deviation
+                AUC standard deviation{' '}
+                <InfoHelp label="AUC standard deviation">{analysisHelp.aucSpread}</InfoHelp>
               </p>
               <p className="mt-2 font-mono text-3xl font-semibold">
                 {metric(value.metrics.auc.standardDeviation)}
               </p>
             </Card>
             <Card className="p-5">
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">Threshold</p>
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                Threshold <InfoHelp label="Threshold">{analysisHelp.threshold}</InfoHelp>
+              </p>
               <p className="mt-2 font-mono text-3xl font-semibold">
                 {metric(value.metrics.threshold.threshold)}
               </p>
             </Card>
             <Card className="p-5">
               <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                Accepted occurrences
+                Accepted occurrences{' '}
+                <InfoHelp label="Accepted occurrences">{analysisHelp.accepted}</InfoHelp>
               </p>
               <p className="mt-2 font-mono text-3xl font-semibold">
                 {value.validation.acceptedOccurrences}
@@ -104,21 +112,31 @@ export const OverviewScreen: React.FC<{ analysisId: string }> = ({ analysisId })
                 <dd className="font-mono text-xl">{value.validation.acceptedOccurrences}</dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Duplicates removed</dt>
+                <dt className="text-muted-foreground">
+                  Duplicates removed{' '}
+                  <InfoHelp label="Duplicates removed">{analysisHelp.duplicates}</InfoHelp>
+                </dt>
                 <dd className="font-mono text-xl">{value.validation.deduplicatedOccurrences}</dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Invalid coordinates</dt>
+                <dt className="text-muted-foreground">
+                  Invalid coordinates{' '}
+                  <InfoHelp label="Invalid coordinates">{analysisHelp.invalidCoordinates}</InfoHelp>
+                </dt>
                 <dd className="font-mono text-xl">
                   {value.validation.invalidCoordinateOccurrences}
                 </dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Uncovered</dt>
+                <dt className="text-muted-foreground">
+                  Uncovered <InfoHelp label="Uncovered">{analysisHelp.uncovered}</InfoHelp>
+                </dt>
                 <dd className="font-mono text-xl">{value.validation.uncoveredOccurrences}</dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Coverage</dt>
+                <dt className="text-muted-foreground">
+                  Coverage <InfoHelp label="Coverage">{analysisHelp.coverage}</InfoHelp>
+                </dt>
                 <dd className="font-mono text-xl">
                   {value.validation.coveragePercent.toFixed(1)}%
                 </dd>
@@ -127,7 +145,10 @@ export const OverviewScreen: React.FC<{ analysisId: string }> = ({ analysisId })
           </Card>
           <div className="mt-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
             <Card className="p-6">
-              <h2 className="font-semibold">Variable importance</h2>
+              <h2 className="font-semibold">
+                Variable importance{' '}
+                <InfoHelp label="Variable importance">{analysisHelp.importance}</InfoHelp>
+              </h2>
               <div className="mt-4 h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
@@ -149,7 +170,12 @@ export const OverviewScreen: React.FC<{ analysisId: string }> = ({ analysisId })
                     <TableRow>
                       <TableHead>Variable</TableHead>
                       <TableHead>Importance</TableHead>
-                      <TableHead>Percent</TableHead>
+                      <TableHead>
+                        Percent{' '}
+                        <InfoHelp label="Importance percent">
+                          {analysisHelp.importancePercent}
+                        </InfoHelp>
+                      </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -168,7 +194,9 @@ export const OverviewScreen: React.FC<{ analysisId: string }> = ({ analysisId })
               <h2 className="font-semibold">Frozen configuration</h2>
               <dl className="mt-4 space-y-3 text-sm">
                 <div>
-                  <dt className="text-muted-foreground">Evaluation</dt>
+                  <dt className="text-muted-foreground">
+                    Evaluation <InfoHelp label="Evaluation">{analysisHelp.evaluation}</InfoHelp>
+                  </dt>
                   <dd>
                     {value.metrics.method === 'k-fold'
                       ? `${value.metrics.folds} folds`
@@ -180,11 +208,18 @@ export const OverviewScreen: React.FC<{ analysisId: string }> = ({ analysisId })
                   <dd>{value.configuration.speciesName}</dd>
                 </div>
                 <div>
-                  <dt className="text-muted-foreground">Occurrence source</dt>
+                  <dt className="text-muted-foreground">
+                    Occurrence source{' '}
+                    <InfoHelp label="Occurrence source">
+                      The file format used for the observation locations.
+                    </InfoHelp>
+                  </dt>
                   <dd>{value.configuration.occurrence.format}</dd>
                 </div>
                 <div>
-                  <dt className="text-muted-foreground">Predictors</dt>
+                  <dt className="text-muted-foreground">
+                    Predictors <InfoHelp label="Predictors">{analysisHelp.predictor}</InfoHelp>
+                  </dt>
                   <dd>
                     {value.configuration.predictors
                       .map((item) => `${item.variableName} (${item.type})`)
@@ -192,11 +227,19 @@ export const OverviewScreen: React.FC<{ analysisId: string }> = ({ analysisId })
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-muted-foreground">Study area</dt>
+                  <dt className="text-muted-foreground">
+                    Study area <InfoHelp label="Study area">{analysisHelp.studyArea}</InfoHelp>
+                  </dt>
                   <dd>Predictor intersection</dd>
                 </div>
                 <div>
-                  <dt className="text-muted-foreground">Input policies</dt>
+                  <dt className="text-muted-foreground">
+                    Input policies{' '}
+                    <InfoHelp label="Input policies">
+                      The saved rules for handling invalid locations and missing environmental
+                      values.
+                    </InfoHelp>
+                  </dt>
                   <dd>
                     {value.configuration.inputValidation?.coordinatePolicy ?? 'reject-all'} ·{' '}
                     {value.configuration.inputValidation?.coveragePolicy ?? 'require-all'} ·{' '}
@@ -204,11 +247,16 @@ export const OverviewScreen: React.FC<{ analysisId: string }> = ({ analysisId })
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-muted-foreground">Feature classes</dt>
+                  <dt className="text-muted-foreground">
+                    Feature classes{' '}
+                    <InfoHelp label="Feature classes">{analysisHelp.features}</InfoHelp>
+                  </dt>
                   <dd>{value.configuration.model.featureClasses.join(', ')}</dd>
                 </div>
                 <div>
-                  <dt className="text-muted-foreground">Terrain</dt>
+                  <dt className="text-muted-foreground">
+                    Terrain <InfoHelp label="Terrain">{analysisHelp.terrain}</InfoHelp>
+                  </dt>
                   <dd>
                     {value.configuration.visualization.terrain
                       ? 'Requested from confirmed elevation predictor'
@@ -216,15 +264,23 @@ export const OverviewScreen: React.FC<{ analysisId: string }> = ({ analysisId })
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-muted-foreground">Background points</dt>
+                  <dt className="text-muted-foreground">
+                    Background points{' '}
+                    <InfoHelp label="Background points">{analysisHelp.background}</InfoHelp>
+                  </dt>
                   <dd>{value.configuration.background.pointCount.toLocaleString()}</dd>
                 </div>
                 <div>
-                  <dt className="text-muted-foreground">Regularization</dt>
+                  <dt className="text-muted-foreground">
+                    Regularization{' '}
+                    <InfoHelp label="Regularization">{analysisHelp.regularization}</InfoHelp>
+                  </dt>
                   <dd>{value.configuration.model.regularizationMultiplier}</dd>
                 </div>
                 <div>
-                  <dt className="text-muted-foreground">Seed</dt>
+                  <dt className="text-muted-foreground">
+                    Seed <InfoHelp label="Seed">{analysisHelp.seed}</InfoHelp>
+                  </dt>
                   <dd className="font-mono">{value.configuration.seed}</dd>
                 </div>
               </dl>
