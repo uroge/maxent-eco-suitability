@@ -63,4 +63,36 @@ describe('polygon region', () => {
       ])
     ).toThrow('one side of the antimeridian');
   });
+
+  const box = (west: number, east: number) => [
+    [west, 0],
+    [east, 0],
+    [east, 10],
+    [west, 10],
+    [west, 0],
+  ];
+
+  it.each([
+    [170, 180, 170, 180],
+    [-180, -170, -180, -170],
+    [180, 190, -180, -170],
+    [-190, -180, 170, 180],
+    [370, 375, 10, 15],
+    [-5, 5, -5, 5],
+  ])('places the area %d to %d at %d to %d', (west, east, expectedWest, expectedEast) => {
+    expect(polygonRegion(box(west, east)).bounds).toEqual({
+      west: expectedWest,
+      south: 0,
+      east: expectedEast,
+      north: 10,
+    });
+  });
+
+  it.each([
+    [175, 185],
+    [-185, -175],
+    [535, 545],
+  ])('explains that the area %d to %d crosses the antimeridian', (west, east) => {
+    expect(() => polygonRegion(box(west, east))).toThrow('one side of the antimeridian');
+  });
 });

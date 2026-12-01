@@ -147,8 +147,11 @@ export function polygonRegion(ring: number[][]): RasterRegion {
   if (vertices.length < 3 || vertices.length > 128) {
     throw new Error('Draw an area with 3 to 128 vertices.');
   }
+  // Move the whole ring into one world so longitude 180 is not confused with -180.
+  const westernmost = Math.min(...vertices.map(([longitude]) => longitude ?? NaN));
+  const shift = Math.floor((westernmost + 180) / 360) * 360;
   const positions: Position[] = vertices.map(([longitude, latitude]) => [
-    (((((longitude ?? NaN) + 180) % 360) + 360) % 360) - 180,
+    (longitude ?? NaN) - shift,
     latitude ?? NaN,
   ]);
   if (
@@ -161,7 +164,7 @@ export function polygonRegion(ring: number[][]): RasterRegion {
   if (
     positions.some(([longitude], index) => {
       const previous = positions[(index + positions.length - 1) % positions.length]!;
-      return Math.abs(longitude - previous[0]) > 180;
+      return longitude > 180 || Math.abs(longitude - previous[0]) > 180;
     })
   ) {
     throw new Error('Draw the area on one side of the antimeridian.');
