@@ -35,11 +35,12 @@ const longitudeSchema = z.coerce.number().min(-180).max(180);
 const latitudeSchema = z.coerce.number().min(-90).max(90);
 
 @Controller('analyses/:analysisId/map')
-@UseGuards(AuthenticationGuard, AuthenticatedRateLimitGuard, MapRateLimitGuard)
+@UseGuards(AuthenticationGuard, MapRateLimitGuard)
 export class MapController {
   public constructor(private readonly maps: MapService) {}
 
   @Get('capabilities')
+  @UseGuards(AuthenticatedRateLimitGuard)
   public async capabilities(
     @Req() request: AuthenticatedRequest,
     @Param('analysisId', new ZodValidationPipe(analysisIdSchema))
@@ -101,6 +102,7 @@ export class MapController {
   }
 
   @Get('vectors/:layerId')
+  @UseGuards(AuthenticatedRateLimitGuard)
   public async vector(
     @Req() request: AuthenticatedRequest,
     @Param('analysisId', new ZodValidationPipe(analysisIdSchema))
@@ -143,6 +145,7 @@ export class MapController {
   }
 
   @Get('inspect')
+  @UseGuards(AuthenticatedRateLimitGuard)
   public async inspect(
     @Req() request: AuthenticatedRequest,
     @Param('analysisId', new ZodValidationPipe(analysisIdSchema))
