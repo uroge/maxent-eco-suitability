@@ -11,9 +11,18 @@ type RuntimeState = {
   status: 'loading' | 'ready' | 'error';
   styleRevision: number;
   error?: string;
+  warning?: string;
+  warningPersists?: boolean;
 };
 
-type RuntimeAction = { type: 'loading' } | { type: 'ready' } | { type: 'error'; message: string };
+type RuntimeAction =
+  | { type: 'loading' }
+  | { type: 'ready' }
+  | { type: 'error'; message: string }
+  | { type: 'map-error'; message: string; tile: boolean }
+  | { type: 'tile-warning-expired' };
+
+const tileWarningMilliseconds = 10_000;
 
 export type AuthenticatedMapRuntimeOptions = {
   activeLayersRef: RefObject<Set<string>>;
@@ -36,9 +45,26 @@ const reducer = (state: RuntimeState, action: RuntimeAction): RuntimeState => {
     case 'loading':
       return { status: 'loading', styleRevision: state.styleRevision };
     case 'ready':
-      return { status: 'ready', styleRevision: state.styleRevision + 1 };
+      return {
+        status: 'ready',
+        styleRevision: state.styleRevision + 1,
+        warning: state.warningPersists ? undefined : state.warning,
+      };
     case 'error':
       return { status: 'error', styleRevision: state.styleRevision, error: action.message };
+    case 'map-error':
+      if (state.status === 'error' && action.tile) {
+        return state;
+      }
+      // A tile failure means that a style has already loaded, so it is never fatal.
+      if (state.status !== 'ready' && !action.tile) {
+        return { status: 'error', styleRevision: state.styleRevision, error: action.message };
+      }
+      return state.warningPersists
+        ? state
+        : { ...state, warning: action.message, warningPersists: !action.tile };
+    case 'tile-warning-expired':
+      return state.warningPersists ? state : { ...state, warning: undefined };
   }
 };
 
@@ -75,6 +101,7 @@ export const useAuthenticatedMapRuntime = ({
     let disposed = false;
     let resizeObserver: ResizeObserver | undefined;
     let initialFitPending = true;
+    let tileWarningTimer: number | undefined;
     const tokenController = createMapTokenController(readToken);
 
     void Promise.all([import('maplibre-gl'), tokenController.start()])
@@ -144,12 +171,21 @@ export const useAuthenticatedMapRuntime = ({
         }
         map.on('error', (event) => {
           const detail = event.error?.message;
+          const tile = 'tile' in event;
           dispatch({
-            type: 'error',
+            type: 'map-error',
+            tile,
             message: detail
               ? `A map source or style failed to load: ${detail}`
               : 'A map source or style failed to load.',
           });
+          if (tile) {
+            window.clearTimeout(tileWarningTimer);
+            tileWarningTimer = window.setTimeout(
+              () => dispatch({ type: 'tile-warning-expired' }),
+              tileWarningMilliseconds
+            );
+          }
         });
         if (inspection) {
           map.on('mousemove', (event) => {
@@ -179,6 +215,7 @@ export const useAuthenticatedMapRuntime = ({
 
     return () => {
       disposed = true;
+      window.clearTimeout(tileWarningTimer);
       tokenController.stop();
       resizeObserver?.disconnect();
       if (mapRef.current) {

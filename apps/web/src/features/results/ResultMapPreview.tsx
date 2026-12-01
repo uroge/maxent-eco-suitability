@@ -56,6 +56,11 @@ const StaticResultMap: React.FC<{
           <Alert variant="destructive">{state.error}</Alert>
         </div>
       ) : null}
+      {state.warning ? (
+        <div className="absolute inset-x-4 bottom-4">
+          <Alert variant="warning">{state.warning}</Alert>
+        </div>
+      ) : null}
     </div>
   );
 };

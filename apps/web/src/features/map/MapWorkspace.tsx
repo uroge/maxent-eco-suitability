@@ -66,6 +66,7 @@ export const MapWorkspace: React.FC<MapWorkspaceProps> = ({ analysisId, capabili
       inspectorOpen={inspection.state.inspectorOpen}
       mapLoading={runtime.state.status === 'loading'}
       mapError={runtime.state.error}
+      mapWarning={runtime.state.warning}
       inspectionLoading={inspection.state.status === 'loading'}
       inspectionError={inspection.state.error}
       onBasemapChange={controls.setBasemap}

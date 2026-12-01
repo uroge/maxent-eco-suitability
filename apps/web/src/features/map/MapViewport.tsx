@@ -32,6 +32,7 @@ type MapViewportProps = {
   inspectorOpen: boolean;
   mapLoading: boolean;
   mapError?: string;
+  mapWarning?: string;
   inspectionLoading: boolean;
   inspectionError?: string;
   onBasemapChange: (basemapId: string) => void;
@@ -58,6 +59,7 @@ export const MapViewport: React.FC<MapViewportProps> = ({
   inspectorOpen,
   mapLoading,
   mapError,
+  mapWarning,
   inspectionLoading,
   inspectionError,
   onBasemapChange,
@@ -94,6 +96,19 @@ export const MapViewport: React.FC<MapViewportProps> = ({
       {mapError ? (
         <Alert className="absolute left-3 right-3 top-3 z-20" variant="destructive">
           {mapError}
+          <Button
+            className="ml-3"
+            size="sm"
+            variant="secondary"
+            onClick={() => window.location.reload()}
+          >
+            Retry map
+          </Button>
+        </Alert>
+      ) : null}
+      {mapWarning ? (
+        <Alert className="absolute bottom-12 right-3 z-20 max-w-sm" variant="warning">
+          {mapWarning}
           <Button
             className="ml-3"
             size="sm"
