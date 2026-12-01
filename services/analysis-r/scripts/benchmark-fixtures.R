@@ -117,10 +117,16 @@ benchmark_scenarios <- list(
   },
   "missing-crs" = function(directory, layers) {
     template <- fixture_template(1 / 24, alps)
-    # terra assumes longitude and latitude unless the CRS is removed explicitly.
-    terra::crs(template) <- ""
     files <- vapply(seq_len(layers), function(index) {
-      write_fixture(file.path(directory, sprintf("layer%02d.tif", index)), template, index)
+      # terra writes a CRS for any longitude and latitude raster, so GDAL places it afterwards.
+      plain <- terra::rast(template)
+      terra::ext(plain) <- c(1e6, 1e6 + terra::ncol(plain), 1e6, 1e6 + terra::nrow(plain))
+      terra::crs(plain) <- ""
+      unplaced <- write_fixture(tempfile(fileext = ".tif", tmpdir = directory), plain, index)
+      path <- file.path(directory, sprintf("layer%02d.tif", index))
+      system2("gdal_translate", c("-q", "-a_ullr", alps[[1L]], alps[[4L]], alps[[2L]], alps[[3L]], unplaced, path))
+      unlink(unplaced)
+      path
     }, character(1))
     list(files = files, extent = alps)
   },

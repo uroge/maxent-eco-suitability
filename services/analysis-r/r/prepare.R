@@ -116,7 +116,7 @@ run_gdal <- function(jobs, failure_code = "PREDICTOR_FILE_UNREADABLE") {
 }
 
 # Copies exact cells, so values, data types, and NoData stay as they are in the source.
-crop_job <- function(source, target, window, dataset_id) {
+crop_job <- function(source, target, window) {
   list(
     command = "gdal_translate",
     arguments = c(
@@ -124,12 +124,13 @@ crop_job <- function(source, target, window, dataset_id) {
       "-of", "GTiff",
       "-co", "TILED=YES",
       "-co", "BIGTIFF=IF_SAFER",
+      if (isTRUE(source$assignedCrs)) c("-a_srs", terra::crs(source$raster)) else character(),
       "-srcwin", window$column, window$row, window$columns, window$rows,
-      source,
+      source$path,
       target
     ),
     target = target,
-    datasetId = dataset_id
+    datasetId = source$datasetId
   )
 }
 
@@ -137,14 +138,7 @@ crop_job <- function(source, target, window, dataset_id) {
 # value must not be replaced.
 source_nodata_arguments <- function(source) {
   if (!startsWith(terra::datatype(source$raster)[[1L]], "FLT")) return(character())
-  info <- tryCatch(
-    jsonlite::fromJSON(
-      paste(utils::capture.output(sf::gdal_utils("info", source$path, options = "-json", quiet = FALSE)), collapse = "\n"),
-      simplifyVector = FALSE
-    ),
-    error = function(error) NULL
-  )
-  if (is.null(info) || !is.null(info$bands[[1L]]$noDataValue)) character() else c("-srcnodata", "nan")
+  if (is.null(source$info) || !is.null(source$info$bands[[1L]]$noDataValue)) character() else c("-srcnodata", "nan")
 }
 
 # Places one predictor on the grid. Cells at an edge use the source cells they have. Overviews are
@@ -188,7 +182,7 @@ placement_job <- function(source, grid, target) {
     columns = terra::ncol(grid),
     rows = terra::nrow(grid)
   )
-  crop_job(source$path, target, window, source$datasetId)
+  crop_job(source, target, window)
 }
 
 # Short name of a CRS for messages.
@@ -303,7 +297,7 @@ write_stack <- function(rasters, polygon, directory) {
 }
 
 # Turns the source rasters into the data that validation and the model share.
-prepare_stack <- function(sources, configuration, coordinates, crs, workspace) {
+prepare_stack <- function(sources, configuration, coordinates, crs, workspace, actions = list()) {
   directory <- file.path(workspace, "prepared")
   dir.create(directory, recursive = TRUE, showWarnings = FALSE, mode = "0700")
   dataset_ids <- vapply(sources, `[[`, character(1), "datasetId")
@@ -332,7 +326,7 @@ prepare_stack <- function(sources, configuration, coordinates, crs, workspace) {
     rasters[!unchanged] <- lapply(targets[!unchanged], terra::rast)
   }
 
-  actions <- alignment_actions(sources, template)
+  actions <- c(actions, alignment_actions(sources, template))
   if (!same_crs(crs, grid_crs)) {
     actions <- c(actions, list(preparation_action(
       "occurrences-reprojected",

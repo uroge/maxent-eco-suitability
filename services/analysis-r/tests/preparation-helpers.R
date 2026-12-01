@@ -3,6 +3,7 @@
 source("r/validate.R")
 source("r/profile.R")
 source("r/raster-assets.R")
+source("r/crs.R")
 source("r/grid.R")
 source("r/study-area.R")
 source("r/prepare.R")

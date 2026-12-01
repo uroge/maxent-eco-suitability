@@ -7,6 +7,9 @@ profile_crs <- function(value) {
   reference <- tryCatch(sf::st_crs(value), error = function(error) NULL)
   if (is.null(reference) || is.na(reference)) return(NULL)
   if (!is.na(reference$epsg)) return(sprintf("EPSG:%d", reference$epsg))
+  # Equivalent definitions get one name, so that they can be compared. An unnamed datum on the same
+  # ellipsoid is resolved in the same way by preparation.
+  if (isTRUE(reference == sf::st_crs(4326)) || has_unknown_wgs84_datum(reference$wkt)) return("EPSG:4326")
   substr(reference$wkt, 1L, 4096L)
 }
 
@@ -362,6 +365,9 @@ validation_failure_message <- function(code) {
     PREDICTOR_CRS_INCOMPATIBLE = "Occurrence and predictor coordinate reference systems are incompatible.",
     PREDICTOR_COVERAGE_INSUFFICIENT = "Predictor coverage is incomplete at occurrence locations.",
     OCCURRENCE_COVERAGE_THRESHOLD_NOT_MET = "Occurrence coverage is below the configured threshold.",
+    PREDICTOR_CRS_UNRESOLVED = "The file has no coordinate reference system and it could not be determined. Assign the correct CRS in a GIS application and upload the file again.",
+    OCCURRENCE_CRS_MISSING = "The file has no coordinate reference system and it could not be determined. Add the CRS, for example with a .prj file, and upload it again.",
+    OCCURRENCE_CRS_INCOMPATIBLE = "The occurrences cannot be transformed to the coordinate reference system of the predictors.",
     PREDICTORS_DO_NOT_OVERLAP = "The predictors do not share an area.",
     STUDY_AREA_EMPTY = "The study area contains no cells with data in every predictor.",
     STUDY_AREA_UNSUPPORTED = "The occurrences are too far apart for a buffer. Use the area shared by every predictor.",

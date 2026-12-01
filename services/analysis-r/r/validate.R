@@ -152,10 +152,9 @@ vector_records <- function(shape, policy, require_crs = FALSE, wgs84 = FALSE) {
     abort_validation("OCCURRENCE_COORDINATES_INVALID")
   }
   shape_crs <- sf::st_crs(shape)
-  if (is.na(shape_crs) && require_crs) abort_validation("OCCURRENCE_CRS_MISSING")
   list(
     coordinates = coordinates[valid, , drop = FALSE],
-    crs = if (is.na(shape_crs)) "EPSG:4326" else shape_crs$wkt,
+    crs = if (!is.na(shape_crs)) shape_crs$wkt else if (require_crs) NA_character_ else "EPSG:4326",
     species = NULL,
     invalidCoordinateOccurrences = sum(!valid)
   )
@@ -292,26 +291,28 @@ open_predictor_sources <- function(datasets, files_by_dataset, predictors) {
       name = dataset$files[[1L]]$originalName %||% predictor$variableName,
       path = path,
       raster = raster,
+      info = raster_info(path),
       type = predictor$type
     )
   })
 }
 
-assert_known_crs <- function(sources, occurrence_crs) {
-  for (source in sources) {
-    if (identical(terra::crs(source$raster), "")) {
-      abort_validation("PREDICTOR_CRS_INCOMPATIBLE", source$datasetId)
-    }
-  }
-  if (is.na(sf::st_crs(occurrence_crs))) abort_validation("OCCURRENCE_CRS_MISSING")
-}
-
-validate_predictors <- function(datasets, files_by_dataset, configuration, occurrence_crs, coordinates, workspace) {
+validate_predictors <- function(datasets, files_by_dataset, configuration, occurrence_crs, coordinates, workspace, occurrence_id = character()) {
   predictors <- configuration$predictors
   policy <- input_validation_policy(configuration)
   sources <- open_predictor_sources(datasets, files_by_dataset, predictors)
-  assert_known_crs(sources, occurrence_crs)
-  prepared <- prepare_stack(sources, configuration, coordinates, occurrence_crs, workspace)
+  known <- !is.na(occurrence_crs) && !is.na(sf::st_crs(occurrence_crs))
+  geographic <- if (known) place_occurrences(coordinates, occurrence_crs, "EPSG:4326") else NULL
+  predictor_crs <- resolve_crs(sources, geographic)
+  locations <- resolve_occurrence_crs(coordinates, occurrence_crs, predictor_crs$sources, occurrence_id)
+  prepared <- prepare_stack(
+    predictor_crs$sources,
+    configuration,
+    coordinates,
+    locations$crs,
+    workspace,
+    c(predictor_crs$actions, locations$actions)
+  )
   occurrence_values <- extract_raster_values(prepared$stack, prepared$coordinates)
   coverage <- rowSums(is.finite(as.matrix(occurrence_values))) == length(predictors)
   if (any(!coverage) && identical(policy$coveragePolicy, "require-all")) {
@@ -379,7 +380,7 @@ validate_run <- function(request, capabilities, workspace, emit, capability_path
   }
   emit_event(emit, "validating", 60L, "Validating selected predictor rasters.")
   datasets <- stats::setNames(manifest$datasets, vapply(manifest$datasets, function(dataset) dataset$dataset$id, character(1)))
-  prepared <- validate_predictors(datasets, files_by_dataset, configuration, records$crs, coordinates, workspace)
+  prepared <- validate_predictors(datasets, files_by_dataset, configuration, records$crs, coordinates, workspace, occurrence[[1L]]$dataset$id)
   coverage <- prepared$coverage
   coordinates <- prepared$coordinates[coverage, , drop = FALSE]
   if (nrow(coordinates) < 10L) abort_validation("OCCURRENCE_MINIMUM_NOT_MET")
