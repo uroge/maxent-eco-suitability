@@ -13,6 +13,7 @@ import {
 import { UploadCloud } from 'lucide-react';
 import { analysisHelp } from '../analysis/analysis-help';
 import { formatAccept } from './data-upload-model';
+import { PredictorPreviews } from './PredictorPreviews';
 import type { OccurrenceFormat } from './upload-workflow-machine';
 
 type DatasetSelectionPanelsProps = {
@@ -116,6 +117,7 @@ export const DatasetSelectionPanels: React.FC<DatasetSelectionPanelsProps> = ({
           onChange={(event) => onPredictorFilesChange(Array.from(event.target.files ?? []))}
         />
       </label>
+      <PredictorPreviews files={predictorFiles} />
     </Card>
   </div>
 );

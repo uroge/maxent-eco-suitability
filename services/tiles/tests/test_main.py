@@ -1,4 +1,5 @@
 import importlib
+import struct
 from pathlib import Path
 
 import numpy
@@ -97,6 +98,132 @@ def test_health_is_public(monkeypatch) -> None:
 def test_tile_boundary_hides_auth_failures(monkeypatch) -> None:
     response = client(monkeypatch).get("/v1/tiles/suitability/0/0/0.png", params={"key": "x"})
     assert response.status_code == 404
+
+
+def test_raw_window_preserves_scores_and_centers(monkeypatch, raster_fixtures) -> None:
+    test_client = client(monkeypatch)
+    params = {
+        "key": raster_fixtures["suitability"],
+        "west": -180,
+        "south": -85,
+        "east": 180,
+        "north": 85,
+    }
+    assert test_client.get("/v1/suitability/window", params=params).status_code == 404
+    response = test_client.get(
+        "/v1/suitability/window", params=params, headers={"x-tile-secret": SECRET}
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/octet-stream"
+    magic, width, height, flags, overview = struct.unpack_from("<4sIIHH", response.content)
+    assert (magic, width, height, flags, overview) == (b"ESR1", 256, 128, 1, 0)
+    count = width * height
+    scores = numpy.frombuffer(response.content, "<f4", count=count, offset=16)
+    centers = numpy.frombuffer(response.content, "<f8", count=2 * count, offset=16 + 4 * count)
+    assert numpy.isnan(scores[0])
+    assert scores[255] == 1
+    assert scores[128] == pytest.approx(128 / 255)
+    assert scores[256] != scores[256]  # NoData persists into the next row.
+    assert centers[0] < centers[2] < 0
+    assert centers[1] > centers[513] > 0
+
+
+def test_raw_display_tile_preserves_mask(monkeypatch, raster_fixtures) -> None:
+    response = client(monkeypatch).get(
+        "/v1/suitability/tile",
+        params={"key": raster_fixtures["suitability"], "z": 0, "x": 0, "y": 0},
+        headers={"x-tile-secret": SECRET},
+    )
+    assert response.status_code == 200
+    assert struct.unpack_from("<4sIIHH", response.content) == (b"ESR1", 256, 256, 0, 0)
+    scores = numpy.frombuffer(response.content, "<f4", offset=16)
+    assert numpy.isnan(scores).any()
+    assert numpy.nanmax(scores) == 1
+
+
+@pytest.mark.parametrize(
+    ("crs", "extent"),
+    [
+        ("EPSG:4326", (8, 45, 10, 47)),
+        ("EPSG:32632", (400_000, 4_980_000, 600_000, 5_180_000)),
+        ("EPSG:3035", (4_100_000, 2_500_000, 4_300_000, 2_700_000)),
+    ],
+)
+def test_display_tile_marks_reduced_resolution_scores(monkeypatch, tmp_path, crs, extent) -> None:
+    import morecantile
+
+    width = 1024
+    source = tmp_path / "source.tif"
+    target = tmp_path / "mixed.tif"
+    with rasterio.open(
+        source, "w", driver="GTiff", width=width, height=width, count=1,
+        dtype="float32", crs=crs, transform=from_bounds(*extent, width, width), nodata=-9999,
+    ) as dataset:
+        # Native cells are only 0 or 1, so any other score is an average.
+        checkerboard = numpy.indices((width, width)).sum(axis=0) % 2
+        dataset.write(checkerboard.astype("float32"), 1)
+    copy_raster(source, target, driver="COG", overview_count=2, resampling="AVERAGE")
+    monkeypatch.setattr(importlib.import_module("app.main"), "source_path", lambda _: str(target))
+    test_client = client(monkeypatch)
+    marked = {}
+    for zoom in range(13):
+        tile = morecantile.tms.get("WebMercatorQuad").tile(9.0, 46.0, zoom)
+        response = test_client.get(
+            "/v1/suitability/tile",
+            params={"key": "fixture", "z": tile.z, "x": tile.x, "y": tile.y},
+            headers={"x-tile-secret": SECRET},
+        )
+        assert response.status_code == 200
+        _, _, _, flags, overview = struct.unpack_from("<4sIIHH", response.content)
+        scores = numpy.frombuffer(response.content, "<f4", offset=16)
+        finite = scores[numpy.isfinite(scores)]
+        averaged = bool(((finite != 0) & (finite != 1)).any())
+        marked[zoom] = flags == 2
+        assert (flags == 2) == (overview > 0)
+        assert marked[zoom] == averaged
+    assert marked[0] and marked[5] and not marked[12]
+
+
+def test_unprojectable_display_tile_is_treated_as_reduced(tmp_path) -> None:
+    from app.suitability import display_overview
+
+    width = 1024
+    target = tmp_path / "geostationary.tif"
+    with rasterio.open(
+        target, "w", driver="GTiff", width=width, height=width, count=1, dtype="float32",
+        crs="+proj=geos +h=35785831 +lon_0=0 +datum=WGS84",
+        transform=from_bounds(-1_000_000, 3_000_000, 1_000_000, 5_000_000, width, width),
+    ) as dataset:
+        dataset.build_overviews([2, 4])
+    world = 20_037_508.342789244
+    with rasterio.open(target) as dataset:
+        assert display_overview(dataset, (-world, -world, world, world)) == 2
+
+
+def test_projected_window_selects_overview_within_budget(monkeypatch, tmp_path) -> None:
+    from rasterio.warp import transform_bounds
+
+    width = 512
+    source = tmp_path / "source.tif"
+    target = tmp_path / "projected.tif"
+    extent = transform_bounds("EPSG:4326", "EPSG:32632", 8, 45, 10, 47)
+    with rasterio.open(
+        source, "w", driver="GTiff", width=width, height=width, count=1,
+        dtype="float32", crs="EPSG:32632",
+        transform=from_bounds(*extent, width, width), nodata=-9999,
+    ) as dataset:
+        dataset.write(numpy.full((width, width), 0.5, dtype="float32"), 1)
+    copy_raster(source, target, driver="COG", overview_count=1)
+    monkeypatch.setattr(importlib.import_module("app.main"), "source_path", lambda _: str(target))
+    response = client(monkeypatch).get(
+        "/v1/suitability/window",
+        params={"key": "fixture", "west": 7, "south": 44, "east": 11, "north": 48},
+        headers={"x-tile-secret": SECRET},
+    )
+    assert response.status_code == 200
+    _, columns, rows, flags, overview = struct.unpack_from("<4sIIHH", response.content)
+    assert (columns, rows, flags, overview) == (256, 256, 3, 1)
+    assert len(response.content) == 16 + 20 * columns * rows
 
 
 def test_object_keys_are_scoped() -> None:

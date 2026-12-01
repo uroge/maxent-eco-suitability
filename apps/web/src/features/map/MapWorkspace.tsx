@@ -3,6 +3,7 @@
 import { useRef } from 'react';
 import { useAuth } from '@clerk/nextjs';
 import type { MapCapabilities } from '@ecosuitability/contracts';
+import { MapExploration } from './MapExploration';
 import { MapViewport } from './MapViewport';
 import { useAuthenticatedMapRuntime } from './useAuthenticatedMapRuntime';
 import { useMapControls } from './useMapControls';
@@ -16,6 +17,7 @@ type MapWorkspaceProps = {
 export const MapWorkspace: React.FC<MapWorkspaceProps> = ({ analysisId, capabilities }) => {
   const { getToken } = useAuth();
   const mapRef = useRef<import('maplibre-gl').Map | null>(null);
+  const drawingRef = useRef(false);
   const controls = useMapControls(mapRef, capabilities);
   const inspection = useMapInspection(analysisId);
   const runtime = useAuthenticatedMapRuntime({
@@ -31,11 +33,26 @@ export const MapWorkspace: React.FC<MapWorkspaceProps> = ({ analysisId, capabili
     inspection: true,
     interactive: true,
     navigationControls: true,
-    onInspect: inspection.inspect,
+    onInspect: (coordinates) => {
+      if (!drawingRef.current) {
+        inspection.inspect(coordinates);
+      }
+    },
   });
 
   return (
     <MapViewport
+      exploration={
+        <MapExploration
+          key={analysisId}
+          analysisId={analysisId}
+          bounds={capabilities.bounds}
+          mapRef={mapRef}
+          drawingRef={drawingRef}
+          ready={runtime.state.status === 'ready'}
+          styleRevision={runtime.state.styleRevision}
+        />
+      }
       container={runtime.containerRef}
       coordinateOutputRef={runtime.coordinateOutputRef}
       capabilities={capabilities}
@@ -49,6 +66,7 @@ export const MapWorkspace: React.FC<MapWorkspaceProps> = ({ analysisId, capabili
       inspectorOpen={inspection.state.inspectorOpen}
       mapLoading={runtime.state.status === 'loading'}
       mapError={runtime.state.error}
+      mapWarning={runtime.state.warning}
       inspectionLoading={inspection.state.status === 'loading'}
       inspectionError={inspection.state.error}
       onBasemapChange={controls.setBasemap}

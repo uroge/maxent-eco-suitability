@@ -4,7 +4,9 @@ import type {
   MapCapabilities,
   MapInspection,
   Principal,
+  SuitabilityWindowQuery,
 } from '@ecosuitability/contracts';
+import { suitabilityWindowFormat } from '@ecosuitability/contracts';
 import { geodesicDistanceMetres } from '@ecosuitability/geo-utils';
 import type { ApiEnvironment } from '../env';
 import { ApiException } from '../platform/errors/api.exception';
@@ -141,6 +143,47 @@ export class MapService {
       },
       bounds: this.mapBounds(analysis),
     };
+  }
+
+  public async suitabilityWindow(
+    principal: Principal,
+    analysisId: string,
+    query: SuitabilityWindowQuery,
+    requestId: string | undefined,
+  ): Promise<Uint8Array> {
+    const analysis = await this.analysis(principal, analysisId);
+    const manifest = analysis.resultManifest!;
+    const expiresAt = Date.parse(manifest.resultExpiresAt);
+    if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+      throw this.notFound();
+    }
+    const raster = manifest.artifacts.find(
+      (artifact) => artifact.kind === 'suitability-raster',
+    );
+    if (!raster) {
+      throw this.notFound();
+    }
+    const path =
+      'z' in query ? '/v1/suitability/tile' : '/v1/suitability/window';
+    const url = new URL(path, this.config.getOrThrow('TILE_SERVICE_URL'));
+    url.searchParams.set('key', raster.storageKey);
+    for (const [key, value] of Object.entries(query)) {
+      url.searchParams.set(key, String(value));
+    }
+    const response = await this.tileRequest(
+      url,
+      requestId,
+      'Suitability scores are temporarily unavailable.',
+    );
+    if (
+      response.headers.get('content-type') !== suitabilityWindowFormat.mediaType
+    ) {
+      await response.body?.cancel();
+      throw this.dependencyUnavailable(
+        'The tile service returned an invalid raster window.',
+      );
+    }
+    return this.boundedBody(response, suitabilityWindowFormat.maxBytes);
   }
 
   public async tile(
@@ -509,8 +552,14 @@ export class MapService {
     return response;
   }
 
-  private async boundedBody(response: Response): Promise<Uint8Array> {
-    const limit = this.config.getOrThrow('TILE_RESPONSE_MAX_BYTES');
+  private async boundedBody(
+    response: Response,
+    maximum = Infinity,
+  ): Promise<Uint8Array> {
+    const limit = Math.min(
+      maximum,
+      this.config.getOrThrow('TILE_RESPONSE_MAX_BYTES'),
+    );
     const contentLength = Number(response.headers.get('content-length'));
     if (Number.isFinite(contentLength) && contentLength > limit) {
       await response.body?.cancel();

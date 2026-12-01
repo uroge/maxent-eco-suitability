@@ -26,11 +26,11 @@ import {
   CartesianGrid,
   Line,
   LineChart,
-  ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
+import { ResultChart } from './ResultChart';
 
 export const EvaluationDiagnostics: React.FC<{
   metrics: AnalysisDiagnostics['metrics'];
@@ -73,7 +73,7 @@ export const EvaluationDiagnostics: React.FC<{
           </InfoHelp>
         </h2>
         <div className="mt-4 h-80">
-          <ResponsiveContainer width="100%" height="100%">
+          <ResultChart>
             <AreaChart data={metrics.pooledRoc}>
               <CartesianGrid stroke="var(--border)" />
               <XAxis dataKey="falsePositiveRate" type="number" domain={[0, 1]} />
@@ -86,7 +86,7 @@ export const EvaluationDiagnostics: React.FC<{
                 fill="var(--accent)"
               />
             </AreaChart>
-          </ResponsiveContainer>
+          </ResultChart>
         </div>
       </Card>
       <Card className="overflow-hidden">
@@ -249,7 +249,7 @@ export const ImportanceDiagnostics: React.FC<{
       <InfoHelp label="Permutation importance">{analysisHelp.importance}</InfoHelp>
     </h2>
     <div className="mt-4 h-80">
-      <ResponsiveContainer width="100%" height="100%">
+      <ResultChart>
         <BarChart data={importance.variables}>
           <CartesianGrid stroke="var(--border)" />
           <XAxis dataKey="variable" />
@@ -257,7 +257,7 @@ export const ImportanceDiagnostics: React.FC<{
           <Tooltip />
           <Bar dataKey="percent" fill="var(--suitability-2)" />
         </BarChart>
-      </ResponsiveContainer>
+      </ResultChart>
     </div>
     <Table>
       <TableHeader>
@@ -323,7 +323,7 @@ export const ResponseDiagnostics: React.FC<{
         Choose an environmental variable to see how the model score changes across its values.
       </p>
       <div className="mt-4 h-80">
-        <ResponsiveContainer width="100%" height="100%">
+        <ResultChart>
           <LineChart data={curveData}>
             <CartesianGrid stroke="var(--border)" />
             <XAxis dataKey="value" />
@@ -331,7 +331,7 @@ export const ResponseDiagnostics: React.FC<{
             <Tooltip />
             <Line dataKey="suitability" stroke="var(--suitability-2)" dot={false} />
           </LineChart>
-        </ResponsiveContainer>
+        </ResultChart>
       </div>
       <Table>
         <TableHeader>

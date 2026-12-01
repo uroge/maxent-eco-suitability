@@ -3,15 +3,26 @@
 import { useEffect, useEffectEvent, useReducer, useRef, type RefObject } from 'react';
 import type { MapCapabilities } from '@ecosuitability/contracts';
 import type { Coordinates } from './map-types';
+import { disposeMapResources } from './map-resources';
 import { createMapTokenController, type MapTokenGetter } from './map-token-controller';
 import { installResultMapLayers, mapApiUrl, selectedResultMapStyle } from './result-map-style';
 
 type RuntimeState = {
   status: 'loading' | 'ready' | 'error';
+  styleRevision: number;
   error?: string;
+  warning?: string;
+  warningPersists?: boolean;
 };
 
-type RuntimeAction = { type: 'loading' } | { type: 'ready' } | { type: 'error'; message: string };
+type RuntimeAction =
+  | { type: 'loading' }
+  | { type: 'ready' }
+  | { type: 'error'; message: string }
+  | { type: 'map-error'; message: string; tile: boolean }
+  | { type: 'tile-warning-expired' };
+
+const tileWarningMilliseconds = 10_000;
 
 export type AuthenticatedMapRuntimeOptions = {
   activeLayersRef: RefObject<Set<string>>;
@@ -29,14 +40,31 @@ export type AuthenticatedMapRuntimeOptions = {
   terrainRef: RefObject<boolean>;
 };
 
-const reducer = (_state: RuntimeState, action: RuntimeAction): RuntimeState => {
+const reducer = (state: RuntimeState, action: RuntimeAction): RuntimeState => {
   switch (action.type) {
     case 'loading':
-      return { status: 'loading' };
+      return { status: 'loading', styleRevision: state.styleRevision };
     case 'ready':
-      return { status: 'ready' };
+      return {
+        status: 'ready',
+        styleRevision: state.styleRevision + 1,
+        warning: state.warningPersists ? undefined : state.warning,
+      };
     case 'error':
-      return { status: 'error', error: action.message };
+      return { status: 'error', styleRevision: state.styleRevision, error: action.message };
+    case 'map-error':
+      if (state.status === 'error' && action.tile) {
+        return state;
+      }
+      // A tile failure means that a style has already loaded, so it is never fatal.
+      if (state.status !== 'ready' && !action.tile) {
+        return { status: 'error', styleRevision: state.styleRevision, error: action.message };
+      }
+      return state.warningPersists
+        ? state
+        : { ...state, warning: action.message, warningPersists: !action.tile };
+    case 'tile-warning-expired':
+      return state.warningPersists ? state : { ...state, warning: undefined };
   }
 };
 
@@ -59,7 +87,7 @@ export const useAuthenticatedMapRuntime = ({
   const coordinateOutputRef = useRef<HTMLSpanElement>(null);
   const styleKeyRef = useRef<string | undefined>(undefined);
   const initialBasemapRef = useRef(basemap ?? capabilities.basemaps[0]);
-  const [state, dispatch] = useReducer(reducer, { status: 'loading' });
+  const [state, dispatch] = useReducer(reducer, { status: 'loading', styleRevision: 0 });
   const readToken = useEffectEvent((options?: { skipCache?: boolean }) => getToken(options));
   const inspect = useEffectEvent((coordinates: Coordinates) => onInspect?.(coordinates));
 
@@ -73,6 +101,7 @@ export const useAuthenticatedMapRuntime = ({
     let disposed = false;
     let resizeObserver: ResizeObserver | undefined;
     let initialFitPending = true;
+    let tileWarningTimer: number | undefined;
     const tokenController = createMapTokenController(readToken);
 
     void Promise.all([import('maplibre-gl'), tokenController.start()])
@@ -80,6 +109,10 @@ export const useAuthenticatedMapRuntime = ({
         if (disposed) {
           return;
         }
+        // Resolve the worker asset directly because Turbopack rewrites MapLibre's computed URL.
+        maplibregl.setWorkerUrl(
+          new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).href
+        );
         const initialBasemap = initialBasemapRef.current;
         const initialStyleKey = resultStyleKey(initialBasemap);
         styleKeyRef.current = initialStyleKey;
@@ -138,12 +171,21 @@ export const useAuthenticatedMapRuntime = ({
         }
         map.on('error', (event) => {
           const detail = event.error?.message;
+          const tile = 'tile' in event;
           dispatch({
-            type: 'error',
+            type: 'map-error',
+            tile,
             message: detail
               ? `A map source or style failed to load: ${detail}`
               : 'A map source or style failed to load.',
           });
+          if (tile) {
+            window.clearTimeout(tileWarningTimer);
+            tileWarningTimer = window.setTimeout(
+              () => dispatch({ type: 'tile-warning-expired' }),
+              tileWarningMilliseconds
+            );
+          }
         });
         if (inspection) {
           map.on('mousemove', (event) => {
@@ -173,9 +215,13 @@ export const useAuthenticatedMapRuntime = ({
 
     return () => {
       disposed = true;
+      window.clearTimeout(tileWarningTimer);
       tokenController.stop();
       resizeObserver?.disconnect();
-      mapRef.current?.remove();
+      if (mapRef.current) {
+        disposeMapResources(mapRef.current);
+        mapRef.current.remove();
+      }
       mapRef.current = null;
     };
   }, [
@@ -200,6 +246,7 @@ export const useAuthenticatedMapRuntime = ({
       }
       styleKeyRef.current = nextKey;
       dispatch({ type: 'loading' });
+      disposeMapResources(map);
       const prepareStyle = (): void => {
         if (styleKeyRef.current !== nextKey) {
           return;

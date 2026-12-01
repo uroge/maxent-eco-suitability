@@ -56,6 +56,11 @@ may add a separate stylesheet with selectors such as
 its image build. That stylesheet belongs to the deployment, not this repository
 or a TypeScript registry. Verify contrast before release.
 
+`--exploration-overlay` colors the cells that meet the exploratory cutoff and
+`--exploration-area` colors a drawn area. Both accept any CSS color. A client
+that overrides them, or the suitability palette, must keep both distinguishable
+from that palette and from each other.
+
 ## Brand Identity
 
 `BrandMark` is the canonical contour-based glyph. Its nested lines represent a

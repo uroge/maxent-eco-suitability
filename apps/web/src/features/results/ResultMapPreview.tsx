@@ -43,7 +43,7 @@ const StaticResultMap: React.FC<{
       <div
         ref={containerRef}
         aria-label="Suitability and occurrence map preview"
-        className="absolute inset-0"
+        className="absolute inset-0 h-full w-full"
       />
       {state.status === 'loading' ? (
         <BrandedLoading
@@ -54,6 +54,11 @@ const StaticResultMap: React.FC<{
       {state.status === 'error' ? (
         <div className="absolute inset-x-4 top-4">
           <Alert variant="destructive">{state.error}</Alert>
+        </div>
+      ) : null}
+      {state.warning ? (
+        <div className="absolute inset-x-4 bottom-4">
+          <Alert variant="warning">{state.warning}</Alert>
         </div>
       ) : null}
     </div>

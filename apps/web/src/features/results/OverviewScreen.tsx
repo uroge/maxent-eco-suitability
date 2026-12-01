@@ -19,9 +19,10 @@ import {
   TableRow,
 } from '@ecosuitability/ui';
 import { analysisHelp } from '../analysis/analysis-help';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts';
 import { analysisKeys, useAnalysisApi } from '../analysis/api';
 import { QueryStateAlert } from '../analysis/QueryStateAlert';
+import { ResultChart } from './ResultChart';
 import { ResultMapPreview } from './ResultMapPreview';
 
 const metric = (value: number): string => value.toFixed(3);
@@ -150,7 +151,7 @@ export const OverviewScreen: React.FC<{ analysisId: string }> = ({ analysisId })
                 <InfoHelp label="Variable importance">{analysisHelp.importance}</InfoHelp>
               </h2>
               <div className="mt-4 h-64">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResultChart>
                   <BarChart
                     data={importance?.variables ?? []}
                     layout="vertical"
@@ -162,7 +163,7 @@ export const OverviewScreen: React.FC<{ analysisId: string }> = ({ analysisId })
                     <Tooltip />
                     <Bar dataKey="percent" fill="var(--suitability-2)" radius={[0, 4, 4, 0]} />
                   </BarChart>
-                </ResponsiveContainer>
+                </ResultChart>
               </div>
               <div className="mt-4 overflow-x-auto">
                 <Table>

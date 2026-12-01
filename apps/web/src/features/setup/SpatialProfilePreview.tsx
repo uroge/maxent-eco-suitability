@@ -151,15 +151,15 @@ export const SpatialProfilePreview: React.FC<SpatialProfilePreviewProps> = ({ pr
       </svg>
 
       {model.message ? <p className="text-sm text-muted-foreground">{model.message}</p> : null}
-      <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
-        <div>
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-x-3 gap-y-4 text-sm">
+        <div className="flex min-w-0 flex-col justify-between">
           <dt className="text-xs text-muted-foreground">
             Occurrence records{' '}
             <InfoHelp label="Occurrence records">{analysisHelp.occurrence}</InfoHelp>
           </dt>
           <dd className="mt-1 font-mono">{model.recordCount ?? 'Unknown'}</dd>
         </div>
-        <div>
+        <div className="flex min-w-0 flex-col justify-between">
           <dt className="text-xs text-muted-foreground">
             Previewed points{' '}
             <InfoHelp label="Previewed points">
@@ -168,26 +168,26 @@ export const SpatialProfilePreview: React.FC<SpatialProfilePreviewProps> = ({ pr
           </dt>
           <dd className="mt-1 font-mono">{model.previewPointCount}</dd>
         </div>
-        <div>
+        <div className="flex min-w-0 flex-col justify-between">
           <dt className="text-xs text-muted-foreground">
             Predictors <InfoHelp label="Predictors">{analysisHelp.predictor}</InfoHelp>
           </dt>
           <dd className="mt-1 font-mono">{model.predictorCount}</dd>
         </div>
-        <div>
+        <div className="flex min-w-0 flex-col justify-between">
           <dt className="text-xs text-muted-foreground">
             CRS <InfoHelp label="CRS">{analysisHelp.crs}</InfoHelp>
           </dt>
-          <dd className="mt-1 truncate font-mono text-xs" title={model.crsLabel}>
+          <dd className="mt-1 truncate font-mono" title={model.crsLabel}>
             {model.crsLabel}
           </dd>
         </div>
-        <div>
+        <div className="flex min-w-0 flex-col justify-between">
           <dt className="text-xs text-muted-foreground">
             Shared coverage{' '}
             <InfoHelp label="Shared coverage">{analysisHelp.sharedCoverage}</InfoHelp>
           </dt>
-          <dd className="mt-1 font-mono text-xs">{percentage(model.overlapPercent)}</dd>
+          <dd className="mt-1 font-mono">{percentage(model.overlapPercent)}</dd>
         </div>
       </dl>
       {model.hiddenExtentCount ? (

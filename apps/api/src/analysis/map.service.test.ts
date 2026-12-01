@@ -29,6 +29,7 @@ const analysis = {
   id: analysisId,
   status: 'succeeded',
   resultManifest: {
+    resultExpiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
     artifacts: analysisArtifactSpecifications.map((definition, index) => ({
       id: `ar_${String(index).padStart(32, '0')}`,
       ...definition,
@@ -62,6 +63,92 @@ const config = {
 
 describe('MapService', () => {
   afterEach(() => vi.unstubAllGlobals());
+
+  it('authorizes a raw suitability window and supplies only the published raster key', async () => {
+    const payload = Uint8Array.of(1, 2);
+    const fetchWindow = vi.fn().mockResolvedValue(
+      new Response(payload, {
+        headers: { 'content-type': 'application/octet-stream' },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchWindow);
+    const findOwned = vi.fn().mockResolvedValue(analysis);
+    const service = new MapService(
+      { findOwned } as never,
+      {} as never,
+      config as never,
+    );
+    await expect(
+      service.suitabilityWindow(
+        principal,
+        analysisId,
+        { z: 1, x: 0, y: 1 },
+        'request-1',
+      ),
+    ).resolves.toEqual(payload);
+    expect(findOwned).toHaveBeenCalledWith(analysisId, principal.userId);
+    const [url, options] = fetchWindow.mock.calls[0]!;
+    expect(url.pathname).toBe('/v1/suitability/tile');
+    expect(url.searchParams.get('key')).toBe(
+      `analyses/${analysisId}/results/suitability.tif`,
+    );
+    expect(options.headers).toMatchObject({
+      'x-tile-secret': 'a'.repeat(32),
+      'x-request-id': 'request-1',
+    });
+  });
+
+  it('denies raw reads for unavailable and expired results', async () => {
+    const request = vi.fn();
+    vi.stubGlobal('fetch', request);
+    const service = new MapService(
+      {
+        findOwned: vi
+          .fn()
+          .mockResolvedValueOnce(undefined)
+          .mockResolvedValueOnce({
+            ...analysis,
+            resultManifest: {
+              ...analysis.resultManifest,
+              resultExpiresAt: '2020-01-01T00:00:00.000Z',
+            },
+          }),
+      } as never,
+      {} as never,
+      config as never,
+    );
+    const bounds = { west: -1, south: -1, east: 1, north: 1 };
+    for (let index = 0; index < 2; index += 1) {
+      await expect(
+        service.suitabilityWindow(principal, analysisId, bounds, undefined),
+      ).rejects.toMatchObject({ statusCode: 404 });
+    }
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('rejects oversized raw windows from the private service', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(new Uint8Array(2048), {
+          headers: { 'content-type': 'application/octet-stream' },
+        }),
+      ),
+    );
+    const service = new MapService(
+      { findOwned: vi.fn().mockResolvedValue(analysis) } as never,
+      {} as never,
+      config as never,
+    );
+    await expect(
+      service.suitabilityWindow(
+        principal,
+        analysisId,
+        { z: 0, x: 0, y: 0 },
+        undefined,
+      ),
+    ).rejects.toMatchObject({ statusCode: 502 });
+  });
 
   it('returns predictor legends from verified raster ranges', async () => {
     const service = new MapService(

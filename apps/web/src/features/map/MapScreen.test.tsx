@@ -5,6 +5,7 @@ import { MapScreen } from './MapScreen';
 
 const setStyle = vi.fn();
 const addControl = vi.fn();
+const setWorkerUrl = vi.fn();
 const mapOptions: Array<{ interactive?: boolean }> = [];
 const eventHandlers = new Map<string, () => void>();
 
@@ -28,7 +29,7 @@ vi.mock('@clerk/nextjs', () => {
 });
 
 vi.mock('../analysis/api', () => ({
-  analysisKeys: { map: (id: string) => ['map', id] },
+  analysisKeys: { map: (id: string) => ['map', id], overview: (id: string) => ['overview', id] },
   useAnalysisApi: (() => {
     const api = {
       json: vi.fn().mockResolvedValue({
@@ -72,6 +73,7 @@ vi.mock('../analysis/api', () => ({
 }));
 
 vi.mock('maplibre-gl', () => ({
+  setWorkerUrl,
   NavigationControl: class NavigationControl {},
   Map: class Map {
     public constructor(options: { interactive?: boolean }) {
@@ -110,6 +112,7 @@ vi.mock('maplibre-gl', () => ({
 
 describe('MapScreen', () => {
   beforeEach(() => {
+    setWorkerUrl.mockClear();
     setStyle.mockClear();
     addControl.mockClear();
     mapOptions.length = 0;
@@ -127,6 +130,7 @@ describe('MapScreen', () => {
     expect(await screen.findAllByText('Example Maps')).not.toHaveLength(0);
     await waitFor(() => expect(mapOptions[0]?.interactive).toBe(true));
     expect(addControl).toHaveBeenCalledTimes(1);
+    expect(setWorkerUrl).toHaveBeenCalledWith(expect.stringContaining('maplibre-gl-worker.mjs'));
     expect(screen.getAllByRole('button', { name: 'Layers' })).not.toHaveLength(0);
     const selectors = screen.getAllByRole('combobox', { name: 'Basemap' });
     fireEvent.change(selectors[0]!, { target: { value: 'satellite' } });
