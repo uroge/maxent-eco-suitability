@@ -154,6 +154,21 @@ describe('shared UI primitives', () => {
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
+  it('closes activated help when another tooltip opens', () => {
+    render(
+      <>
+        <InfoHelp label="Threshold">A suitability cutoff.</InfoHelp>
+        <InfoHelp label="Coverage">The share of locations with data.</InfoHelp>
+      </>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'About Threshold' }));
+    expect(screen.getByRole('tooltip').textContent).toBe('A suitability cutoff.');
+
+    act(() => screen.getByRole('button', { name: 'About Coverage' }).focus());
+    expect(screen.getByRole('tooltip').textContent).toBe('The share of locations with data.');
+  });
+
   it('toggles help on activation without submitting a form', () => {
     const submit = vi.fn();
 
@@ -165,7 +180,7 @@ describe('shared UI primitives', () => {
           description="Choose how many groups to make."
           help="Each group gets one turn as the test set."
         >
-          <Input id="folds" aria-describedby="folds-description" />
+          {({ describedBy }) => <Input id="folds" aria-describedby={describedBy} />}
         </FormField>
       </form>
     );
@@ -183,7 +198,7 @@ describe('shared UI primitives', () => {
       'Each group gets one turn as the test set.'
     );
     fireEvent.pointerDown(trigger);
-    fireEvent.click(trigger);
+    fireEvent.click(trigger, { detail: 1 });
     expect(screen.queryByRole('tooltip')).toBeNull();
     expect(submit).not.toHaveBeenCalled();
   });

@@ -68,8 +68,8 @@ export const EvaluationDiagnostics: React.FC<{
         <h2 className="font-semibold">
           Pooled held-out ROC{' '}
           <InfoHelp label="Pooled held-out ROC">
-            Combines predictions from the test sets to show how the share of observations and
-            background points marked suitable changes as the cutoff moves.
+            Combines scores for reserved observations and background points across evaluation runs.
+            The curve shows how the share of each group marked suitable changes with the cutoff.
           </InfoHelp>
         </h2>
         <div className="mt-4 h-80">
@@ -113,7 +113,8 @@ export const EvaluationDiagnostics: React.FC<{
               <TableHead>
                 Background{' '}
                 <InfoHelp label="Background">
-                  Number of sampled comparison locations used to test this run.
+                  Number of sampled comparison locations scored in this run. These locations also
+                  help train the model.
                 </InfoHelp>
               </TableHead>
             </TableRow>
@@ -216,7 +217,11 @@ export const EvaluationDiagnostics: React.FC<{
                 </InfoHelp>
               </TableHead>
               <TableHead>
-                Threshold <InfoHelp label="Threshold">{analysisHelp.threshold}</InfoHelp>
+                Trial cutoff
+                <InfoHelp label="Trial cutoff">
+                  A suitability score used to calculate the two rates in this row. The map uses the
+                  selected cutoff shown in the threshold summary.
+                </InfoHelp>
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -258,9 +263,7 @@ export const ImportanceDiagnostics: React.FC<{
       <TableHeader>
         <TableRow>
           <TableHead>Variable</TableHead>
-          <TableHead>
-            Importance <InfoHelp label="Importance">{analysisHelp.importance}</InfoHelp>
-          </TableHead>
+          <TableHead>Importance</TableHead>
           <TableHead>
             Percent <InfoHelp label="Importance percent">{analysisHelp.importancePercent}</InfoHelp>
           </TableHead>

@@ -108,9 +108,7 @@ export const OverviewScreen: React.FC<{ analysisId: string }> = ({ analysisId })
             <h2 className="font-semibold">Occurrence validation</h2>
             <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-5">
               <div>
-                <dt className="text-muted-foreground">
-                  Accepted <InfoHelp label="Accepted">{analysisHelp.accepted}</InfoHelp>
-                </dt>
+                <dt className="text-muted-foreground">Accepted</dt>
                 <dd className="font-mono text-xl">{value.validation.acceptedOccurrences}</dd>
               </div>
               <div>

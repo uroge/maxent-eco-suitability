@@ -13,27 +13,27 @@ type InfoHelpProps = {
 
 export const InfoHelp: React.FC<InfoHelpProps> = ({ label, children }) => {
   const [open, setOpen] = useState(false);
-  const [pinned, setPinned] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-
-  const dismiss = (): void => {
-    setPinned(false);
-    setOpen(false);
-  };
+  const openBeforePress = useRef<boolean | null>(null);
 
   return (
     <TooltipProvider delayDuration={200}>
-      <Tooltip open={open || pinned} onOpenChange={setOpen}>
+      <Tooltip open={open} onOpenChange={setOpen}>
         <TooltipTrigger asChild>
           <IconButton
             className="-my-2 shrink-0 align-middle"
             label={`About ${label}`}
-            ref={trigger}
-            onBlur={dismiss}
+            onPointerDown={() => {
+              // Radix closes the tooltip on pointer down, before the click fires.
+              openBeforePress.current = open;
+            }}
+            onPointerCancel={() => {
+              openBeforePress.current = null;
+            }}
             onClick={(event) => {
               event.preventDefault();
-              setOpen(false);
-              setPinned(!pinned);
+              const wasOpen = event.detail === 0 ? open : (openBeforePress.current ?? open);
+              openBeforePress.current = null;
+              setOpen(!wasOpen);
             }}
           >
             <Info aria-hidden="true" size={16} />
@@ -43,12 +43,7 @@ export const InfoHelp: React.FC<InfoHelpProps> = ({ label, children }) => {
           className="pointer-events-auto z-[calc(var(--z-modal)+1)] w-max max-w-[min(18rem,calc(100vw-1.5rem))] whitespace-normal px-3 py-2 text-left text-sm font-normal normal-case leading-snug tracking-normal"
           onEscapeKeyDown={(event) => {
             event.preventDefault();
-            dismiss();
-          }}
-          onPointerDownOutside={(event) => {
-            if (event.target instanceof Node && !trigger.current?.contains(event.target)) {
-              dismiss();
-            }
+            setOpen(false);
           }}
         >
           {children}

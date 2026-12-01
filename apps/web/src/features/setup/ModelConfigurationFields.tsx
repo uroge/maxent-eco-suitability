@@ -44,25 +44,28 @@ export const ModelConfigurationFields: React.FC<{ form: ConfigurationFormApi }> 
               htmlFor="coordinate-policy"
               label="Invalid coordinates"
               description="Reject the dataset to correct it first, or continue using the valid locations."
+              group
               help={analysisHelp.invalidCoordinates}
             >
-              <RadioGroup
-                id="coordinate-policy"
-                aria-labelledby="coordinate-policy-label"
-                aria-describedby="coordinate-policy-description"
-                value={field.value}
-                onValueChange={field.onChange}
-                className="space-y-3"
-              >
-                <label className="flex min-h-10 items-center gap-3">
-                  <RadioGroupItem value="reject-all" />
-                  Reject the dataset
-                </label>
-                <label className="flex min-h-10 items-center gap-3">
-                  <RadioGroupItem value="exclude-invalid" />
-                  Exclude invalid records
-                </label>
-              </RadioGroup>
+              {({ labelId, describedBy }) => (
+                <RadioGroup
+                  id="coordinate-policy"
+                  aria-labelledby={labelId}
+                  aria-describedby={describedBy}
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  className="space-y-3"
+                >
+                  <label className="flex min-h-10 items-center gap-3">
+                    <RadioGroupItem value="reject-all" />
+                    Reject the dataset
+                  </label>
+                  <label className="flex min-h-10 items-center gap-3">
+                    <RadioGroupItem value="exclude-invalid" />
+                    Exclude invalid records
+                  </label>
+                </RadioGroup>
+              )}
             </FormField>
           )}
         />
@@ -74,32 +77,35 @@ export const ModelConfigurationFields: React.FC<{ form: ConfigurationFormApi }> 
               htmlFor="coverage-policy"
               label="Missing predictor coverage"
               description="Require a value from every layer at every location, or drop locations with missing values."
+              group
               help={analysisHelp.uncovered}
             >
-              <RadioGroup
-                id="coverage-policy"
-                aria-labelledby="coverage-policy-label"
-                aria-describedby="coverage-policy-description"
-                value={field.value}
-                onValueChange={(value) => {
-                  field.onChange(value);
-                  if (value === 'require-all') {
-                    form.setValue('inputValidation.minimumCoveragePercent', 100, {
-                      shouldValidate: true,
-                    });
-                  }
-                }}
-                className="space-y-3"
-              >
-                <label className="flex min-h-10 items-center gap-3">
-                  <RadioGroupItem value="require-all" />
-                  Require all records
-                </label>
-                <label className="flex min-h-10 items-center gap-3">
-                  <RadioGroupItem value="exclude-uncovered" />
-                  Exclude uncovered records
-                </label>
-              </RadioGroup>
+              {({ labelId, describedBy }) => (
+                <RadioGroup
+                  id="coverage-policy"
+                  aria-labelledby={labelId}
+                  aria-describedby={describedBy}
+                  value={field.value}
+                  onValueChange={(value) => {
+                    field.onChange(value);
+                    if (value === 'require-all') {
+                      form.setValue('inputValidation.minimumCoveragePercent', 100, {
+                        shouldValidate: true,
+                      });
+                    }
+                  }}
+                  className="space-y-3"
+                >
+                  <label className="flex min-h-10 items-center gap-3">
+                    <RadioGroupItem value="require-all" />
+                    Require all records
+                  </label>
+                  <label className="flex min-h-10 items-center gap-3">
+                    <RadioGroupItem value="exclude-uncovered" />
+                    Exclude uncovered records
+                  </label>
+                </RadioGroup>
+              )}
             </FormField>
           )}
         />
@@ -109,15 +115,17 @@ export const ModelConfigurationFields: React.FC<{ form: ConfigurationFormApi }> 
           description="If you allow exclusions, set the minimum share of locations that must have data in every layer."
           help={analysisHelp.coverage}
         >
-          <Input
-            id="coverage"
-            aria-describedby="coverage-description"
-            type="number"
-            min={80}
-            max={100}
-            disabled={coveragePolicy === 'require-all'}
-            {...form.register('inputValidation.minimumCoveragePercent', { valueAsNumber: true })}
-          />
+          {({ describedBy }) => (
+            <Input
+              id="coverage"
+              aria-describedby={describedBy}
+              type="number"
+              min={80}
+              max={100}
+              disabled={coveragePolicy === 'require-all'}
+              {...form.register('inputValidation.minimumCoveragePercent', { valueAsNumber: true })}
+            />
+          )}
         </FormField>
       </Card>
       <Card className="space-y-5 p-6">
@@ -131,14 +139,16 @@ export const ModelConfigurationFields: React.FC<{ form: ConfigurationFormApi }> 
           description="Start with 10,000. More points sample the study area more densely and can take longer to process."
           help={analysisHelp.background}
         >
-          <Input
-            id="background"
-            aria-describedby="background-description"
-            type="number"
-            min={1000}
-            max={100000}
-            {...form.register('background.pointCount', { valueAsNumber: true })}
-          />
+          {({ describedBy }) => (
+            <Input
+              id="background"
+              aria-describedby={describedBy}
+              type="number"
+              min={1000}
+              max={100000}
+              {...form.register('background.pointCount', { valueAsNumber: true })}
+            />
+          )}
         </FormField>
         <FormField
           htmlFor="regularization"
@@ -146,54 +156,61 @@ export const ModelConfigurationFields: React.FC<{ form: ConfigurationFormApi }> 
           description="Start at 1. Increase it for a simpler fit, or decrease it to allow more detail."
           help={analysisHelp.regularization}
         >
-          <Input
-            id="regularization"
-            aria-describedby="regularization-description"
-            type="number"
-            min={0.5}
-            max={5}
-            step={0.1}
-            {...form.register('model.regularizationMultiplier', { valueAsNumber: true })}
-          />
+          {({ describedBy }) => (
+            <Input
+              id="regularization"
+              aria-describedby={describedBy}
+              type="number"
+              min={0.5}
+              max={5}
+              step={0.1}
+              {...form.register('model.regularizationMultiplier', { valueAsNumber: true })}
+            />
+          )}
         </FormField>
         <FormField
           htmlFor="feature-classes"
           label="Feature classes"
           description="Keep the default selection if you are unsure which relationships to allow."
+          group
           help={analysisHelp.features}
         >
-          <div
-            id="feature-classes"
-            role="group"
-            aria-labelledby="feature-classes-label"
-            aria-describedby="feature-classes-description"
-            className="grid gap-x-3 gap-y-1 sm:grid-cols-2"
-          >
-            {(['linear', 'quadratic', 'product', 'hinge', 'threshold'] as const).map((feature) => {
-              const selected = featureClasses.includes(feature);
-              return (
-                <div className="flex items-center" key={feature}>
-                  <label className="flex min-h-10 items-center gap-3 capitalize">
-                    <Checkbox
-                      checked={selected}
-                      onCheckedChange={(checked) => {
-                        const current = form.getValues('model.featureClasses') ?? [];
-                        form.setValue(
-                          'model.featureClasses',
-                          checked
-                            ? [...new Set([...current, feature])]
-                            : current.filter((item) => item !== feature),
-                          { shouldValidate: true }
-                        );
-                      }}
-                    />
-                    {feature}
-                  </label>
-                  <InfoHelp label={feature}>{featureHelp[feature]}</InfoHelp>
-                </div>
-              );
-            })}
-          </div>
+          {({ labelId, describedBy }) => (
+            <div
+              id="feature-classes"
+              role="group"
+              aria-labelledby={labelId}
+              aria-describedby={describedBy}
+              className="grid gap-x-3 gap-y-1 sm:grid-cols-2"
+            >
+              {(['linear', 'quadratic', 'product', 'hinge', 'threshold'] as const).map(
+                (feature) => {
+                  const selected = featureClasses.includes(feature);
+                  return (
+                    <div className="flex items-center" key={feature}>
+                      <label className="flex min-h-10 items-center gap-3 capitalize">
+                        <Checkbox
+                          checked={selected}
+                          onCheckedChange={(checked) => {
+                            const current = form.getValues('model.featureClasses') ?? [];
+                            form.setValue(
+                              'model.featureClasses',
+                              checked
+                                ? [...new Set([...current, feature])]
+                                : current.filter((item) => item !== feature),
+                              { shouldValidate: true }
+                            );
+                          }}
+                        />
+                        {feature}
+                      </label>
+                      <InfoHelp label={feature}>{featureHelp[feature]}</InfoHelp>
+                    </div>
+                  );
+                }
+              )}
+            </div>
+          )}
         </FormField>
       </Card>
     </div>

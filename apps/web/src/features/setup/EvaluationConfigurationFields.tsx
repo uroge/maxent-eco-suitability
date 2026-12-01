@@ -65,14 +65,16 @@ export const EvaluationConfigurationFields: React.FC<{ form: ConfigurationFormAp
             description="Choose how many groups to make. Each group takes one turn as the test set."
             help="Five folds use about one fifth of the data for each test and the other four fifths for training."
           >
-            <Input
-              id="folds"
-              aria-describedby="folds-description"
-              type="number"
-              min={2}
-              max={10}
-              {...form.register('validation.folds', { valueAsNumber: true })}
-            />
+            {({ describedBy }) => (
+              <Input
+                id="folds"
+                aria-describedby={describedBy}
+                type="number"
+                min={2}
+                max={10}
+                {...form.register('validation.folds', { valueAsNumber: true })}
+              />
+            )}
           </FormField>
         ) : (
           <FormField
@@ -81,15 +83,17 @@ export const EvaluationConfigurationFields: React.FC<{ form: ConfigurationFormAp
             description="Enter the share to save for testing as a decimal. For example, 0.20 saves 20%."
             help="The model learns from the remaining share. The reserved data are used to check its predictions."
           >
-            <Input
-              id="test-fraction"
-              aria-describedby="test-fraction-description"
-              type="number"
-              min={0.1}
-              max={0.5}
-              step={0.05}
-              {...form.register('validation.testFraction', { valueAsNumber: true })}
-            />
+            {({ describedBy }) => (
+              <Input
+                id="test-fraction"
+                aria-describedby={describedBy}
+                type="number"
+                min={0.1}
+                max={0.5}
+                step={0.05}
+                {...form.register('validation.testFraction', { valueAsNumber: true })}
+              />
+            )}
           </FormField>
         )}
         <FormField
@@ -98,13 +102,15 @@ export const EvaluationConfigurationFields: React.FC<{ form: ConfigurationFormAp
           description="Keep the same number when comparing runs with the same inputs."
           help={analysisHelp.seed}
         >
-          <Input
-            id="seed"
-            aria-describedby="seed-description"
-            className="font-mono"
-            type="number"
-            {...form.register('seed', { valueAsNumber: true })}
-          />
+          {({ describedBy }) => (
+            <Input
+              id="seed"
+              aria-describedby={describedBy}
+              className="font-mono"
+              type="number"
+              {...form.register('seed', { valueAsNumber: true })}
+            />
+          )}
         </FormField>
       </Card>
       <Card className="space-y-5 p-6">
@@ -119,30 +125,32 @@ export const EvaluationConfigurationFields: React.FC<{ form: ConfigurationFormAp
               description="Choose an elevation layer measured in metres, or leave 3D terrain disabled."
               help={analysisHelp.terrain}
             >
-              <Select
-                value={field.value?.datasetId ?? noSelection}
-                onValueChange={(value) =>
-                  field.onChange(
-                    value === noSelection
-                      ? null
-                      : { datasetId: value, semanticType: 'elevation', unit: 'metres' }
-                  )
-                }
-              >
-                <SelectTrigger id="terrain-source" aria-describedby="terrain-source-description">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={noSelection}>Terrain disabled</SelectItem>
-                  {predictors
-                    .filter((predictor) => predictor.type === 'continuous')
-                    .map((predictor) => (
-                      <SelectItem key={predictor.datasetId} value={predictor.datasetId}>
-                        {predictor.variableName || predictor.datasetId}
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
+              {({ describedBy }) => (
+                <Select
+                  value={field.value?.datasetId ?? noSelection}
+                  onValueChange={(value) =>
+                    field.onChange(
+                      value === noSelection
+                        ? null
+                        : { datasetId: value, semanticType: 'elevation', unit: 'metres' }
+                    )
+                  }
+                >
+                  <SelectTrigger id="terrain-source" aria-describedby={describedBy}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={noSelection}>Terrain disabled</SelectItem>
+                    {predictors
+                      .filter((predictor) => predictor.type === 'continuous')
+                      .map((predictor) => (
+                        <SelectItem key={predictor.datasetId} value={predictor.datasetId}>
+                          {predictor.variableName || predictor.datasetId}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              )}
             </FormField>
           )}
         />

@@ -48,21 +48,23 @@ export const DatasetSelectionPanels: React.FC<DatasetSelectionPanelsProps> = ({
           description="Match your file type. Use CSV or XLSX for a table with coordinate columns."
           help="GeoJSON, GeoPackage, and Shapefile store locations as map points. A Shapefile uses several files with the same base name."
         >
-          <Select
-            value={format}
-            onValueChange={(value) => onFormatChange(value as OccurrenceFormat)}
-          >
-            <SelectTrigger id="occurrence-format" aria-describedby="occurrence-format-description">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="csv">CSV</SelectItem>
-              <SelectItem value="xlsx">XLSX</SelectItem>
-              <SelectItem value="geojson">GeoJSON</SelectItem>
-              <SelectItem value="gpkg">GeoPackage</SelectItem>
-              <SelectItem value="shapefile">Shapefile components</SelectItem>
-            </SelectContent>
-          </Select>
+          {({ describedBy }) => (
+            <Select
+              value={format}
+              onValueChange={(value) => onFormatChange(value as OccurrenceFormat)}
+            >
+              <SelectTrigger id="occurrence-format" aria-describedby={describedBy}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="csv">CSV</SelectItem>
+                <SelectItem value="xlsx">XLSX</SelectItem>
+                <SelectItem value="geojson">GeoJSON</SelectItem>
+                <SelectItem value="gpkg">GeoPackage</SelectItem>
+                <SelectItem value="shapefile">Shapefile components</SelectItem>
+              </SelectContent>
+            </Select>
+          )}
         </FormField>
         <label className="mt-5 flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-border-strong bg-surface-subtle p-5 text-center text-sm">
           <UploadCloud className="mb-2 text-primary" />

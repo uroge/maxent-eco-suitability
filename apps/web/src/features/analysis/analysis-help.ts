@@ -5,7 +5,8 @@ export const analysisHelp = {
   predictorType:
     'Continuous values are measurements such as temperature. Categorical values are codes for groups such as forest or grassland.',
   crs: 'Coordinate reference system. It defines how coordinates locate a point or grid cell on Earth.',
-  sharedCoverage: 'The area where all selected environmental layers overlap.',
+  sharedCoverage:
+    'Percent of previewed observation points inside the area shared by the outer boundaries of the profiled layers. Individual cells can still have missing values.',
   studyArea: 'The model predicts in the area where every selected environmental layer has data.',
   duplicates: 'Records with exactly the same coordinates. One record per location is kept.',
   invalidCoordinates: 'Locations with missing, unreadable, or out-of-range coordinates.',
@@ -34,7 +35,7 @@ export const analysisHelp = {
   meanAuc:
     'Average AUC across evaluation runs. AUC measures how well held-out observations rank above background points. Around 0.5 is chance-level ranking.',
   aucSpread:
-    'How much AUC varied across evaluation runs. Higher values mean the runs got less similar scores.',
+    'How much AUC varied across evaluation runs. Higher values mean less similar scores. For a single train/test split, the app reports 0 because there is only one score.',
   threshold:
     'The suitability cutoff used to classify map cells. Scores at or above it are marked suitable.',
   accepted: 'Observation locations retained for analysis after input checks and duplicate removal.',
