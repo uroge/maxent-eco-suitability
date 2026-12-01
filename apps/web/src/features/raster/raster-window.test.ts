@@ -24,4 +24,15 @@ describe('raster window wire format', () => {
       'Invalid suitability window format.'
     );
   });
+
+  it('accepts a display tile that was read from an overview', () => {
+    const buffer = new ArrayBuffer(16 + 256 * 256 * 4);
+    const header = new DataView(buffer);
+    header.setUint32(0, 0x31525345, true);
+    header.setUint32(4, 256, true);
+    header.setUint32(8, 256, true);
+    header.setUint16(12, 2, true);
+    header.setUint16(14, 3, true);
+    expect(decodeRasterWindow(buffer)).toMatchObject({ overview: 3, centers: undefined });
+  });
 });

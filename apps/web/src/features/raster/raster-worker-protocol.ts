@@ -19,7 +19,7 @@ export type RasterPreview = {
 export const maxPreviewBytes = 32 * 1024 * 1024;
 
 export type RasterOperations = {
-  store: { input: { key: string; buffer: ArrayBuffer }; output: null };
+  store: { input: { key: string; buffer: ArrayBuffer }; output: { estimated: boolean } };
   forget: { input: { key: string }; output: null };
   mask: { input: { key: string; cutoff: number; color: number }; output: ArrayBuffer };
   summary: {

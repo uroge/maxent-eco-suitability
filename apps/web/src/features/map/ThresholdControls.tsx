@@ -30,14 +30,8 @@ export const ThresholdControls: React.FC<ThresholdControlsProps> = ({
   publishedCutoff,
 }) => {
   const [cutoff, setCutoff] = useState(publishedCutoff);
-  const { session, footprint, overlayError, unavailable, retry } = useSuitabilityExploration(
-    analysisId,
-    mapRef,
-    ready,
-    styleRevision,
-    bounds,
-    cutoff
-  );
+  const { session, footprint, overlayError, overlayEstimated, unavailable, retry } =
+    useSuitabilityExploration(analysisId, mapRef, ready, styleRevision, bounds, cutoff);
   const summary = useRasterSummary(session, footprint, cutoff);
 
   return (
@@ -80,6 +74,11 @@ export const ThresholdControls: React.FC<ThresholdControlsProps> = ({
           'No valid cells in the ground footprint.'
         )}
       </p>
+      {overlayEstimated ? (
+        <p className="text-xs" role="status">
+          Estimated overlay from reduced-resolution data. Zoom in to see exact cells.
+        </p>
+      ) : null}
       {overlayError ? (
         <p className="text-xs" role="status">
           Some overlay tiles are unavailable.

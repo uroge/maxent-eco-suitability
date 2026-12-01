@@ -44,6 +44,10 @@ export function useSuitabilityExploration(
     (_previous: boolean, next: boolean) => next,
     false
   );
+  const [overlayEstimated, setOverlayEstimated] = useReducer(
+    (_previous: boolean, next: boolean) => next,
+    false
+  );
   const [unavailable, setUnavailable] = useReducer(
     (_previous: boolean, next: boolean) => next,
     false
@@ -73,7 +77,7 @@ export function useSuitabilityExploration(
       async summarize(view, value, signal) {
         const summaries = await Promise.all(
           view.regions.map(async ({ bounds, polygon }) => {
-            const key = await loadWindow(bounds, signal);
+            const { key } = await loadWindow(bounds, signal);
             signal.throwIfAborted();
             controller.signal.throwIfAborted();
             return worker.request('summary', { key, cutoff: value, polygon });
@@ -103,6 +107,7 @@ export function useSuitabilityExploration(
     }
     const controller = new AbortController();
     setOverlayError(false);
+    setOverlayEstimated(false);
     void installSuitabilityOverlay(
       map,
       bounds,
@@ -113,6 +118,11 @@ export function useSuitabilityExploration(
       () => {
         if (!controller.signal.aborted) {
           setOverlayError(true);
+        }
+      },
+      (estimated) => {
+        if (!controller.signal.aborted) {
+          setOverlayEstimated(estimated);
         }
       }
     )
@@ -176,7 +186,7 @@ export function useSuitabilityExploration(
     });
   }, [mapRef, ready, styleRevision]);
 
-  return { session, footprint, overlayError, unavailable, retry };
+  return { session, footprint, overlayError, overlayEstimated, unavailable, retry };
 }
 
 export function useRasterSummary(

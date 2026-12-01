@@ -4,6 +4,11 @@ import type { createSuitabilityWindowCache } from './suitability-window-cache';
 
 export const suitabilityOverlayId = 'exploratory-suitability';
 
+const maximumZoom = 22;
+
+// MapLibre zooms are based on 512-pixel tiles, and the overlay uses 256-pixel tiles.
+const tileZoomOffset = 1;
+
 export function suitabilityColor(): `#${string}` {
   const color = getComputedStyle(document.documentElement)
     .getPropertyValue('--suitability-4')
@@ -18,7 +23,8 @@ export async function installSuitabilityOverlay(
   loadWindow: ReturnType<typeof createSuitabilityWindowCache>,
   worker: RasterWorker,
   signal: AbortSignal,
-  onError: () => void
+  onError: () => void,
+  onEstimated: (estimated: boolean) => void
 ) {
   const { addProtocol, removeProtocol } = await import('maplibre-gl');
   signal.throwIfAborted();
@@ -33,17 +39,32 @@ export async function installSuitabilityOverlay(
     (value) => value.charCodeAt(0)
   );
 
+  const estimatedZooms = new Set<number>();
+
+  function reportEstimated() {
+    const zoom = Math.max(0, Math.min(maximumZoom, Math.round(map.getZoom() + tileZoomOffset)));
+    // A pitched view also draws distant tiles from lower zooms.
+    onEstimated(
+      estimatedZooms.has(zoom) ||
+        (map.getPitch() > 0 && [...estimatedZooms].some((candidate) => candidate < zoom))
+    );
+  }
+
   addProtocol(scheme, async ({ url }, request) => {
     try {
       const parsed = new URL(url);
       const [z, x, y] = parsed.pathname.slice(1).split('/').map(Number);
       const cutoff = Number(parsed.searchParams.get('cutoff'));
-      const key = await loadWindow(
+      const { key, estimated } = await loadWindow(
         { z: z!, x: x!, y: y! },
         AbortSignal.any([request.signal, signal])
       );
       request.signal.throwIfAborted();
       signal.throwIfAborted();
+      if (estimated) {
+        estimatedZooms.add(z!);
+        reportEstimated();
+      }
       const data = await worker.request('mask', { key, cutoff, color: packedColor });
       request.signal.throwIfAborted();
       signal.throwIfAborted();
@@ -58,6 +79,7 @@ export async function installSuitabilityOverlay(
   });
 
   function dispose() {
+    map.off('moveend', reportEstimated);
     if (map.getLayer(suitabilityOverlayId)) {
       map.removeLayer(suitabilityOverlayId);
     }
@@ -75,7 +97,7 @@ export async function installSuitabilityOverlay(
       tiles: [tileUrl(initialCutoff)],
       tileSize: 256,
       minzoom: 0,
-      maxzoom: 22,
+      maxzoom: maximumZoom,
       bounds,
     });
     map.addLayer(
@@ -91,6 +113,7 @@ export async function installSuitabilityOverlay(
     dispose();
     throw error;
   }
+  map.on('moveend', reportEstimated);
   let appliedCutoff = initialCutoff;
   return {
     dispose,

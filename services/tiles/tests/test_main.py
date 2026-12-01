@@ -141,6 +141,65 @@ def test_raw_display_tile_preserves_mask(monkeypatch, raster_fixtures) -> None:
     assert numpy.nanmax(scores) == 1
 
 
+@pytest.mark.parametrize(
+    ("crs", "extent"),
+    [
+        ("EPSG:4326", (8, 45, 10, 47)),
+        ("EPSG:32632", (400_000, 4_980_000, 600_000, 5_180_000)),
+        ("EPSG:3035", (4_100_000, 2_500_000, 4_300_000, 2_700_000)),
+    ],
+)
+def test_display_tile_marks_reduced_resolution_scores(monkeypatch, tmp_path, crs, extent) -> None:
+    import morecantile
+
+    width = 1024
+    source = tmp_path / "source.tif"
+    target = tmp_path / "mixed.tif"
+    with rasterio.open(
+        source, "w", driver="GTiff", width=width, height=width, count=1,
+        dtype="float32", crs=crs, transform=from_bounds(*extent, width, width), nodata=-9999,
+    ) as dataset:
+        # Native cells are only 0 or 1, so any other score is an average.
+        checkerboard = numpy.indices((width, width)).sum(axis=0) % 2
+        dataset.write(checkerboard.astype("float32"), 1)
+    copy_raster(source, target, driver="COG", overview_count=2, resampling="AVERAGE")
+    monkeypatch.setattr(importlib.import_module("app.main"), "source_path", lambda _: str(target))
+    test_client = client(monkeypatch)
+    marked = {}
+    for zoom in range(13):
+        tile = morecantile.tms.get("WebMercatorQuad").tile(9.0, 46.0, zoom)
+        response = test_client.get(
+            "/v1/suitability/tile",
+            params={"key": "fixture", "z": tile.z, "x": tile.x, "y": tile.y},
+            headers={"x-tile-secret": SECRET},
+        )
+        assert response.status_code == 200
+        _, _, _, flags, overview = struct.unpack_from("<4sIIHH", response.content)
+        scores = numpy.frombuffer(response.content, "<f4", offset=16)
+        finite = scores[numpy.isfinite(scores)]
+        averaged = bool(((finite != 0) & (finite != 1)).any())
+        marked[zoom] = flags == 2
+        assert (flags == 2) == (overview > 0)
+        assert marked[zoom] == averaged
+    assert marked[0] and marked[5] and not marked[12]
+
+
+def test_unprojectable_display_tile_is_treated_as_reduced(tmp_path) -> None:
+    from app.suitability import display_overview
+
+    width = 1024
+    target = tmp_path / "geostationary.tif"
+    with rasterio.open(
+        target, "w", driver="GTiff", width=width, height=width, count=1, dtype="float32",
+        crs="+proj=geos +h=35785831 +lon_0=0 +datum=WGS84",
+        transform=from_bounds(-1_000_000, 3_000_000, 1_000_000, 5_000_000, width, width),
+    ) as dataset:
+        dataset.build_overviews([2, 4])
+    world = 20_037_508.342789244
+    with rasterio.open(target) as dataset:
+        assert display_overview(dataset, (-world, -world, world, world)) == 2
+
+
 def test_projected_window_selects_overview_within_budget(monkeypatch, tmp_path) -> None:
     from rasterio.warp import transform_bounds
 

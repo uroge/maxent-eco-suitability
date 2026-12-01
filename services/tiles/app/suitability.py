@@ -16,6 +16,7 @@ MAX_CELLS = 65_536
 MAX_BYTES = 2 * 1024 * 1024
 GEOGRAPHIC = "EPSG:4326"
 MERCATOR = "EPSG:3857"
+OVERVIEW_TOLERANCE = 1.25
 
 
 def encode_window(
@@ -41,6 +42,16 @@ def finite_scores(values: numpy.ma.MaskedArray) -> numpy.ndarray:
     return scores
 
 
+def display_overview(dataset: rasterio.io.DatasetReader, bounds: tuple) -> int:
+    """Return the 1-based overview a display tile can read, or 0 for native cells."""
+    west, south, east, north = transform_bounds(MERCATOR, dataset.crs, *bounds, densify_pts=21)
+    cells = max((east - west) / dataset.res[0], (north - south) / dataset.res[1]) / TILE_SIZE
+    if not math.isfinite(cells):
+        return len(dataset.overviews(1))
+    # GDAL accepts an overview that is slightly coarser than the requested resolution.
+    return sum(factor <= cells * OVERVIEW_TOLERANCE for factor in dataset.overviews(1))
+
+
 def display_tile(path: str, z: int, x: int, y: int) -> bytes:
     try:
         with COGReader(path) as cog:
@@ -49,9 +60,11 @@ def display_tile(path: str, z: int, x: int, y: int) -> bytes:
                 resampling_method="nearest", reproject_method="nearest",
             )
             scores = finite_scores(image.array[0])
+            overview = display_overview(cog.dataset, cog.tms.xy_bounds(x, y, z))
     except TileOutsideBounds:
         scores = numpy.full((TILE_SIZE, TILE_SIZE), numpy.nan, dtype=numpy.float32)
-    return encode_window(scores)
+        overview = 0
+    return encode_window(scores, overview=overview)
 
 
 def clipped_window(

@@ -28,7 +28,7 @@ export function decodeRasterWindow(buffer: ArrayBuffer): RasterWindow {
     count > format.maxCells ||
     (width === 0) !== (height === 0) ||
     Boolean(flags & format.estimatedFlag) !== overview > 0 ||
-    (!hasCenters && (width !== format.tileSize || height !== format.tileSize || overview !== 0)) ||
+    (!hasCenters && (width !== format.tileSize || height !== format.tileSize)) ||
     end !== buffer.byteLength
   ) {
     throw new Error('Invalid suitability window format.');

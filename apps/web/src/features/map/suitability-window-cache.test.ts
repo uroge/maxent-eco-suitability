@@ -6,7 +6,9 @@ const tile = { z: 2, x: 1, y: 2 };
 
 describe('suitability window cache', () => {
   it('coalesces concurrent reads without cancelling the remaining reader', async () => {
-    const worker = { request: vi.fn().mockResolvedValue(null) } as unknown as RasterWorker;
+    const worker = {
+      request: vi.fn().mockResolvedValue({ estimated: false }),
+    } as unknown as RasterWorker;
     let deliver: (response: Response) => void = () => undefined;
     const request = vi.fn<(path: string, options: RequestInit) => Promise<Response>>(
       () =>
@@ -35,8 +37,9 @@ describe('suitability window cache', () => {
         headers: { 'content-type': 'application/octet-stream' },
       })
     );
-    const workerKey = await waiting;
-    expect(await load(tile, second.signal)).toBe(workerKey);
+    const loaded = await waiting;
+    expect(loaded.estimated).toBe(false);
+    expect(await load(tile, second.signal)).toEqual(loaded);
     expect(request).toHaveBeenCalledOnce();
   });
 
@@ -80,7 +83,7 @@ describe('suitability window cache', () => {
           usage.peak,
           [...stored.values()].reduce((total, size) => total + size, 0)
         );
-        return null;
+        return { estimated: false };
       }),
     } as unknown as RasterWorker;
     const request = vi.fn(

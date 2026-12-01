@@ -3,8 +3,13 @@ import type { RasterWorker } from '../raster/raster-worker-client';
 import type { RasterRegion } from './exploration-geometry';
 
 type RequestWindow = (path: string, options: RequestInit) => Promise<Response>;
-type WindowEntry = { workerKey: string; size: number };
-type PendingWindow = { controller: AbortController; result: Promise<string>; readers: number };
+export type LoadedWindow = { key: string; estimated: boolean };
+type WindowEntry = { window: LoadedWindow; size: number };
+type PendingWindow = {
+  controller: AbortController;
+  result: Promise<LoadedWindow>;
+  readers: number;
+};
 
 type WindowStore = { entries: Map<string, WindowEntry>; bytes: number; budget: number };
 
@@ -55,7 +60,7 @@ export function createSuitabilityWindowCache(
     void worker.request('forget', { key }).catch(() => undefined);
   }
 
-  async function read(key: string, store: WindowStore, signal: AbortSignal): Promise<string> {
+  async function read(key: string, store: WindowStore, signal: AbortSignal): Promise<LoadedWindow> {
     const response = await request(`/v1/analyses/${analysisId}/map/suitability-window?${key}`, {
       signal,
       cache: 'no-store',
@@ -70,21 +75,22 @@ export function createSuitabilityWindowCache(
     const size = buffer.byteLength;
     signal.throwIfAborted();
     const workerKey = String(++sequence);
-    await worker.request('store', { key: workerKey, buffer }, [buffer]);
+    const { estimated } = await worker.request('store', { key: workerKey, buffer }, [buffer]);
     if (signal.aborted) {
       forget(workerKey);
       signal.throwIfAborted();
     }
-    store.entries.set(key, { workerKey, size });
+    const loaded = { key: workerKey, estimated };
+    store.entries.set(key, { window: loaded, size });
     store.bytes += size;
     while (store.bytes > store.budget) {
       const oldest = store.entries.keys().next().value!;
       const entry = store.entries.get(oldest)!;
       store.bytes -= entry.size;
       store.entries.delete(oldest);
-      forget(entry.workerKey);
+      forget(entry.window.key);
     }
-    return workerKey;
+    return loaded;
   }
 
   return async (
@@ -101,7 +107,7 @@ export function createSuitabilityWindowCache(
     if (entry) {
       store.entries.delete(key);
       store.entries.set(key, entry);
-      return entry.workerKey;
+      return entry.window;
     }
     let operation = pending.get(key);
     if (!operation) {
@@ -118,7 +124,7 @@ export function createSuitabilityWindowCache(
     }
     const current = operation;
     current.readers += 1;
-    return new Promise<string>((resolve, reject) => {
+    return new Promise<LoadedWindow>((resolve, reject) => {
       let finished = false;
       function finish() {
         if (finished) {
@@ -140,9 +146,9 @@ export function createSuitabilityWindowCache(
       }
       signal.addEventListener('abort', abort, { once: true });
       void current.result.then(
-        (key) => {
+        (loaded) => {
           if (finish()) {
-            resolve(key);
+            resolve(loaded);
           }
         },
         (error) => {

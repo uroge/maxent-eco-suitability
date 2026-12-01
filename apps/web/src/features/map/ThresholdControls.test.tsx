@@ -20,7 +20,8 @@ vi.mock('../raster/raster-worker-client', () => ({
   createRasterWorker: () => {
     const worker = {
       close: vi.fn(),
-      request: async (operation: string) => (operation === 'summary' ? summary() : null),
+      request: async (operation: string) =>
+        operation === 'summary' ? summary() : { estimated: false },
     };
     workers.push(worker);
     return worker;
@@ -116,5 +117,16 @@ describe('threshold controls recovery', () => {
     await waitFor(() => expect(installOverlay).toHaveBeenCalledTimes(2));
     act(() => (installOverlay.mock.calls[0]![6] as () => void)());
     expect(screen.queryByText('Some overlay tiles are unavailable.')).toBeNull();
+  });
+
+  it('labels the overlay while it shows reduced-resolution scores', async () => {
+    summary.mockResolvedValue({ valid: 4, qualifying: 1, sum: 2, estimated: false });
+    setup();
+    await waitFor(() => expect(installOverlay).toHaveBeenCalledOnce());
+    const onEstimated = installOverlay.mock.calls[0]![7] as (estimated: boolean) => void;
+    act(() => onEstimated(true));
+    expect(screen.getByText(/Estimated overlay from reduced-resolution data/)).toBeTruthy();
+    act(() => onEstimated(false));
+    expect(screen.queryByText(/Estimated overlay/)).toBeNull();
   });
 });

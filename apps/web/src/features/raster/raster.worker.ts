@@ -25,7 +25,7 @@ async function execute(message: RasterRequest): Promise<void> {
     switch (message.operation) {
       case 'store':
         windows.set(message.key, decodeRasterWindow(message.buffer));
-        reply(null);
+        reply({ estimated: windows.get(message.key)!.overview > 0 });
         break;
       case 'forget':
         windows.delete(message.key);
