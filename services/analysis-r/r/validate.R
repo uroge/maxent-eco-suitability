@@ -338,7 +338,18 @@ validate_predictors <- function(datasets, files_by_dataset, configuration, occur
   }
   background_point_count <- configuration$background$pointCount
   if (!is.null(background_point_count) && prepared$validCells < background_point_count) {
-    abort_validation("BACKGROUND_CAPACITY_INSUFFICIENT")
+    if (prepared$validCells < minimum_background_points) {
+      abort_validation("BACKGROUND_CAPACITY_INSUFFICIENT")
+    }
+    prepared$backgroundPoints <- as.integer(prepared$validCells)
+    prepared$actions <- c(prepared$actions, list(preparation_action(
+      "background-points-reduced",
+      sprintf(
+        "The background sample uses all %s valid cells instead of %s points.",
+        format(prepared$validCells, big.mark = ","),
+        format(background_point_count, big.mark = ",", scientific = FALSE)
+      )
+    )))
   }
   prepared$coverage <- coverage
   prepared$coveragePercent <- coverage_percent
@@ -380,6 +391,9 @@ validate_run <- function(request, capabilities, workspace, emit, capability_path
   } else if (nrow(coordinates) < 2L * configuration$validation$folds) {
     abort_validation("OCCURRENCE_PARTITION_INVALID")
   }
+  if (!is.null(prepared$backgroundPoints)) {
+    configuration$background$pointCount <- prepared$backgroundPoints
+  }
   emit_event(emit, "validating", 90L, "Scientific input validation completed.")
   summary <- list(acceptedOccurrences = nrow(coordinates), deduplicatedOccurrences = sum(!unique_rows), invalidCoordinateOccurrences = records$invalidCoordinateOccurrences, uncoveredOccurrences = sum(!coverage), coveragePercent = prepared$coveragePercent, selectedPredictors = length(configuration$predictors), validatedAt = format(Sys.time(), "%Y-%m-%dT%H:%M:%OS3Z", tz = "UTC"))
   list(
@@ -389,7 +403,8 @@ validate_run <- function(request, capabilities, workspace, emit, capability_path
       prepared$area$strategy,
       prepared$validCells,
       c(prepared$actions, occurrence_actions(summary, occurrence[[1L]]$dataset$id)),
-      buffer_km = prepared$area$bufferKm
+      buffer_km = prepared$area$bufferKm,
+      factor = prepared$factor
     ),
     coordinates = coordinates,
     occurrenceCrs = records$crs,

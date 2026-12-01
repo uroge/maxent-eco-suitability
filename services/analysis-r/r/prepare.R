@@ -65,6 +65,22 @@ maximum_grid_cells <- 4e6
 
 maximum_grid_values <- 60e6
 
+maximum_coarsening_factor <- 64L
+
+minimum_background_points <- 1000L
+
+# Smallest factor that fits the grid into both budgets, or NULL when none does.
+coarsening_factor <- function(columns, rows, layers) {
+  fits <- function(factor) {
+    cells <- ceiling(columns / factor) * ceiling(rows / factor)
+    cells <= maximum_grid_cells && cells * layers <= maximum_grid_values
+  }
+  for (factor in seq_len(maximum_coarsening_factor)) {
+    if (fits(factor)) return(factor)
+  }
+  NULL
+}
+
 gdal_environment <- function() {
   c("current", GDAL_CACHEMAX = "128", GDAL_NUM_THREADS = "1", GDAL_PAM_ENABLED = "NO")
 }
@@ -114,6 +130,49 @@ crop_job <- function(source, target, window, dataset_id) {
     ),
     target = target,
     datasetId = dataset_id
+  )
+}
+
+# NoData of a source for GDAL. Float sources without one can still mark missing cells with NaN.
+source_nodata_arguments <- function(raster) {
+  declared <- suppressWarnings(terra::NAflag(raster))[[1L]]
+  if (!is.finite(declared) && startsWith(terra::datatype(raster)[[1L]], "FLT")) {
+    return(c("-srcnodata", "nan"))
+  }
+  character()
+}
+
+# Averages continuous predictors and keeps the most common class of categorical ones. A block at
+# the edge uses the cells it has. Overviews are ignored because their method is unknown.
+coarsen_job <- function(source, template, target, window, factor) {
+  extent <- as.vector(terra::ext(template))
+  size <- terra::res(template) * factor
+  columns <- ceiling(window$columns / factor)
+  rows <- ceiling(window$rows / factor)
+  left <- extent[[1L]] + window$column * terra::res(template)[[1L]]
+  top <- extent[[4L]] - window$row * terra::res(template)[[2L]]
+  number <- function(value) format(value, digits = 17, scientific = FALSE, trim = TRUE)
+  list(
+    command = "gdalwarp",
+    arguments = c(
+      "-q",
+      "-of", "GTiff",
+      "-co", "TILED=YES",
+      "-co", "BIGTIFF=IF_SAFER",
+      "-ovr", "NONE",
+      "-wm", "128",
+      "-te", number(left), number(top - rows * size[[2L]]), number(left + columns * size[[1L]]), number(top),
+      "-ts", columns, rows,
+      "-r", if (identical(source$type, "categorical")) "mode" else "average",
+      "-ot", "Float32",
+      "-wt", "Float32",
+      "-dstnodata", "nan",
+      source_nodata_arguments(source$raster),
+      source$path,
+      target
+    ),
+    target = target,
+    datasetId = source$datasetId
   )
 }
 
@@ -178,19 +237,25 @@ prepare_stack <- function(sources, configuration, coordinates, crs, workspace) {
   area <- resolve_study_area(configuration, coordinates, crs, template)
   window <- study_area_window(template, area$polygon)
   if (is.null(window)) abort_validation("STUDY_AREA_EMPTY")
-  cells <- window$columns * window$rows
-  if (cells > maximum_grid_cells || cells * length(sources) > maximum_grid_values) {
-    abort_validation("INPUT_RESOURCE_LIMIT_EXCEEDED")
-  }
+  factor <- coarsening_factor(window$columns, window$rows, length(sources))
+  if (is.null(factor)) abort_validation("INPUT_RESOURCE_LIMIT_EXCEEDED")
+  dataset_ids <- vapply(sources, `[[`, character(1), "datasetId")
   actions <- list()
   cropped <- window$columns < terra::ncol(template) || window$rows < terra::nrow(template)
   rasters <- lapply(sources, `[[`, "raster")
-  if (cropped) {
-    targets <- file.path(directory, sprintf("%s.tif", vapply(sources, `[[`, character(1), "datasetId")))
+  if (cropped || factor > 1L) {
+    targets <- file.path(directory, sprintf("%s.tif", dataset_ids))
     run_gdal(lapply(seq_along(sources), function(index) {
-      crop_job(sources[[index]]$path, targets[[index]], window, sources[[index]]$datasetId)
+      source <- sources[[index]]
+      if (factor > 1L) {
+        coarsen_job(source, template, targets[[index]], window, factor)
+      } else {
+        crop_job(source$path, targets[[index]], window, source$datasetId)
+      }
     }))
     rasters <- lapply(targets, terra::rast)
+  }
+  if (cropped) {
     actions <- c(actions, list(preparation_action(
       "study-area-cropped",
       sprintf(
@@ -201,7 +266,7 @@ prepare_stack <- function(sources, configuration, coordinates, crs, workspace) {
         format(window$rows, big.mark = ","),
         format(round(area$bufferKm), big.mark = ",")
       ),
-      vapply(sources, `[[`, character(1), "datasetId")
+      dataset_ids
     )))
   } else if (!is.null(area$polygon)) {
     actions <- c(actions, list(preparation_action(
@@ -210,8 +275,23 @@ prepare_stack <- function(sources, configuration, coordinates, crs, workspace) {
         "Cells farther than %s km from the occurrence area were left out.",
         format(round(area$bufferKm), big.mark = ",")
       ),
-      vapply(sources, `[[`, character(1), "datasetId")
+      dataset_ids
     )))
+  }
+  if (factor > 1L) {
+    resolution <- terra::res(template)
+    actions <- c(list(preparation_action(
+      "predictors-coarsened",
+      sprintf(
+        "Cells were combined %d × %d to stay within the size limit, from %s to %s CRS units. Continuous predictors were averaged and categorical predictors use the most common class.",
+        factor,
+        factor,
+        format(signif(resolution[[1L]], 4)),
+        format(signif(resolution[[1L]] * factor, 4))
+      ),
+      dataset_ids,
+      changes_values = TRUE
+    )), actions)
   }
   combined <- write_stack(rasters, area$polygon, directory)
   if (combined$validCells == 0) abort_validation("STUDY_AREA_EMPTY")
@@ -220,6 +300,7 @@ prepare_stack <- function(sources, configuration, coordinates, crs, workspace) {
     stack = combined$stack,
     validCells = combined$validCells,
     area = area,
+    factor = factor,
     actions = actions
   )
 }

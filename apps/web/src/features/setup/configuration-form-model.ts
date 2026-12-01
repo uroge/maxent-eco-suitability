@@ -9,6 +9,7 @@ import {
   type OccurrenceSourceProfile,
 } from '@ecosuitability/contracts';
 import type { z } from 'zod';
+import { studyAreaPreview } from './study-area-model';
 
 export const noSelection = '__none__';
 
@@ -44,10 +45,11 @@ const seedFromAnalysisId = (analysisId: string): number => {
 
 const defaultBackgroundPointCount = (profile: AnalysisInputProfile): number => {
   const rasterCells = profile.rasters.map((raster) => raster.width * raster.height);
+  const studyCells = studyAreaPreview(profile, { strategy: 'automatic' })?.cells;
   if (!rasterCells.length) {
     return 10000;
   }
-  const upperBound = Math.min(...rasterCells);
+  const upperBound = studyCells ?? Math.min(...rasterCells);
   return Math.max(1000, Math.min(10000, upperBound));
 };
 

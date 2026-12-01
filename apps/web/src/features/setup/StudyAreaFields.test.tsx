@@ -7,7 +7,10 @@ import {
   type AnalysisConfiguration,
   type AnalysisInputProfile,
 } from '@ecosuitability/contracts';
-import type { ConfigurationFormInput } from './configuration-form-model';
+import {
+  createDefaultConfiguration,
+  type ConfigurationFormInput,
+} from './configuration-form-model';
 import { StudyAreaFields } from './StudyAreaFields';
 import { studyAreaPreview } from './study-area-model';
 
@@ -131,5 +134,25 @@ describe('study area fields', () => {
     });
     expect(preview?.area).toBeNull();
     expect(preview?.cells).toBe(264 * 96);
+  });
+
+  it('limits default background points to the estimated study area', () => {
+    const coarse = profileWith(raster([-180, -60, 180, 90], 0.25));
+    const configuration = createDefaultConfiguration(
+      'an_0123456789abcdef0123456789abcdef',
+      {
+        inputs: {
+          datasets: [
+            { dataset: { kind: 'occurrence', format: 'geojson' }, files: [] },
+            { dataset: { kind: 'predictor', id: 'ds_1' }, files: [{ originalName: 'a.tif' }] },
+          ],
+        },
+      } as never,
+      { profile: { ...coarse, occurrence: { sources: [{}] } } } as never,
+      { configuration: null } as never
+    );
+    expect(configuration.studyArea).toEqual({ strategy: 'automatic' });
+    expect(configuration.background?.pointCount).toBeLessThan(2000);
+    expect(configuration.background?.pointCount).toBeGreaterThanOrEqual(1000);
   });
 });
