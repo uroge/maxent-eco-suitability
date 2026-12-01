@@ -20,6 +20,7 @@ type AreaSummaryProps = {
   styleRevision: number;
   session: ExplorationSession | null;
   cutoff: number;
+  onRetry: () => void;
 };
 
 type DrawingState = {
@@ -44,6 +45,7 @@ export const AreaSummary: React.FC<AreaSummaryProps> = ({
   styleRevision,
   session,
   cutoff,
+  onRetry,
 }) => {
   const [state, update] = useReducer(
     (previous: DrawingState, next: Partial<DrawingState>) => ({ ...previous, ...next }),
@@ -342,7 +344,12 @@ export const AreaSummary: React.FC<AreaSummaryProps> = ({
           {summary.status === 'loading' ? (
             'Calculating area summary…'
           ) : summary.status === 'error' ? (
-            'Area summary unavailable.'
+            <>
+              Area summary unavailable.{' '}
+              <Button size="sm" variant="ghost" onClick={onRetry}>
+                Retry
+              </Button>
+            </>
           ) : summary.data?.valid ? (
             <dl className="grid grid-cols-[1fr_auto] gap-x-2 gap-y-1">
               {summary.data.estimated ? (

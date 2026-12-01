@@ -52,12 +52,14 @@ export function useSuitabilityExploration(
     (_previous: ViewFootprint | null, next: ViewFootprint | null) => next,
     null
   );
+  const [attempt, retry] = useReducer((previous: number) => previous + 1, 0);
   const overlay = useRef<Overlay | null>(null);
   const currentCutoff = useEffectEvent(() => cutoff);
 
   useEffect(() => {
     const controller = new AbortController();
     let worker: ReturnType<typeof createRasterWorker>;
+    setUnavailable(false);
     try {
       worker = createRasterWorker();
     } catch {
@@ -92,7 +94,7 @@ export function useSuitabilityExploration(
       controller.abort();
       worker.close();
     };
-  }, [analysisId, request]);
+  }, [analysisId, attempt, request]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -108,7 +110,11 @@ export function useSuitabilityExploration(
       session.loadWindow,
       session.worker,
       controller.signal,
-      () => setOverlayError(true)
+      () => {
+        if (!controller.signal.aborted) {
+          setOverlayError(true);
+        }
+      }
     )
       .then((layer) => {
         if (controller.signal.aborted) {
@@ -170,7 +176,7 @@ export function useSuitabilityExploration(
     });
   }, [mapRef, ready, styleRevision]);
 
-  return { session, footprint, overlayError, unavailable };
+  return { session, footprint, overlayError, unavailable, retry };
 }
 
 export function useRasterSummary(

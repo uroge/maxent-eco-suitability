@@ -30,7 +30,7 @@ export const ThresholdControls: React.FC<ThresholdControlsProps> = ({
   publishedCutoff,
 }) => {
   const [cutoff, setCutoff] = useState(publishedCutoff);
-  const { session, footprint, overlayError, unavailable } = useSuitabilityExploration(
+  const { session, footprint, overlayError, unavailable, retry } = useSuitabilityExploration(
     analysisId,
     mapRef,
     ready,
@@ -85,6 +85,11 @@ export const ThresholdControls: React.FC<ThresholdControlsProps> = ({
           Some overlay tiles are unavailable.
         </p>
       ) : null}
+      {overlayError || unavailable || summary.status === 'error' ? (
+        <Button size="sm" variant="outline" onClick={retry}>
+          Retry exploration
+        </Button>
+      ) : null}
       <AreaSummary
         mapRef={mapRef}
         drawingRef={drawingRef}
@@ -92,6 +97,7 @@ export const ThresholdControls: React.FC<ThresholdControlsProps> = ({
         styleRevision={styleRevision}
         session={session}
         cutoff={cutoff}
+        onRetry={retry}
       />
     </div>
   );

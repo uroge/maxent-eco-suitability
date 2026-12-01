@@ -4,7 +4,14 @@ import { maxPreviewBytes, type RasterReply, type RasterRequest } from './raster-
 
 const windows = new Map<string, RasterWindow>();
 let wasm: ReturnType<typeof loadRasterWasm> | undefined;
-const moduleReady = () => (wasm ??= loadRasterWasm());
+
+function moduleReady() {
+  wasm ??= loadRasterWasm().catch((error: unknown) => {
+    wasm = undefined;
+    throw error;
+  });
+  return wasm;
+}
 
 async function execute(message: RasterRequest): Promise<void> {
   const { id } = message;
