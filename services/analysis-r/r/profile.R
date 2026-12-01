@@ -276,11 +276,10 @@ profile_inputs <- function(request, capabilities, workspace, emit, capability_pa
   if (length(unreadable) > 0L) blockers[[length(blockers) + 1L]] <- "One or more predictor rasters could not be read or have no CRS."
   misaligned <- Filter(function(item) !isTRUE(item$alignedToReference), rasters)
   invalid_band_counts <- Filter(function(item) item$bandCount != 1L, rasters)
-  if (length(misaligned) > 0L) blockers[[length(blockers) + 1L]] <- "Predictor rasters do not share an aligned grid."
   if (length(invalid_band_counts) > 0L) blockers[[length(blockers) + 1L]] <- "Each predictor must contain exactly one raster band."
   checks[[length(checks) + 1L]] <- list(id = "rasters.metadata.readable", label = "Raster metadata", status = if (length(unreadable) > 0L) "blocked" else "passed", message = if (length(unreadable) > 0L) "At least one raster is unreadable or lacks a CRS." else "Every predictor raster has readable spatial metadata.")
   checks[[length(checks) + 1L]] <- list(id = "rasters.band.count", label = "Raster bands", status = if (length(invalid_band_counts) > 0L) "blocked" else "passed", message = if (length(invalid_band_counts) > 0L) "At least one predictor contains more than one raster band." else "Every predictor contains exactly one raster band.")
-  checks[[length(checks) + 1L]] <- list(id = "rasters.grid.alignment", label = "Raster alignment", status = if (length(misaligned) > 0L) "blocked" else "passed", message = if (length(misaligned) > 0L) "Predictor grids are not aligned." else "Predictor grids share the same geometry.")
+  checks[[length(checks) + 1L]] <- list(id = "rasters.grid.alignment", label = "Raster alignment", status = if (length(misaligned) > 0L) "warning" else "passed", message = if (length(misaligned) > 0L) "Predictor grids differ and will be aligned automatically." else "Predictor grids share the same geometry.")
   coverage <- profile_occurrence_coverage(
     occurrence$coordinates,
     if (is.null(occurrence$crs)) "EPSG:4326" else occurrence$crs,
@@ -363,6 +362,7 @@ validation_failure_message <- function(code) {
     PREDICTOR_CRS_INCOMPATIBLE = "Occurrence and predictor coordinate reference systems are incompatible.",
     PREDICTOR_COVERAGE_INSUFFICIENT = "Predictor coverage is incomplete at occurrence locations.",
     OCCURRENCE_COVERAGE_THRESHOLD_NOT_MET = "Occurrence coverage is below the configured threshold.",
+    PREDICTORS_DO_NOT_OVERLAP = "The predictors do not share an area.",
     STUDY_AREA_EMPTY = "The study area contains no cells with data in every predictor.",
     STUDY_AREA_UNSUPPORTED = "The occurrences are too far apart for a buffer. Use the area shared by every predictor.",
     INPUT_RESOURCE_LIMIT_EXCEEDED = "The input exceeds the supported size.",

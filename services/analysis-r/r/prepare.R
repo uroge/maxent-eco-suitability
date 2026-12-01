@@ -133,24 +133,24 @@ crop_job <- function(source, target, window, dataset_id) {
   )
 }
 
-# NoData of a source for GDAL. Float sources without one can still mark missing cells with NaN.
-source_nodata_arguments <- function(raster) {
-  declared <- suppressWarnings(terra::NAflag(raster))[[1L]]
-  if (!is.finite(declared) && startsWith(terra::datatype(raster)[[1L]], "FLT")) {
-    return(c("-srcnodata", "nan"))
-  }
-  character()
+# Float sources without a declared NoData value can still mark missing cells with NaN. A declared
+# value must not be replaced.
+source_nodata_arguments <- function(source) {
+  if (!startsWith(terra::datatype(source$raster)[[1L]], "FLT")) return(character())
+  info <- tryCatch(
+    jsonlite::fromJSON(
+      paste(utils::capture.output(sf::gdal_utils("info", source$path, options = "-json", quiet = FALSE)), collapse = "\n"),
+      simplifyVector = FALSE
+    ),
+    error = function(error) NULL
+  )
+  if (is.null(info) || !is.null(info$bands[[1L]]$noDataValue)) character() else c("-srcnodata", "nan")
 }
 
-# Averages continuous predictors and keeps the most common class of categorical ones. A block at
-# the edge uses the cells it has. Overviews are ignored because their method is unknown.
-coarsen_job <- function(source, template, target, window, factor) {
-  extent <- as.vector(terra::ext(template))
-  size <- terra::res(template) * factor
-  columns <- ceiling(window$columns / factor)
-  rows <- ceiling(window$rows / factor)
-  left <- extent[[1L]] + window$column * terra::res(template)[[1L]]
-  top <- extent[[4L]] - window$row * terra::res(template)[[2L]]
+# Places one predictor on the grid. Cells at an edge use the source cells they have. Overviews are
+# ignored because their method is unknown.
+warp_job <- function(source, grid, target) {
+  extent <- as.vector(terra::ext(grid))
   number <- function(value) format(value, digits = 17, scientific = FALSE, trim = TRUE)
   list(
     command = "gdalwarp",
@@ -161,19 +161,60 @@ coarsen_job <- function(source, template, target, window, factor) {
       "-co", "BIGTIFF=IF_SAFER",
       "-ovr", "NONE",
       "-wm", "128",
-      "-te", number(left), number(top - rows * size[[2L]]), number(left + columns * size[[1L]]), number(top),
-      "-ts", columns, rows,
-      "-r", if (identical(source$type, "categorical")) "mode" else "average",
+      "-te", number(extent[[1L]]), number(extent[[3L]]), number(extent[[2L]]), number(extent[[4L]]),
+      "-ts", terra::ncol(grid), terra::nrow(grid),
+      "-r", resampling_method(source, grid),
       "-ot", "Float32",
       "-wt", "Float32",
       "-dstnodata", "nan",
-      source_nodata_arguments(source$raster),
+      source_nodata_arguments(source),
       source$path,
       target
     ),
     target = target,
     datasetId = source$datasetId
   )
+}
+
+# Copies the predictor's own cells when they coincide with the grid.
+placement_job <- function(source, grid, target) {
+  if (!is_aligned(source$raster, grid)) return(warp_job(source, grid, target))
+  offset <- round(-corner_offset(source$raster, grid))
+  window <- list(
+    column = offset[[1L]],
+    row = offset[[2L]],
+    columns = terra::ncol(grid),
+    rows = terra::nrow(grid)
+  )
+  crop_job(source$path, target, window, source$datasetId)
+}
+
+alignment_actions <- function(sources, template) {
+  resampled <- Filter(function(source) !is_aligned(source$raster, template), sources)
+  lapply(resampled, function(source) {
+    before <- terra::res(source$raster)
+    after <- terra::res(template)
+    preparation_action(
+      "predictor-resampled",
+      sprintf(
+        "%s was placed on the shared grid with %s, from %s × %s to %s × %s CRS units.",
+        source$name,
+        switch(
+          resampling_method(source, template),
+          average = "averages",
+          bilinear = "interpolation",
+          mode = "the most common class",
+          near = "the nearest class"
+        ),
+        format(signif(before[[1L]], 4)),
+        format(signif(before[[2L]], 4)),
+        format(signif(after[[1L]], 4)),
+        format(signif(after[[2L]], 4))
+      ),
+      source$datasetId,
+      changes_values = TRUE
+    )
+  })
 }
 
 # One file that holds every predictor for each cell together. A cell is either valid in every
@@ -233,29 +274,56 @@ write_stack <- function(rasters, polygon, directory) {
 prepare_stack <- function(sources, configuration, coordinates, crs, workspace) {
   directory <- file.path(workspace, "prepared")
   dir.create(directory, recursive = TRUE, showWarnings = FALSE, mode = "0700")
-  template <- terra::rast(sources[[1L]]$raster)
+  dataset_ids <- vapply(sources, `[[`, character(1), "datasetId")
+  template <- shared_template(sources)
   area <- resolve_study_area(configuration, coordinates, crs, template)
   window <- study_area_window(template, area$polygon)
   if (is.null(window)) abort_validation("STUDY_AREA_EMPTY")
   factor <- coarsening_factor(window$columns, window$rows, length(sources))
   if (is.null(factor)) abort_validation("INPUT_RESOURCE_LIMIT_EXCEEDED")
-  dataset_ids <- vapply(sources, `[[`, character(1), "datasetId")
-  actions <- list()
-  cropped <- window$columns < terra::ncol(template) || window$rows < terra::nrow(template)
+  grid <- prepared_grid(template, window, factor)
+
   rasters <- lapply(sources, `[[`, "raster")
-  if (cropped || factor > 1L) {
+  unchanged <- vapply(sources, function(source) {
+    identical(dim(source$raster)[1:2], dim(grid)[1:2]) && is_aligned(source$raster, grid) &&
+      all(abs(corner_offset(source$raster, grid)) < 0.1)
+  }, logical(1))
+  if (any(!unchanged)) {
     targets <- file.path(directory, sprintf("%s.tif", dataset_ids))
-    run_gdal(lapply(seq_along(sources), function(index) {
-      source <- sources[[index]]
-      if (factor > 1L) {
-        coarsen_job(source, template, targets[[index]], window, factor)
-      } else {
-        crop_job(source$path, targets[[index]], window, source$datasetId)
-      }
+    run_gdal(lapply(which(!unchanged), function(index) {
+      placement_job(sources[[index]], grid, targets[[index]])
     }))
-    rasters <- lapply(targets, terra::rast)
+    rasters[!unchanged] <- lapply(targets[!unchanged], terra::rast)
   }
-  if (cropped) {
+
+  actions <- alignment_actions(sources, template)
+  if (factor > 1L) {
+    resolution <- terra::res(template)
+    actions <- c(actions, list(preparation_action(
+      "predictors-coarsened",
+      sprintf(
+        "Cells were combined %d × %d to stay within the size limit, from %s to %s CRS units. Continuous predictors were averaged and categorical predictors use the most common class.",
+        factor,
+        factor,
+        format(signif(resolution[[1L]], 4)),
+        format(signif(resolution[[1L]] * factor, 4))
+      ),
+      dataset_ids,
+      changes_values = TRUE
+    )))
+  }
+  trimmed <- vapply(sources, function(source) {
+    terra::ncol(source$raster) * terra::res(source$raster)[[1L]] > terra::ncol(template) * terra::res(template)[[1L]] * 1.001 ||
+      terra::nrow(source$raster) * terra::res(source$raster)[[2L]] > terra::nrow(template) * terra::res(template)[[2L]] * 1.001
+  }, logical(1))
+  if (any(trimmed)) {
+    actions <- c(actions, list(preparation_action(
+      "shared-area-used",
+      sprintf("%s to the area that every predictor covers.", if (sum(trimmed) == 1L) "One predictor was cropped" else sprintf("%d predictors were cropped", sum(trimmed))),
+      dataset_ids[trimmed]
+    )))
+  }
+  if (window$columns < terra::ncol(template) || window$rows < terra::nrow(template)) {
     actions <- c(actions, list(preparation_action(
       "study-area-cropped",
       sprintf(
@@ -277,21 +345,6 @@ prepare_stack <- function(sources, configuration, coordinates, crs, workspace) {
       ),
       dataset_ids
     )))
-  }
-  if (factor > 1L) {
-    resolution <- terra::res(template)
-    actions <- c(list(preparation_action(
-      "predictors-coarsened",
-      sprintf(
-        "Cells were combined %d × %d to stay within the size limit, from %s to %s CRS units. Continuous predictors were averaged and categorical predictors use the most common class.",
-        factor,
-        factor,
-        format(signif(resolution[[1L]], 4)),
-        format(signif(resolution[[1L]] * factor, 4))
-      ),
-      dataset_ids,
-      changes_values = TRUE
-    )), actions)
   }
   combined <- write_stack(rasters, area$polygon, directory)
   if (combined$validCells == 0) abort_validation("STUDY_AREA_EMPTY")

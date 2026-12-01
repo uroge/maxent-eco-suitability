@@ -287,19 +287,22 @@ open_predictor_sources <- function(datasets, files_by_dataset, predictors) {
     raster <- tryCatch(terra::rast(path), error = function(error) NULL)
     if (is.null(raster)) abort_validation("PREDICTOR_GEOTIFF_INVALID", id)
     if (terra::nlyr(raster) != 1L) abort_validation("PREDICTOR_LAYER_COUNT_INVALID", id)
-    list(datasetId = id, path = path, raster = raster, type = predictor$type)
+    list(
+      datasetId = id,
+      name = dataset$files[[1L]]$originalName %||% predictor$variableName,
+      path = path,
+      raster = raster,
+      type = predictor$type
+    )
   })
 }
 
-# Every predictor must use one grid in the CRS of the occurrences.
+# Every predictor must use the CRS of the occurrences.
 assert_compatible_sources <- function(sources, occurrence_crs) {
   occurrence_reference <- sf::st_crs(occurrence_crs)
   for (source in sources) {
     if (identical(terra::crs(source$raster), "")) {
       abort_validation("PREDICTOR_CRS_INCOMPATIBLE", source$datasetId)
-    }
-    if (!terra::compareGeom(sources[[1L]]$raster, source$raster, stopOnError = FALSE)) {
-      abort_validation("PREDICTOR_GRID_INCOMPATIBLE", source$datasetId)
     }
     raster_crs <- sf::st_crs(terra::crs(source$raster))
     if (is.na(raster_crs) || is.na(occurrence_reference) || !isTRUE(raster_crs == occurrence_reference)) {
