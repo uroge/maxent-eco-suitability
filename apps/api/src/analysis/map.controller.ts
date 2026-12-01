@@ -20,6 +20,8 @@ import {
   suitabilityWindowQuerySchema,
 } from '@ecosuitability/contracts';
 import type { Response } from 'express';
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
 import { z } from 'zod';
 import { AuthenticationGuard } from '../platform/auth/authentication.guard';
 import type { AuthenticatedRequest } from '../platform/auth/authenticated-request';
@@ -27,6 +29,8 @@ import { AuthenticatedRateLimitGuard } from '../platform/rate-limit/authenticate
 import { MapRateLimitGuard } from '../platform/rate-limit/map-rate-limit.guard';
 import { ZodValidationPipe } from '../platform/validation/zod-validation.pipe';
 import { MapService } from './map.service';
+
+const compress = promisify(gzip);
 
 const tileCoordinateSchema = z.coerce.number().int().min(0).max(4_194_303);
 
@@ -72,7 +76,14 @@ export class MapController {
     );
     response.setHeader('Content-Type', suitabilityWindowFormat.mediaType);
     response.setHeader('Cache-Control', 'private, no-store');
-    response.send(Buffer.from(body));
+    response.vary('Accept-Encoding');
+    // Proxies usually compress only known text media types, so compress here.
+    if (request.acceptsEncodings('gzip')) {
+      response.setHeader('Content-Encoding', 'gzip');
+      response.send(await compress(body, { level: 4 }));
+    } else {
+      response.send(Buffer.from(body));
+    }
   }
 
   @Get('tiles/:layerId/:z/:x/:y')

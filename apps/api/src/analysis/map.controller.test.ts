@@ -28,6 +28,13 @@ const layerId = 'ar_00000000000000000000000000000004';
 
 const tilePath = `${mapPath}/tiles/${layerId}/1/0/0`;
 
+// Two scores and two NoData cells, repeated across a display tile.
+const scores = new Uint8Array(
+  Float32Array.from({ length: 65_536 }, (_, index) =>
+    index % 4 < 2 ? NaN : (index % 7) / 7,
+  ).buffer,
+);
+
 const image = async () => ({
   body: Uint8Array.of(1),
   contentType: 'image/png',
@@ -63,7 +70,7 @@ const setup = async (): Promise<{
   const maps = {
     tile: image,
     terrain: image,
-    suitabilityWindow: async () => Uint8Array.of(1),
+    suitabilityWindow: async () => scores,
     capabilities: async () => ({}),
     vector: async () => Buffer.from('{}'),
     inspect: async () => ({}),
@@ -142,4 +149,35 @@ describe('map request limits', () => {
       expect(context.used.has('authenticated-user')).toBe(general);
     },
   );
+
+  it('compresses scores for clients that accept gzip without changing their bytes', async () => {
+    const context = await setup();
+    app = context.app;
+    const fetchScores = async (encoding: string) => {
+      const response = await fetch(
+        `${await context.app.getUrl()}${mapPath}/suitability-window?z=1&x=0&y=0`,
+        {
+          headers: {
+            Authorization: 'Bearer valid',
+            'Accept-Encoding': encoding,
+          },
+        },
+      );
+      return {
+        headers: response.headers,
+        body: new Uint8Array(await response.arrayBuffer()),
+      };
+    };
+    const compressed = await fetchScores('gzip');
+    const plain = await fetchScores('gzip;q=0, identity');
+    expect(compressed.headers.get('content-encoding')).toBe('gzip');
+    expect(Number(compressed.headers.get('content-length'))).toBeLessThan(
+      131_072,
+    );
+    expect(compressed.headers.get('vary')).toContain('Accept-Encoding');
+    expect(compressed.headers.get('cache-control')).toBe('private, no-store');
+    expect(Buffer.from(compressed.body).equals(scores)).toBe(true);
+    expect(plain.headers.get('content-encoding')).toBeNull();
+    expect(Buffer.from(plain.body).equals(scores)).toBe(true);
+  });
 });

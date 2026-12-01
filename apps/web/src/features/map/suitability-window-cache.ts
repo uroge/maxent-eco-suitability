@@ -15,6 +15,31 @@ const tileBudget = 80 * 1024 * 1024;
 
 const summaryBudget = 8 * 1024 * 1024;
 
+// A compressed response can expand past its content length, so the limit applies while reading.
+async function readBounded(response: Response): Promise<ArrayBuffer> {
+  const reader = response.body?.getReader();
+  if (!reader) {
+    throw new Error('Suitability scores are temporarily unavailable.');
+  }
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  for (let part = await reader.read(); !part.done; part = await reader.read()) {
+    length += part.value.byteLength;
+    if (length > suitabilityWindowFormat.maxBytes) {
+      await reader.cancel();
+      throw new Error('The raster window exceeded its limit.');
+    }
+    chunks.push(part.value);
+  }
+  const body = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body.buffer;
+}
+
 export function createSuitabilityWindowCache(
   analysisId: string,
   request: RequestWindow,
@@ -41,16 +66,8 @@ export function createSuitabilityWindowCache(
     ) {
       throw new Error('Suitability scores are temporarily unavailable.');
     }
-    const length = Number(response.headers.get('content-length'));
-    if (length > suitabilityWindowFormat.maxBytes) {
-      await response.body?.cancel();
-      throw new Error('The raster window exceeded its limit.');
-    }
-    const buffer = await response.arrayBuffer();
+    const buffer = await readBounded(response);
     const size = buffer.byteLength;
-    if (size > suitabilityWindowFormat.maxBytes) {
-      throw new Error('The raster window exceeded its limit.');
-    }
     signal.throwIfAborted();
     const workerKey = String(++sequence);
     await worker.request('store', { key: workerKey, buffer }, [buffer]);

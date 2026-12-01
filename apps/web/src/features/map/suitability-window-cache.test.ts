@@ -132,4 +132,34 @@ describe('suitability window cache', () => {
     await load({ z: 12, x: 1, y: 7 }, signal);
     expect(request).toHaveBeenCalledOnce();
   });
+
+  it('stops reading a response whose decoded size exceeds the limit', async () => {
+    const worker = { request: vi.fn() } as unknown as RasterWorker;
+    const cancel = vi.fn();
+    let pulls = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulls += 1;
+        controller.enqueue(new Uint8Array(1024 * 1024));
+      },
+      cancel,
+    });
+    const load = createSuitabilityWindowCache(
+      'analysis',
+      async () =>
+        new Response(body, {
+          headers: {
+            'content-type': 'application/octet-stream',
+            'content-encoding': 'gzip',
+            'content-length': '5000',
+          },
+        }),
+      worker,
+      new AbortController().signal
+    );
+    await expect(load(tile, new AbortController().signal)).rejects.toThrow('exceeded its limit');
+    expect(cancel).toHaveBeenCalled();
+    expect(pulls).toBeLessThan(6);
+    expect(worker.request).not.toHaveBeenCalled();
+  });
 });
