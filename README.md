@@ -42,6 +42,9 @@ pnpm dev
 Host-based web development builds the browser raster module with Rust. Install
 Rustup, then run `rustup toolchain install 1.93.0 --profile minimal --target wasm32-unknown-unknown`.
 The web Docker build installs the pinned toolchain in its build stage.
+Other hosted builds, such as Vercel, must provide that toolchain before the web
+build runs. Alternatively, place a module built from the same commit at
+`apps/web/public/raster-v1.wasm` and set `RASTER_WASM_PREBUILT=1`.
 
 To compare the browser raster implementations, run
 `pnpm --filter @ecosuitability/web benchmark:raster` and open the printed URL.
