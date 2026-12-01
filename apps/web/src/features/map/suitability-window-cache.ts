@@ -6,7 +6,14 @@ type RequestWindow = (path: string, options: RequestInit) => Promise<Response>;
 type WindowEntry = { workerKey: string; size: number };
 type PendingWindow = { controller: AbortController; result: Promise<string>; readers: number };
 
-const cacheBudget = 16 * 1024 * 1024;
+type WindowStore = { entries: Map<string, WindowEntry>; bytes: number; budget: number };
+
+// About 320 display tiles, which covers a 4K map at its smallest tile size. Summaries have their
+// own budget so they cannot evict visible tiles. A store exceeds its budget only by the windows
+// that are being added at that moment, which the browser's parallel request limit bounds.
+const tileBudget = 80 * 1024 * 1024;
+
+const summaryBudget = 8 * 1024 * 1024;
 
 export function createSuitabilityWindowCache(
   analysisId: string,
@@ -14,16 +21,16 @@ export function createSuitabilityWindowCache(
   worker: RasterWorker,
   sessionSignal: AbortSignal
 ) {
-  const entries = new Map<string, WindowEntry>();
+  const tiles: WindowStore = { entries: new Map(), bytes: 0, budget: tileBudget };
+  const summaries: WindowStore = { entries: new Map(), bytes: 0, budget: summaryBudget };
   const pending = new Map<string, PendingWindow>();
-  let bytes = 0;
   let sequence = 0;
 
   function forget(key: string): void {
     void worker.request('forget', { key }).catch(() => undefined);
   }
 
-  async function read(key: string, signal: AbortSignal): Promise<string> {
+  async function read(key: string, store: WindowStore, signal: AbortSignal): Promise<string> {
     const response = await request(`/v1/analyses/${analysisId}/map/suitability-window?${key}`, {
       signal,
       cache: 'no-store',
@@ -51,13 +58,13 @@ export function createSuitabilityWindowCache(
       forget(workerKey);
       signal.throwIfAborted();
     }
-    entries.set(key, { workerKey, size });
-    bytes += size;
-    while (bytes > cacheBudget) {
-      const oldest = entries.keys().next().value!;
-      const entry = entries.get(oldest)!;
-      bytes -= entry.size;
-      entries.delete(oldest);
+    store.entries.set(key, { workerKey, size });
+    store.bytes += size;
+    while (store.bytes > store.budget) {
+      const oldest = store.entries.keys().next().value!;
+      const entry = store.entries.get(oldest)!;
+      store.bytes -= entry.size;
+      store.entries.delete(oldest);
       forget(entry.workerKey);
     }
     return workerKey;
@@ -72,20 +79,23 @@ export function createSuitabilityWindowCache(
     const key = new URLSearchParams(
       Object.entries(parameters).map(([name, value]) => [name, String(value)])
     ).toString();
-    const entry = entries.get(key);
+    const store = 'z' in parameters ? tiles : summaries;
+    const entry = store.entries.get(key);
     if (entry) {
-      entries.delete(key);
-      entries.set(key, entry);
+      store.entries.delete(key);
+      store.entries.set(key, entry);
       return entry.workerKey;
     }
     let operation = pending.get(key);
     if (!operation) {
       const controller = new AbortController();
-      const result = read(key, AbortSignal.any([controller.signal, sessionSignal])).finally(() => {
-        if (pending.get(key)?.controller === controller) {
-          pending.delete(key);
+      const result = read(key, store, AbortSignal.any([controller.signal, sessionSignal])).finally(
+        () => {
+          if (pending.get(key)?.controller === controller) {
+            pending.delete(key);
+          }
         }
-      });
+      );
       operation = { controller, result, readers: 0 };
       pending.set(key, operation);
     }

@@ -63,4 +63,73 @@ describe('suitability window cache', () => {
     expect(request.mock.calls[0]?.[1].signal?.aborted).toBe(true);
     expect(worker.request).not.toHaveBeenCalled();
   });
+
+  const displayTileBytes = 16 + 256 * 256 * 4;
+
+  function recordedCache(sizeOf: (path: string) => number) {
+    const stored = new Map<string, number>();
+    const usage = { peak: 0 };
+    const worker = {
+      request: vi.fn(async (operation: string, input: { key: string; buffer?: ArrayBuffer }) => {
+        if (operation === 'store') {
+          stored.set(input.key, input.buffer!.byteLength);
+        } else {
+          stored.delete(input.key);
+        }
+        usage.peak = Math.max(
+          usage.peak,
+          [...stored.values()].reduce((total, size) => total + size, 0)
+        );
+        return null;
+      }),
+    } as unknown as RasterWorker;
+    const request = vi.fn(
+      async (path: string) =>
+        new Response(new Uint8Array(sizeOf(path)), {
+          headers: { 'content-type': 'application/octet-stream' },
+        })
+    );
+    const load = createSuitabilityWindowCache(
+      'analysis',
+      request,
+      worker,
+      new AbortController().signal
+    );
+    return { load, request, usage };
+  }
+
+  it('reuses every display tile of a large view, even after many area summaries', async () => {
+    const { load, request } = recordedCache((path) =>
+      path.includes('west=') ? 1_310_736 : displayTileBytes
+    );
+    const signal = new AbortController().signal;
+    const view = Array.from({ length: 286 }, (_, index) => ({ z: 12, x: index, y: 7 }));
+    for (const visible of view) {
+      await load(visible, signal);
+    }
+    for (let index = 0; index < 20; index += 1) {
+      await load({ west: index, south: 0, east: index + 1, north: 1 }, signal);
+    }
+    request.mockClear();
+    for (const visible of view) {
+      await load(visible, signal);
+    }
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('evicts the least recently used scores to stay within its memory limit', async () => {
+    const { load, request, usage } = recordedCache(() => displayTileBytes);
+    const signal = new AbortController().signal;
+    for (let x = 0; x < 600; x += 1) {
+      await load({ z: 12, x, y: 7 }, signal);
+      await load({ z: 12, x: 0, y: 7 }, signal);
+    }
+    expect(usage.peak).toBeLessThanOrEqual(90 * 1024 * 1024);
+    request.mockClear();
+    await load({ z: 12, x: 0, y: 7 }, signal);
+    await load({ z: 12, x: 599, y: 7 }, signal);
+    expect(request).not.toHaveBeenCalled();
+    await load({ z: 12, x: 1, y: 7 }, signal);
+    expect(request).toHaveBeenCalledOnce();
+  });
 });
