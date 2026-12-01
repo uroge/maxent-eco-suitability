@@ -517,4 +517,41 @@ describe('analysis contracts', () => {
       }).success
     ).toBe(true);
   });
+
+  it('keeps preflights from before preparation reports valid', () => {
+    const preflight = {
+      analysisId: 'an_0123456789abcdef0123456789abcdef',
+      inputRevision: 1,
+      configurationRevision: 1,
+      inputFingerprint: `jcs-sha256-v1:${'a'.repeat(64)}`,
+      configurationFingerprint: `jcs-sha256-v1:${'b'.repeat(64)}`,
+      policyVersion: '2026-10-01',
+      status: 'passed',
+      progress: 100,
+      checks: [],
+      warnings: [],
+      blockers: [],
+      createdAt: '2026-11-01T00:00:00.000Z',
+      completedAt: null,
+    };
+    const preparation = {
+      studyArea: {
+        strategy: 'predictor-intersection',
+        bufferKm: null,
+        geographicBounds: [5, 43, 16, 49],
+        validCells: 10,
+      },
+      grid: { crs: 'EPSG:4326', width: 5, height: 2, resolution: [1, 1] },
+      coarseningFactor: 1,
+      actions: [{ code: 'grid-aligned', datasetIds: [], message: 'Aligned.', changesValues: true }],
+    };
+    expect(analysisPreflightSchema.safeParse(preflight).success).toBe(true);
+    expect(analysisPreflightSchema.safeParse({ ...preflight, preparation }).success).toBe(true);
+    expect(
+      analysisPreflightSchema.safeParse({
+        ...preflight,
+        preparation: { ...preparation, actions: [{ code: 'x', message: '' }] },
+      }).success
+    ).toBe(false);
+  });
 });

@@ -6,11 +6,10 @@ import type {
   RequestInputProfile,
   RequestPreflight,
 } from '@ecosuitability/contracts';
+import { validationPolicyVersion as policyVersion } from '@ecosuitability/contracts';
 import { ApiException } from '../platform/errors/api.exception';
 import { AnalysisQueueService } from './analysis-queue.service';
 import { AnalysisRepository } from './analysis.repository';
-
-const policyVersion = '2026-10-01';
 
 @Injectable()
 export class ValidationService {

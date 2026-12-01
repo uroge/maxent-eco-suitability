@@ -22,6 +22,7 @@ import { analysisHelp } from '../analysis/analysis-help';
 import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts';
 import { analysisKeys, useAnalysisApi } from '../analysis/api';
 import { QueryStateAlert } from '../analysis/QueryStateAlert';
+import { PreparationSummary } from '../analysis/PreparationSummary';
 import { ResultChart } from './ResultChart';
 import { ResultMapPreview } from './ResultMapPreview';
 
@@ -144,6 +145,11 @@ export const OverviewScreen: React.FC<{ analysisId: string }> = ({ analysisId })
               </div>
             </dl>
           </Card>
+          {value.preparation ? (
+            <Card className="mt-6 p-6">
+              <PreparationSummary preparation={value.preparation} />
+            </Card>
+          ) : null}
           <div className="mt-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
             <Card className="p-6">
               <h2 className="font-semibold">

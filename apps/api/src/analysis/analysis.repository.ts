@@ -5,6 +5,7 @@ import type {
   AnalysisInputDataset,
   AnalysisInputProfile,
   AnalysisPreflight,
+  DataPreparationAction,
   OccurrenceSourceProfile,
   QueueAnalysisRequest,
 } from '@ecosuitability/contracts';
@@ -603,6 +604,17 @@ export class AnalysisRepository {
             checks: redisArray(preflight.checks),
             warnings: redisArray(preflight.warnings),
             blockers: redisArray(preflight.blockers),
+            preparation: preflight.preparation
+              ? {
+                  ...preflight.preparation,
+                  actions: redisArray<DataPreparationAction>(
+                    preflight.preparation.actions,
+                  ).map((action) => ({
+                    ...action,
+                    datasetIds: redisArray(action.datasetIds),
+                  })),
+                }
+              : undefined,
           }
         : undefined,
     };

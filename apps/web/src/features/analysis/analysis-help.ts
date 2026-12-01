@@ -7,6 +7,8 @@ export const analysisHelp = {
   crs: 'Coordinate reference system. It defines how coordinates locate a point or grid cell on Earth.',
   sharedCoverage:
     'Percent of previewed observation points inside the area shared by the outer boundaries of the profiled layers. Individual cells can still have missing values.',
+  preparation:
+    'Changes the app made so your files can be used together. Changes to values are marked and are saved with the results.',
   studyArea: 'The model predicts in the area where every selected environmental layer has data.',
   duplicates: 'Records with exactly the same coordinates. One record per location is kept.',
   invalidCoordinates: 'Locations with missing, unreadable, or out-of-range coordinates.',

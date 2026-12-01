@@ -500,7 +500,7 @@ passed_preflight <- preflight_result(
     policyVersion = "2026-10-01",
     createdAt = "2026-10-17T12:00:00.000Z"
   ),
-  validated = list(summary = list(deduplicatedOccurrences = 0L, uncoveredOccurrences = 0L))
+  validated = list(summary = list(deduplicatedOccurrences = 0L, uncoveredOccurrences = 0L), preparation = NULL)
 )
 if (
   !identical(passed_preflight$status, "passed") ||

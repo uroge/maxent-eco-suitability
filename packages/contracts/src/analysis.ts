@@ -800,6 +800,19 @@ export const rasterMetadataSchema = z
 
 export type RasterMetadata = z.infer<typeof rasterMetadataSchema>;
 
+export const geographicBoundsSchema = z
+  .tuple([
+    z.number().min(-180).max(180),
+    z.number().min(-90).max(90),
+    z.number().min(-180).max(180),
+    z.number().min(-90).max(90),
+  ])
+  .refine(([west, south, east, north]) => west < east && south < north, {
+    message: 'Geographic bounds must enclose an area.',
+  });
+
+export type GeographicBounds = z.infer<typeof geographicBoundsSchema>;
+
 const spatialPreviewSchema = z
   .object({
     type: z.literal('FeatureCollection'),
@@ -860,6 +873,51 @@ export const analysisInputProfileResponseSchema = z.object({
 
 export type AnalysisInputProfileResponse = z.infer<typeof analysisInputProfileResponseSchema>;
 
+// Version of the scientific input rules. Bump it whenever preflight or preparation can change.
+export const validationPolicyVersion = '2026-12-01';
+
+export const dataPreparationActionSchema = z
+  .object({
+    code: z.string().regex(/^[a-z0-9][a-z0-9-]{2,63}$/),
+    datasetIds: z.array(uploadDatasetIdSchema).max(64),
+    message: z.string().min(1).max(512),
+    changesValues: z.boolean(),
+  })
+  .strict();
+
+export type DataPreparationAction = z.infer<typeof dataPreparationActionSchema>;
+
+export const studyAreaStrategySchema = z.enum([
+  'predictor-intersection',
+  'automatic',
+  'occurrence-buffer',
+]);
+
+export const dataPreparationSchema = z
+  .object({
+    studyArea: z
+      .object({
+        strategy: studyAreaStrategySchema,
+        bufferKm: z.number().finite().positive().nullable(),
+        geographicBounds: geographicBoundsSchema.nullable(),
+        validCells: z.number().int().nonnegative(),
+      })
+      .strict(),
+    grid: z
+      .object({
+        crs: z.string().min(1).max(4096),
+        width: z.number().int().positive(),
+        height: z.number().int().positive(),
+        resolution: z.tuple([z.number().positive(), z.number().positive()]),
+      })
+      .strict(),
+    coarseningFactor: z.number().int().positive(),
+    actions: z.array(dataPreparationActionSchema).max(256),
+  })
+  .strict();
+
+export type DataPreparation = z.infer<typeof dataPreparationSchema>;
+
 export const analysisPreflightSchema = z
   .object({
     analysisId: analysisIdSchema,
@@ -873,6 +931,7 @@ export const analysisPreflightSchema = z
     checks: z.array(analysisValidationCheckSchema),
     warnings: z.array(z.string().min(1).max(512)),
     blockers: z.array(z.string().min(1).max(512)),
+    preparation: dataPreparationSchema.optional(),
     createdAt: z.string().datetime(),
     completedAt: z.string().datetime().nullable(),
   })
@@ -1126,6 +1185,7 @@ export const analysisResultOverviewSchema = z
     resultExpiresAt: z.string().datetime(),
     metrics: analysisMetricsArtifactSchema,
     validation: rValidationSummarySchema,
+    preparation: dataPreparationSchema.optional(),
     configuration: analysisConfigurationSchema,
   })
   .strict();
@@ -1278,6 +1338,7 @@ export const analysisExecutionSummaryArtifactSchema = z
     configurationFingerprint: canonicalFingerprintSchema,
     inputFingerprint: canonicalFingerprintSchema,
     validation: rValidationSummarySchema,
+    preparation: dataPreparationSchema.optional(),
     inputValidation: z
       .object({
         coordinatePolicy: z.enum(['reject-all', 'exclude-invalid']),
@@ -1312,19 +1373,6 @@ export const rGeneratedArtifactSchema = z
   .strict();
 
 export type RGeneratedArtifact = z.infer<typeof rGeneratedArtifactSchema>;
-
-export const geographicBoundsSchema = z
-  .tuple([
-    z.number().min(-180).max(180),
-    z.number().min(-90).max(90),
-    z.number().min(-180).max(180),
-    z.number().min(-90).max(90),
-  ])
-  .refine(([west, south, east, north]) => west < east && south < north, {
-    message: 'Geographic bounds must enclose an area.',
-  });
-
-export type GeographicBounds = z.infer<typeof geographicBoundsSchema>;
 
 export const rCogValidationSchema = z
   .object({

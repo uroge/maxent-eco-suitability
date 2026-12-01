@@ -318,8 +318,8 @@ profile_inputs <- function(request, capabilities, workspace, emit, capability_pa
   )
 }
 
-profile_failure_result <- function(request, failure_code) {
-  message <- validation_failure_message(failure_code)
+profile_failure_result <- function(request, failure) {
+  message <- named_failure_message(request, failure)
   list(
     analysisId = request$analysisId,
     inputRevision = request$inputRevision,
@@ -336,6 +336,19 @@ profile_failure_result <- function(request, failure_code) {
     createdAt = request$createdAt,
     completedAt = format(Sys.time(), "%Y-%m-%dT%H:%M:%OS3Z", tz = "UTC")
   )
+}
+
+# File names of the given datasets, in the order the user attached them.
+dataset_file_names <- function(manifest, dataset_ids) {
+  datasets <- Filter(function(dataset) dataset$dataset$id %in% dataset_ids, manifest$datasets)
+  vapply(datasets, function(dataset) dataset$files[[1L]]$originalName, character(1))
+}
+
+named_failure_message <- function(request, failure) {
+  names <- dataset_file_names(request$inputManifest, failure$datasetIds)
+  message <- validation_failure_message(failure$code)
+  if (length(names) == 0L) return(message)
+  substr(sprintf("%s: %s", paste(names, collapse = ", "), message), 1L, 512L)
 }
 
 validation_failure_message <- function(code) {
@@ -355,13 +368,13 @@ validation_failure_message <- function(code) {
   if (!is.null(messages[[code]])) messages[[code]] else sprintf("Scientific validation failed: %s.", code)
 }
 
-preflight_result <- function(request, validated = NULL, failure_code = NULL) {
-  blocked <- !is.null(failure_code)
-  message <- if (blocked) validation_failure_message(failure_code) else "The configured inputs passed authoritative scientific validation."
+preflight_result <- function(request, validated = NULL, failure = NULL) {
+  blocked <- !is.null(failure)
+  message <- if (blocked) named_failure_message(request, failure) else "The configured inputs passed authoritative scientific validation."
   warnings <- list()
   if (!is.null(validated) && validated$summary$deduplicatedOccurrences > 0L) warnings[[length(warnings) + 1L]] <- sprintf("%d duplicate coordinates will be removed automatically.", validated$summary$deduplicatedOccurrences)
   if (!is.null(validated) && validated$summary$uncoveredOccurrences > 0L) warnings[[length(warnings) + 1L]] <- sprintf("%d uncovered occurrences will be excluded by policy.", validated$summary$uncoveredOccurrences)
-  list(
+  result <- list(
     analysisId = request$analysisId,
     inputRevision = request$inputRevision,
     configurationRevision = request$configurationRevision,
@@ -379,4 +392,6 @@ preflight_result <- function(request, validated = NULL, failure_code = NULL) {
     createdAt = request$createdAt,
     completedAt = format(Sys.time(), "%Y-%m-%dT%H:%M:%OS3Z", tz = "UTC")
   )
+  if (!is.null(validated)) result$preparation <- validated$preparation
+  result
 }

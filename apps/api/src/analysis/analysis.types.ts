@@ -56,6 +56,7 @@ export type StoredAnalysis = Analysis & {
       | 'configurationFingerprint'
       | 'policyVersion'
       | 'completedAt'
+      | 'preparation'
     >;
     queuedAt: string;
     processingExpiresAt: string;

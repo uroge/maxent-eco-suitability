@@ -7,6 +7,7 @@ import type {
 } from '@ecosuitability/contracts';
 import { Alert, Badge, Button, Card, Progress, InfoHelp } from '@ecosuitability/ui';
 import { analysisHelp } from '../analysis/analysis-help';
+import { PreparationSummary } from '../analysis/PreparationSummary';
 
 const list = (values: string[]): string => values.join(', ') || 'None';
 
@@ -259,6 +260,11 @@ export const PreflightPanel: React.FC<PreflightPanelProps> = ({
           </li>
         ))}
       </ul>
+    ) : null}
+    {preflight?.preparation ? (
+      <div className="border-t border-border p-6">
+        <PreparationSummary preparation={preflight.preparation} />
+      </div>
     ) : null}
     {preflight?.warnings.map((warning) => (
       <Alert className="m-4" variant="warning" key={warning}>
