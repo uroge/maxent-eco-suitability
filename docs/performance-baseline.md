@@ -94,3 +94,13 @@ worker process has to start R and receive the model. It was rejected.
 When glmnet's modified Newton solver fails, the model is refitted with its standard Newton solver
 and the execution summary reports it. Models that already fit are unchanged. With this, the 19
 WorldClim rasters complete execution in 36 seconds with a peak of 1.4 GB.
+
+## Uploads
+
+- Browser subsetting of the 19 WorldClim rasters around the 39 locations keeps 17.2 MB of
+  207.1 MB, rows 967 to 1133 of 3600, and takes 21 ms for all files in Node.
+- Hashing a 200 MB file in the browser worker pool creates no main-thread task over 50 ms; the
+  recorded test in `apps/web/e2e/upload-hashing.spec.ts` fails with tasks of about 110 ms when
+  hashing runs on the main thread.
+- Batched uploads create and complete 19 predictors in 2 API requests, plus completing the inputs,
+  instead of about 95 requests against a limit of 120 a minute.

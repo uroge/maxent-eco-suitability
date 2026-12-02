@@ -107,3 +107,94 @@ Data screen. Codes added for preparation:
   are uploaded whole and cropped by the runtime.
 - More than 500 occurrence records.
 - Different default feature classes.
+
+## Where Each Step Runs
+
+| Step                                            | Where                     | Why                                                                                       |
+| ----------------------------------------------- | ------------------------- | ----------------------------------------------------------------------------------------- |
+| Read headers and occurrence extent, early hints | Browser worker            | Instant and before any upload                                                             |
+| Copy the strips or tiles around the occurrences | Browser worker            | Cuts every later stage; the 19 WorldClim files go from 207 MB to 17 MB in about 20 ms     |
+| SHA-256                                         | Browser worker pool       | Native hashing off the main thread; hashing 200 MB creates no main-thread task over 50 ms |
+| Create and complete uploads                     | API, batched              | 19 predictors need about 3 requests instead of about 95                                   |
+| Crop, CRS, reprojection, resampling, coarsening | Scientific runtime (GDAL) | Must be authoritative and identical for every client                                      |
+| Correlation, coverage, study area               | Scientific runtime        | Needs the prepared values                                                                 |
+
+The browser never resamples and makes no scientific decision. When it cannot subset a file it
+uploads the original, and the runtime crops it in the same way, so results do not depend on the
+browser. Measurements are in [the performance baseline](performance-baseline.md).
+
+## Browser Subsetting
+
+When predictors are chosen, a worker reads the occurrence extent and each GeoTIFF's header and
+copies only the strips or tiles that intersect the occurrence area with one and a half times the
+automatic buffer. The bytes are never decoded: compression, predictor, NoData, CRS keys and
+metadata stay as they are. Overviews, masks, statistics and pointers to other data are left out.
+The same selection always produces the same bytes. A file is read in bounded slices and never
+loaded whole.
+
+Occurrence extents come from CSV files with the profile's column rules, from GeoJSON files up to
+20 MB in WGS 84, and from the header extent of point Shapefiles with a WGS 84 `.prj`. XLSX and
+GeoPackage occurrences are not read in the browser.
+
+The original is uploaded, with a short reason on the Data screen, when:
+
+- the file is not a GeoTIFF, is damaged, is stored as one strip, holds several full images, is
+  rotated, has more than one band, or is not in longitude and latitude;
+- it does not overlap the occurrences, or the occurrence area needs the whole file;
+- the subset would save less than 30%;
+- the automatic study area would cover half or more of the file, so the runtime would use it all;
+- it is a ZIP archive, no occurrence file is selected, or the occurrences cannot be read.
+
+A failure to subset never prevents uploading the original.
+
+### Derivation Metadata
+
+A subset carries `derivation` on its upload file: the original's name, size and SHA-256, the
+copied window of columns and rows, the original's geographic bounds and the buffer it covers.
+This is untrusted description. Storage checksums identify the uploaded bytes, and the runtime
+uses only the original bounds, to judge the automatic study area as it would for the original.
+The API accepts it only on GeoTIFF predictors.
+
+Configuration warns when the chosen buffer or the whole-area strategy needs more than the subsets
+hold. Preflight then fails with `PREDICTOR_SUBSET_TOO_SMALL` for each such file, as it does when
+replaced occurrences fall outside the subsets.
+
+### Resume And Replacement
+
+After a reload, choosing the same originals rebuilds the same subsets from the recorded windows,
+so the usual name, size and checksum checks find the upload to continue. Other originals are
+explained and refused. Replacing the occurrences warns when attached predictors are subsets.
+
+## Runtime Caches
+
+Each analysis has a cache on the workspace volume, under `R_RUNTIME_CACHE_ROOT` (by default
+`/workspaces/cache`):
+
+- `inputs/<sha256>`: verified input files. Profile, preflight and execution download each file
+  once; missing files download four at a time.
+- `stacks/<key>/`: prepared stacks. The key covers each input's hash and type, the GDAL commands
+  that place it, the prepared grid, the study area, the locations, the validation policy version
+  and the GDAL version. Execution reuses preflight's stack and still repeats every check.
+- `tmp/`: downloads and stacks being written.
+
+Entries are added by an atomic rename after verification and are verified again on use, so a
+damaged entry is rebuilt. Runs hard-link entries into their workspace and never read the cache
+directly, so eviction cannot change a file a run is using. An analysis only looks up its own
+directory.
+
+| Setting or rule         | Value                                             |
+| ----------------------- | ------------------------------------------------- |
+| `R_RUNTIME_CACHE_BYTES` | 6 GiB by default, for all analyses together       |
+| Eviction                | Least recently used inputs and stacks first       |
+| Retention               | An analysis unused for 48 hours is removed        |
+| Interrupted work        | Files in `tmp/` untouched for an hour are removed |
+
+Plan the workspace volume for the cache plus `R_RUNTIME_WORKSPACE_QUOTA_BYTES` for each run in
+progress. Removing the cache directory is always safe; the next run downloads and prepares again.
+
+## Deployment
+
+The contract changes in this work are shared by every backend service. Deploy the API, worker,
+scientific runtime and tile service together, and the web app after them. A web app that sends
+batched uploads or derivation metadata needs an API that accepts them; an older web app keeps
+working with the newer backend.
