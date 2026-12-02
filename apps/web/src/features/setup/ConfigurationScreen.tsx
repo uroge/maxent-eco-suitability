@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -16,16 +15,18 @@ import {
   type AnalysisInputManifestResponse,
   type AnalysisInputProfileResponse,
 } from '@ecosuitability/contracts';
-import { Alert, Button, Card } from '@ecosuitability/ui';
+import { Alert, Card } from '@ecosuitability/ui';
 import { QueryStateAlert } from '../analysis/QueryStateAlert';
 import { analysisKeys, idempotencyKey, useAnalysisApi } from '../analysis/api';
 import { SetupShell } from './SetupShell';
+import { SetupSplitLayout } from './SetupSplitLayout';
 import { OccurrenceConfigurationFields } from './OccurrenceConfigurationFields';
 import { StudyAreaFields } from './StudyAreaFields';
 import { uploadedBufferKm } from './study-area-model';
 import { PredictorConfigurationFields } from './PredictorConfigurationFields';
 import { ModelConfigurationFields } from './ModelConfigurationFields';
 import { EvaluationConfigurationFields } from './EvaluationConfigurationFields';
+import { ConfigurationSummary } from './ConfigurationSummary';
 import {
   createDefaultConfiguration,
   type ConfigurationFormInput,
@@ -139,6 +140,8 @@ const ConfigurationForm: React.FC<ConfigurationFormProps> = ({
       return;
     }
     const savedConfiguration = analysisConfigurationResponseSchema.parse(await response.json());
+    // The values are saved even if preflight fails below, so they are no longer unsaved.
+    form.reset(form.getValues());
     const preflightBody = {
       expectedInputRevision: inputs.inputs.inputRevision,
       expectedConfigurationRevision: savedConfiguration.revision,
@@ -168,31 +171,38 @@ const ConfigurationForm: React.FC<ConfigurationFormProps> = ({
       title="Configure the model"
       description="Choose which observations and environmental layers to use, how to handle incomplete data, and how to check the model."
     >
-      <form className="space-y-6" onSubmit={submit}>
-        {form.formState.errors.root?.message ? (
-          <Alert variant="destructive">{form.formState.errors.root.message}</Alert>
-        ) : null}
-        <OccurrenceConfigurationFields
-          form={form}
-          occurrence={occurrence}
-          profile={profile.profile}
-        />
-        <PredictorConfigurationFields form={form} predictors={predictors} />
-        <StudyAreaFields
-          form={form}
-          profile={profile.profile}
-          uploadedBufferKm={uploadedBufferKm(inputs.inputs)}
-        />
-        <ModelConfigurationFields form={form} />
-        <EvaluationConfigurationFields form={form} />
-        <div className="flex justify-between">
-          <Button asChild variant="secondary">
-            <Link href={`/analyses/${analysisId}/setup/validation`}>Back</Link>
-          </Button>
-          <Button type="submit" loading={form.formState.isSubmitting || navigating}>
-            {navigating ? 'Opening Review…' : 'Save and continue to Review'}
-          </Button>
-        </div>
+      <form onSubmit={submit}>
+        <SetupSplitLayout
+          rail={
+            <>
+              <ConfigurationSummary
+                backHref={`/analyses/${analysisId}/setup/validation`}
+                control={form.control}
+                revision={saved.revision}
+                saving={form.formState.isSubmitting || navigating}
+              />
+            </>
+          }
+        >
+          {form.formState.errors.root?.message ? (
+            <Alert title="Configuration not saved" variant="destructive">
+              {form.formState.errors.root.message}
+            </Alert>
+          ) : null}
+          <OccurrenceConfigurationFields
+            form={form}
+            occurrence={occurrence}
+            profile={profile.profile}
+          />
+          <PredictorConfigurationFields form={form} predictors={predictors} />
+          <StudyAreaFields
+            form={form}
+            profile={profile.profile}
+            uploadedBufferKm={uploadedBufferKm(inputs.inputs)}
+          />
+          <ModelConfigurationFields form={form} />
+          <EvaluationConfigurationFields form={form} />
+        </SetupSplitLayout>
       </form>
     </SetupShell>
   );

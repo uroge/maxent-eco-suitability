@@ -26,9 +26,9 @@ export const EvaluationConfigurationFields: React.FC<{ form: ConfigurationFormAp
   const predictors = useWatch({ control: form.control, name: 'predictors' }) ?? [];
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
-      <Card className="space-y-5 p-6">
-        <h2 className="text-lg font-semibold">
+    <div className="grid gap-6 xl:grid-cols-2">
+      <Card className="space-y-5 p-6 sm:p-7">
+        <h2 className="text-heading-3">
           <span id="evaluation-label">Evaluation</span>{' '}
           <InfoHelp label="Evaluation">{analysisHelp.evaluation}</InfoHelp>
         </h2>
@@ -47,11 +47,11 @@ export const EvaluationConfigurationFields: React.FC<{ form: ConfigurationFormAp
               onValueChange={field.onChange}
               className="space-y-3"
             >
-              <label className="flex min-h-10 items-center gap-3">
+              <label className="flex min-h-11 items-center gap-3">
                 <RadioGroupItem value="train-test-split" />
                 Train/test split
               </label>
-              <label className="flex min-h-10 items-center gap-3">
+              <label className="flex min-h-11 items-center gap-3">
                 <RadioGroupItem value="k-fold" />
                 K-fold evaluation
               </label>
@@ -113,8 +113,8 @@ export const EvaluationConfigurationFields: React.FC<{ form: ConfigurationFormAp
           )}
         </FormField>
       </Card>
-      <Card className="space-y-5 p-6">
-        <h2 className="text-lg font-semibold">Optional 3D terrain</h2>
+      <Card className="space-y-5 p-6 sm:p-7">
+        <h2 className="text-heading-3">Optional 3D terrain</h2>
         <Controller
           control={form.control}
           name="visualization.terrain"

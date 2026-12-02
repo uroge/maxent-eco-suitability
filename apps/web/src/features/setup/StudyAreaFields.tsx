@@ -43,11 +43,11 @@ export const StudyAreaFields: React.FC<StudyAreaFieldsProps> = ({
       (studyArea.strategy === 'occurrence-buffer' && studyArea.bufferKm > uploadedBufferKm));
 
   return (
-    <Card className="p-6">
-      <h2 className="text-lg font-semibold">
+    <Card className="p-6 sm:p-7">
+      <h2 className="text-heading-3">
         Study area <InfoHelp label="Study area">{analysisHelp.studyArea}</InfoHelp>
       </h2>
-      <div className="mt-5 grid gap-6 lg:grid-cols-2">
+      <div className="mt-5 grid gap-6 xl:grid-cols-2">
         <div className="space-y-4">
           <Controller
             control={form.control}
@@ -77,15 +77,15 @@ export const StudyAreaFields: React.FC<StudyAreaFieldsProps> = ({
                       );
                     }}
                   >
-                    <label className="flex min-h-10 items-center gap-3">
+                    <label className="flex min-h-11 items-center gap-3">
                       <RadioGroupItem value="automatic" />
                       Automatic
                     </label>
-                    <label className="flex min-h-10 items-center gap-3">
+                    <label className="flex min-h-11 items-center gap-3">
                       <RadioGroupItem value="occurrence-buffer" />
                       Around the occurrences, with my own buffer
                     </label>
-                    <label className="flex min-h-10 items-center gap-3">
+                    <label className="flex min-h-11 items-center gap-3">
                       <RadioGroupItem value="predictor-intersection" />
                       Everything the predictors share
                     </label>

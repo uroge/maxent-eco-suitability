@@ -29,9 +29,9 @@ export const ModelConfigurationFields: React.FC<{ form: ConfigurationFormApi }> 
   const featureClasses = useWatch({ control: form.control, name: 'model.featureClasses' }) ?? [];
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
-      <Card className="space-y-5 p-6">
-        <h2 className="text-lg font-semibold">Input policies</h2>
+    <div className="grid gap-6 xl:grid-cols-2">
+      <Card className="space-y-5 p-6 sm:p-7">
+        <h2 className="text-heading-3">Input policies</h2>
         <p className="text-sm text-muted-foreground">
           Choose what to do with unusable locations. Exact duplicate locations are always counted
           once.
@@ -56,11 +56,11 @@ export const ModelConfigurationFields: React.FC<{ form: ConfigurationFormApi }> 
                   onValueChange={field.onChange}
                   className="space-y-3"
                 >
-                  <label className="flex min-h-10 items-center gap-3">
+                  <label className="flex min-h-11 items-center gap-3">
                     <RadioGroupItem value="reject-all" />
                     Reject the dataset
                   </label>
-                  <label className="flex min-h-10 items-center gap-3">
+                  <label className="flex min-h-11 items-center gap-3">
                     <RadioGroupItem value="exclude-invalid" />
                     Exclude invalid records
                   </label>
@@ -96,11 +96,11 @@ export const ModelConfigurationFields: React.FC<{ form: ConfigurationFormApi }> 
                   }}
                   className="space-y-3"
                 >
-                  <label className="flex min-h-10 items-center gap-3">
+                  <label className="flex min-h-11 items-center gap-3">
                     <RadioGroupItem value="require-all" />
                     Require all records
                   </label>
-                  <label className="flex min-h-10 items-center gap-3">
+                  <label className="flex min-h-11 items-center gap-3">
                     <RadioGroupItem value="exclude-uncovered" />
                     Exclude uncovered records
                   </label>
@@ -128,8 +128,8 @@ export const ModelConfigurationFields: React.FC<{ form: ConfigurationFormApi }> 
           )}
         </FormField>
       </Card>
-      <Card className="space-y-5 p-6">
-        <h2 className="text-lg font-semibold">Sampling and model</h2>
+      <Card className="space-y-5 p-6 sm:p-7">
+        <h2 className="text-heading-3">Sampling and model</h2>
         <p className="text-sm text-muted-foreground">
           The default model settings are a starting point if you are unsure what to change.
         </p>
@@ -188,7 +188,7 @@ export const ModelConfigurationFields: React.FC<{ form: ConfigurationFormApi }> 
                   const selected = featureClasses.includes(feature);
                   return (
                     <div className="flex items-center" key={feature}>
-                      <label className="flex min-h-10 items-center gap-3 capitalize">
+                      <label className="flex min-h-11 items-center gap-3 capitalize">
                         <Checkbox
                           checked={selected}
                           onCheckedChange={(checked) => {

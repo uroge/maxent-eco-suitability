@@ -12,6 +12,7 @@ import { analysisKeys, idempotencyKey, useAnalysisApi } from '../analysis/api';
 import { useAnalysis } from '../analysis/useAnalysis';
 import { SetupRail } from './SetupRail';
 import { SetupShell } from './SetupShell';
+import { SetupSplitLayout } from './SetupSplitLayout';
 import { ValidationProfileResults } from './ValidationProfileResults';
 
 export const ValidationScreen: React.FC<{ analysisId: string }> = ({ analysisId }) => {
@@ -77,80 +78,81 @@ export const ValidationScreen: React.FC<{ analysisId: string }> = ({ analysisId 
       title="Check your data"
       description="Check what the app found in your files. If the locations and environmental maps look right, continue to Configuration."
     >
-      <div className="flex flex-wrap items-start gap-8">
-        <div className="flex min-w-0 flex-[999_1_34rem] flex-col gap-6">
-          {profile.isError ? (
-            <QueryStateAlert
-              error={profile.error}
-              title="Input profile unavailable"
-              onRetry={() => void retry()}
-            />
-          ) : null}
-          {!value && !profile.isError ? (
-            <ProfileProgress title="Preparing input profile" progress={0}>
-              This bounded worker job may wait behind another analysis.
-            </ProfileProgress>
-          ) : null}
-          {profiling ? (
-            <ProfileProgress title="Profiling inputs" progress={value.progress}>
-              Revision {value.inputRevision}
-            </ProfileProgress>
-          ) : null}
-          {stale ? (
-            <Alert title="Profile out of date" variant="warning">
-              This profile belongs to an older input revision. Refresh profiling before continuing.
-              <Button className="ml-3" size="sm" variant="secondary" onClick={() => void retry()}>
-                Refresh profile
-              </Button>
-            </Alert>
-          ) : null}
-          {value && !profiling ? (
-            <ValidationProfileResults profile={value} onRetry={() => void retry()} />
-          ) : null}
-        </div>
-        <aside className="flex flex-[1_1_18rem] flex-col gap-3 lg:sticky lg:top-0">
-          <SetupRail
-            action={(blocked) =>
-              blocked ? (
-                <Button disabled size="lg">
-                  Configure analysis
-                </Button>
-              ) : (
-                <Button asChild size="lg">
-                  <Link href={`/analyses/${analysisId}/setup/configuration`}>
+      <SetupSplitLayout
+        rail={
+          <>
+            <SetupRail
+              action={(blocked) =>
+                blocked ? (
+                  <Button disabled size="lg">
                     Configure analysis
-                    <ArrowRight aria-hidden="true" size={16} />
-                  </Link>
-                </Button>
-              )
-            }
-            checks={[
-              {
-                blockedReason: profile.isError
-                  ? 'The profile could not be loaded. Retry above.'
-                  : 'Profiling is still reading your files.',
-                done: Boolean(value) && !profiling,
-                label: 'Files profiled',
-              },
-              {
-                blockedReason: 'Refresh the profile for your latest uploads.',
-                done: !stale,
-                label: 'Profile matches your latest uploads',
-              },
-              {
-                blockedReason: 'Profiling failed. Retry, or edit your data.',
-                done: value?.status !== 'failed',
-                label: 'No profiling errors',
-              },
-            ]}
-            readyNote="Mappings flagged above are confirmed in Configuration."
-            title="Ready to configure"
+                  </Button>
+                ) : (
+                  <Button asChild size="lg">
+                    <Link href={`/analyses/${analysisId}/setup/configuration`}>
+                      Configure analysis
+                      <ArrowRight aria-hidden="true" size={16} />
+                    </Link>
+                  </Button>
+                )
+              }
+              checks={[
+                {
+                  blockedReason: profile.isError
+                    ? 'The profile could not be loaded. Retry above.'
+                    : 'Profiling is still reading your files.',
+                  done: Boolean(value) && !profiling,
+                  label: 'Files profiled',
+                },
+                {
+                  blockedReason: 'Refresh the profile for your latest uploads.',
+                  done: !stale,
+                  label: 'Profile matches your latest uploads',
+                },
+                {
+                  blockedReason: 'Profiling failed. Retry, or edit your data.',
+                  done: value?.status !== 'failed',
+                  label: 'No profiling errors',
+                },
+              ]}
+              readyNote="Mappings flagged above are confirmed in Configuration."
+              title="Ready to configure"
+            />
+            <Button asChild variant="secondary">
+              <Link href={`/analyses/${analysisId}/setup/data`}>Edit data</Link>
+            </Button>
+          </>
+        }
+      >
+        {profile.isError ? (
+          <QueryStateAlert
+            error={profile.error}
+            title="Input profile unavailable"
+            onRetry={() => void retry()}
           />
-          <Button asChild variant="secondary">
-            <Link href={`/analyses/${analysisId}/setup/data`}>Edit data</Link>
-          </Button>
-        </aside>
-      </div>
+        ) : null}
+        {!value && !profile.isError ? (
+          <ProfileProgress title="Preparing input profile" progress={0}>
+            This bounded worker job may wait behind another analysis.
+          </ProfileProgress>
+        ) : null}
+        {profiling ? (
+          <ProfileProgress title="Profiling inputs" progress={value.progress}>
+            Revision {value.inputRevision}
+          </ProfileProgress>
+        ) : null}
+        {stale ? (
+          <Alert title="Profile out of date" variant="warning">
+            This profile belongs to an older input revision. Refresh profiling before continuing.
+            <Button className="ml-3" size="sm" variant="secondary" onClick={() => void retry()}>
+              Refresh profile
+            </Button>
+          </Alert>
+        ) : null}
+        {value && !profiling ? (
+          <ValidationProfileResults profile={value} onRetry={() => void retry()} />
+        ) : null}
+      </SetupSplitLayout>
     </SetupShell>
   );
 };
