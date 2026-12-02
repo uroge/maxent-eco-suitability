@@ -272,12 +272,20 @@ export const PreflightPanel: React.FC<PreflightPanelProps> = ({
         {warning}
       </Alert>
     ))}
-    {preflight?.blockers.map((blocker) => (
-      <Alert className="m-4" variant="destructive" key={blocker}>
-        {blocker}{' '}
-        <Link className="underline" href={`/analyses/${analysisId}/setup/configuration`}>
-          Edit configuration
-        </Link>
+    {(
+      preflight?.problems ?? preflight?.blockers.map((message) => ({ message, datasetIds: [] }))
+    )?.map((problem) => (
+      <Alert className="m-4" variant="destructive" key={problem.message}>
+        {problem.message}{' '}
+        {problem.datasetIds.length ? (
+          <Link className="underline" href={`/analyses/${analysisId}/setup/data`}>
+            Replace or remove the file
+          </Link>
+        ) : (
+          <Link className="underline" href={`/analyses/${analysisId}/setup/configuration`}>
+            Edit configuration
+          </Link>
+        )}
       </Alert>
     ))}
     {preflight?.status === 'failed' ? (

@@ -615,6 +615,14 @@ export class AnalysisRepository {
                   })),
                 }
               : undefined,
+            problems: preflight.problems
+              ? redisArray<{ message: string; datasetIds: string[] }>(
+                  preflight.problems,
+                ).map((problem) => ({
+                  ...problem,
+                  datasetIds: redisArray(problem.datasetIds),
+                }))
+              : undefined,
           }
         : undefined,
     };

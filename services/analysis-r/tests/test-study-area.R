@@ -132,7 +132,7 @@ empty[terra::ext(0, 22, 38, 56)] <- NA
 empty_path <- write_test_raster("empty.tif", empty, "INT2S")
 expect_blocked(
   run_preflight(test_request(csv, list(empty_path), overrides = strategy("automatic"))),
-  "study area contains no cells",
+  "^empty.tif: The file has no data in the area used",
   "An empty study area was accepted."
 )
 

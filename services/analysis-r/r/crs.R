@@ -66,6 +66,7 @@ resolve_crs <- function(sources, coordinates) {
       sources[[index]]$datasetId
     )))
   }
+  problems <- list()
   for (index in which(!known)) {
     source <- sources[[index]]
     twins <- Filter(function(other) same_grid(sources[[other]]$raster, source$raster), which(known))
@@ -87,7 +88,8 @@ resolve_crs <- function(sources, coordinates) {
     }
     share <- if (is_geographic_extent(source$raster)) hit_share(source$raster, coordinates) else 0
     if (length(definitions) > 1L || share < assumed_crs_hit_share) {
-      abort_validation("PREDICTOR_CRS_UNRESOLVED", source$datasetId)
+      problems[[length(problems) + 1L]] <- validation_problem("PREDICTOR_CRS_UNRESOLVED", source$datasetId)
+      next
     }
     terra::crs(sources[[index]]$raster) <- "EPSG:4326"
     sources[[index]]$assignedCrs <- TRUE
@@ -101,6 +103,7 @@ resolve_crs <- function(sources, coordinates) {
       source$datasetId
     )))
   }
+  if (length(problems) > 0L) abort_problems(problems)
   list(sources = sources, actions = actions)
 }
 

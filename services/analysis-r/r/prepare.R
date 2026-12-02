@@ -279,12 +279,15 @@ write_stack <- function(rasters, polygon, directory) {
     n = layer_count + 2L
   )
   valid_cells <- 0
+  layer_cells <- numeric(layer_count)
   for (block in seq_len(blocks$n)) {
     row <- blocks$row[[block]]
     row_count <- blocks$nrows[[block]]
     values <- terra::readValues(sources, row = row, nrows = row_count, mat = TRUE)
     if (is.null(dim(values))) values <- matrix(values, ncol = layer_count)
-    valid <- rowSums(is.finite(values)) == layer_count
+    finite <- is.finite(values)
+    layer_cells <- layer_cells + colSums(finite)
+    valid <- rowSums(finite) == layer_count
     if (!is.null(inside)) {
       valid <- valid & terra::readValues(inside, row = row, nrows = row_count) == 1
     }
@@ -293,7 +296,7 @@ write_stack <- function(rasters, polygon, directory) {
     terra::writeValues(output, as.vector(values), row, row_count)
   }
   terra::writeStop(output)
-  list(stack = terra::rast(path), validCells = valid_cells)
+  list(stack = terra::rast(path), validCells = valid_cells, layerCells = layer_cells)
 }
 
 # Turns the source rasters into the data that validation and the model share.
@@ -384,6 +387,10 @@ prepare_stack <- function(sources, configuration, coordinates, crs, workspace, a
     )))
   }
   combined <- write_stack(rasters, area$polygon, directory)
+  empty <- dataset_ids[combined$layerCells == 0]
+  if (length(empty) > 0L) {
+    abort_problems(lapply(empty, function(id) validation_problem("PREDICTOR_EMPTY", id)))
+  }
   if (combined$validCells == 0) abort_validation("STUDY_AREA_EMPTY")
   list(
     rasters = rasters,

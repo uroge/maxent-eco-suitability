@@ -1,8 +1,25 @@
 # `dataset_ids` names the inputs that caused the failure, so that the user can find them. `detail`
 # replaces the general message for the code.
 abort_validation <- function(code, dataset_ids = character(), detail = NULL) {
+  abort_problems(list(validation_problem(code, dataset_ids, detail)))
+}
+
+validation_problem <- function(code, dataset_ids = character(), detail = NULL) {
+  list(code = code, datasetIds = dataset_ids, detail = detail)
+}
+
+# Reports several independent problems at once. The first one gives the error its code.
+abort_problems <- function(problems) {
+  first <- problems[[1L]]
   stop(structure(
-    list(message = code, call = NULL, code = code, datasetIds = dataset_ids, detail = detail),
+    list(
+      message = first$code,
+      call = NULL,
+      code = first$code,
+      datasetIds = first$datasetIds,
+      detail = first$detail,
+      problems = problems
+    ),
     class = c("validation_error", "error", "condition")
   ))
 }
@@ -303,17 +320,29 @@ extract_geotiff_archive <- function(path, workspace, index) {
 
 open_predictor_sources <- function(datasets, files_by_dataset, predictors) {
   if (length(predictors) > 20L) abort_validation("INPUT_RESOURCE_LIMIT_EXCEEDED")
-  lapply(predictors, function(predictor) {
+  problems <- list()
+  sources <- lapply(predictors, function(predictor) {
     id <- predictor$datasetId
     dataset <- datasets[[id]]
-    if (is.null(dataset) || !(dataset$dataset$format %in% c("geotiff", "geotiff-zip"))) {
-      abort_validation("PREDICTOR_FILE_UNREADABLE", id)
+    problem <- function(code, detail = NULL) {
+      problems[[length(problems) + 1L]] <<- validation_problem(code, id, detail)
+      NULL
     }
-    if (dataset$files[[1L]]$size > 2 * 1024^3) abort_validation("INPUT_RESOURCE_LIMIT_EXCEEDED", id)
+    if (is.null(dataset) || !(dataset$dataset$format %in% c("geotiff", "geotiff-zip"))) {
+      return(problem("PREDICTOR_FILE_UNREADABLE"))
+    }
+    if (dataset$files[[1L]]$size > 2 * 1024^3) {
+      return(problem("INPUT_RESOURCE_LIMIT_EXCEEDED", "The file is larger than 2 GiB. Upload a smaller or compressed GeoTIFF."))
+    }
     path <- files_by_dataset[[id]][[1L]]
-    raster <- tryCatch(terra::rast(path), error = function(error) NULL)
-    if (is.null(raster)) abort_validation("PREDICTOR_GEOTIFF_INVALID", id)
-    if (terra::nlyr(raster) != 1L) abort_validation("PREDICTOR_LAYER_COUNT_INVALID", id)
+    raster <- tryCatch(suppressWarnings(terra::rast(path)), error = function(error) NULL)
+    if (is.null(raster)) return(problem("PREDICTOR_GEOTIFF_INVALID"))
+    if (terra::nlyr(raster) != 1L) {
+      return(problem("PREDICTOR_LAYER_COUNT_INVALID", sprintf(
+        "The file has %d bands, but each predictor must have exactly one. Save each band as its own GeoTIFF.",
+        terra::nlyr(raster)
+      )))
+    }
     list(
       datasetId = id,
       name = dataset$files[[1L]]$originalName %||% predictor$variableName,
@@ -323,6 +352,8 @@ open_predictor_sources <- function(datasets, files_by_dataset, predictors) {
       type = predictor$type
     )
   })
+  if (length(problems) > 0L) abort_problems(problems)
+  sources
 }
 
 # Locations that lie outside the predictors but fit them with the axes exchanged. Locations inside

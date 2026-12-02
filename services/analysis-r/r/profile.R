@@ -322,6 +322,7 @@ profile_inputs <- function(request, capabilities, workspace, emit, capability_pa
 
 profile_failure_result <- function(request, failure) {
   message <- named_failure_message(request, failure)
+  blockers <- lapply(failure_blockers(request, failure), `[[`, "message")
   list(
     analysisId = request$analysisId,
     inputRevision = request$inputRevision,
@@ -331,7 +332,7 @@ profile_failure_result <- function(request, failure) {
     progress = 100L,
     checks = list(list(id = "inputs.scientific.profile", label = "Scientific input profile", status = "blocked", message = message)),
     warnings = list(),
-    blockers = list(message),
+    blockers = blockers,
     occurrence = list(columns = list(), layers = list(), longitudeCandidates = list(), latitudeCandidates = list(), speciesCandidates = list(), recordCount = NULL, duplicateCoordinateCount = NULL, crs = NULL, sources = list()),
     rasters = list(),
     spatialPreview = NULL,
@@ -346,11 +347,27 @@ dataset_file_names <- function(manifest, dataset_ids) {
   vapply(datasets, function(dataset) dataset$files[[1L]]$originalName, character(1))
 }
 
-named_failure_message <- function(request, failure) {
-  names <- dataset_file_names(request$inputManifest, failure$datasetIds)
-  message <- if (is.null(failure$detail)) validation_failure_message(failure$code) else failure$detail
-  if (length(names) == 0L) return(message)
+problem_message <- function(request, problem) {
+  names <- dataset_file_names(request$inputManifest, problem$datasetIds)
+  message <- if (is.null(problem$detail)) validation_failure_message(problem$code) else problem$detail
+  if (length(names) == 0L) return(substr(message, 1L, 512L))
   substr(sprintf("%s: %s", paste(names, collapse = ", "), message), 1L, 512L)
+}
+
+failure_problems <- function(failure) {
+  if (is.null(failure$problems)) list(validation_problem(failure$code, failure$datasetIds, failure$detail)) else failure$problems
+}
+
+named_failure_message <- function(request, failure) {
+  problem_message(request, failure_problems(failure)[[1L]])
+}
+
+# Blockers with the datasets they concern, so that the app can offer to replace them.
+failure_blockers <- function(request, failure) {
+  lapply(failure_problems(failure), function(problem) list(
+    message = problem_message(request, problem),
+    datasetIds = as.list(unname(problem$datasetIds))
+  ))
 }
 
 validation_failure_message <- function(code) {
@@ -362,6 +379,10 @@ validation_failure_message <- function(code) {
     OCCURRENCE_COORDINATES_INVALID = "Occurrence coordinates do not satisfy the selected policy.",
     OCCURRENCE_MINIMUM_NOT_MET = "Too few valid unique occurrence records remain.",
     OCCURRENCE_PARTITION_INVALID = "The selected evaluation method cannot partition the available records.",
+    PREDICTOR_FILE_UNREADABLE = "The file could not be read. Upload it again, or remove it from the predictors.",
+    PREDICTOR_GEOTIFF_INVALID = "The file is not a readable GeoTIFF. Export it again as a GeoTIFF, or remove it from the predictors.",
+    PREDICTOR_LAYER_COUNT_INVALID = "Each predictor must have exactly one band. Save each band as its own GeoTIFF.",
+    PREDICTOR_EMPTY = "The file has no data in the area used. Replace it or remove it from the predictors.",
     PREDICTOR_GRID_INCOMPATIBLE = "Selected predictor rasters do not share an aligned grid.",
     PREDICTOR_CRS_INCOMPATIBLE = "Occurrence and predictor coordinate reference systems are incompatible.",
     PREDICTOR_COVERAGE_INSUFFICIENT = "Predictor coverage is incomplete at occurrence locations.",
@@ -398,10 +419,11 @@ preflight_result <- function(request, validated = NULL, failure = NULL) {
       list(id = "occurrence.duplicates.authoritative", label = "Duplicate-coordinate policy", status = if (length(warnings) > 0L) "warning" else "passed", message = "Exact duplicate coordinates are removed deterministically.")
     ),
     warnings = warnings,
-    blockers = if (blocked) list(message) else list(),
+    blockers = if (blocked) lapply(failure_blockers(request, failure), `[[`, "message") else list(),
     createdAt = request$createdAt,
     completedAt = format(Sys.time(), "%Y-%m-%dT%H:%M:%OS3Z", tz = "UTC")
   )
   if (!is.null(validated)) result$preparation <- validated$preparation
+  if (blocked) result$problems <- failure_blockers(request, failure)
   result
 }

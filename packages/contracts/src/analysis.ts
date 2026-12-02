@@ -942,6 +942,18 @@ export const analysisPreflightSchema = z
     warnings: z.array(z.string().min(1).max(512)),
     blockers: z.array(z.string().min(1).max(512)),
     preparation: dataPreparationSchema.optional(),
+    // The blockers again, with the datasets that cause them.
+    problems: z
+      .array(
+        z
+          .object({
+            message: z.string().min(1).max(512),
+            datasetIds: z.array(uploadDatasetIdSchema).max(64),
+          })
+          .strict()
+      )
+      .max(64)
+      .optional(),
     createdAt: z.string().datetime(),
     completedAt: z.string().datetime().nullable(),
   })
@@ -990,6 +1002,7 @@ export const scientificValidationFailureCodeSchema = z.enum([
   'PREDICTOR_GEOTIFF_INVALID',
   'PREDICTOR_LAYER_COUNT_INVALID',
   'PREDICTOR_CRS_INCOMPATIBLE',
+  'PREDICTOR_EMPTY',
   'PREDICTOR_GRID_INCOMPATIBLE',
   'PREDICTOR_VALUES_INVALID',
   'PREDICTOR_CATEGORICAL_INVALID',
