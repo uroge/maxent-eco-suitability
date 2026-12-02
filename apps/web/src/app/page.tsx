@@ -1,8 +1,16 @@
 import Link from 'next/link';
-import { Activity, ArrowRight, Check, Map, Upload } from 'lucide-react';
-import { Badge, Button } from '@ecosuitability/ui';
+import { Activity, ArrowRight, Check, Clock, Fingerprint, Lock, Map, Upload } from 'lucide-react';
+import { Button, Card, ContourTexture } from '@ecosuitability/ui';
 import { AppHeader } from '@/components/AppHeader';
 import { HeroSuitabilityMap } from '@/components/HeroSuitabilityMap';
+import { MapLegend } from '@/features/map/MapLegend';
+import { suitabilityLegendEntries } from '@/features/map/suitability-legend';
+
+const trustSignals = [
+  { icon: Lock, label: 'Private by default' },
+  { icon: Clock, label: 'Results kept 48 h' },
+  { icon: Fingerprint, label: 'Seeds and checksums' },
+];
 
 const workflow = [
   {
@@ -59,21 +67,20 @@ export default function Home() {
   return (
     <main className="min-h-screen overflow-x-hidden bg-background text-foreground">
       <AppHeader />
-      <section className="grid lg:min-h-[32.5rem] lg:grid-cols-[44%_56%]">
-        <div className="flex min-w-0 items-center bg-hero px-6 py-14 text-hero-foreground sm:px-10 lg:px-16 lg:py-16">
-          <div className="max-w-[27.5rem]">
-            <Badge variant="success">MaxEnt / maxnet · R · Open methodology</Badge>
-            <h1 className="mt-3 font-serif text-heading-1 font-normal">
-              From species observations
-              <br />
-              to habitat suitability maps
+      <section className="px-4 pb-10 pt-4 sm:px-6 lg:px-8">
+        <div className="relative isolate grid overflow-hidden rounded-2xl bg-hero text-hero-foreground lg:min-h-[36rem] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+          <ContourTexture className="-z-10 text-hero-foreground" />
+          <div className="flex min-w-0 flex-col justify-center px-6 py-12 sm:px-10 lg:px-14 lg:py-16">
+            <p className="text-label uppercase text-lichen">Species distribution modelling</p>
+            <h1 className="mt-4 max-w-[14ch] text-balance font-serif text-[clamp(2.5rem,5.2vw,var(--type-display))] font-normal leading-[1.04] tracking-[-0.025em]">
+              From field observations to habitat maps.
             </h1>
-            <p className="mt-5 text-body text-inverse-muted">
-              Upload species occurrence records and environmental rasters. EcoSuitability validates
-              your data, fits a MaxEnt model with R maxnet, and delivers georeferenced suitability
-              maps with reproducibility metadata.
+            <p className="mt-6 max-w-[34rem] text-body text-inverse-muted">
+              Upload occurrence records and environmental rasters. EcoSuitability checks your data,
+              fits a MaxEnt model with R maxnet, and returns georeferenced suitability maps with
+              everything needed to reproduce them.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
+            <div className="mt-8 flex flex-wrap items-center gap-3">
               <Button
                 asChild
                 className="focus-visible:ring-lichen focus-visible:ring-offset-hero"
@@ -86,26 +93,47 @@ export default function Home() {
                 </Link>
               </Button>
               <Button asChild size="lg" variant="inverse">
-                <Link href="/analyses/new?example=1">Try example dataset</Link>
+                <Link href="/analyses/new?example=1">Try the example dataset</Link>
               </Button>
-              <a
-                className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-inverse-muted transition-colors hover:text-inverse-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inverse-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-hero"
-                href="#methodology"
-              >
-                Explore methodology
-              </a>
             </div>
-            <p className="mt-8 text-xs text-inverse-muted">
-              Sign in to create, save, and run an analysis. Results remain available for 48 hours.
-            </p>
+            <a
+              className="mt-4 inline-flex min-h-11 items-center self-start rounded-lg text-sm font-medium text-inverse-muted underline decoration-inverse-foreground/30 underline-offset-4 transition-colors hover:text-inverse-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lichen focus-visible:ring-offset-2 focus-visible:ring-offset-hero"
+              href="#methodology"
+            >
+              Read the methodology
+            </a>
+            <ul
+              aria-label="What you can rely on"
+              className="mt-8 flex flex-wrap gap-x-6 gap-y-2 border-t border-inverse-foreground/15 pt-6 text-sm text-inverse-muted"
+            >
+              {trustSignals.map(({ icon: Icon, label }) => (
+                <li className="flex items-center gap-2" key={label}>
+                  <Icon aria-hidden="true" className="text-lichen" size={15} />
+                  {label}
+                </li>
+              ))}
+            </ul>
           </div>
-        </div>
-        <div className="relative min-w-0 aspect-[7/6] overflow-hidden bg-surface-subtle sm:aspect-[4/3] lg:aspect-auto lg:min-h-0">
-          <HeroSuitabilityMap />
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-linear-to-r from-hero/35 to-transparent"
-          />
+          <div className="relative m-3 min-w-0 aspect-square overflow-hidden rounded-xl sm:aspect-[4/3] lg:m-4 lg:ml-0 lg:aspect-auto">
+            <HeroSuitabilityMap className="absolute inset-0" />
+            <Card
+              aria-label="Example result"
+              className="absolute left-3 top-3 max-w-56 px-4 py-3 text-foreground sm:left-4 sm:top-4"
+              role="group"
+              variant="floating"
+            >
+              <p className="text-label uppercase text-eyebrow">Example result</p>
+              <p className="mt-1 font-serif text-heading-3 italic">Synthetic species</p>
+              <p className="mt-1 hidden text-xs text-muted-foreground sm:block">
+                Illustrative continuous suitability in the Terrain ramp
+              </p>
+            </Card>
+            <MapLegend
+              className="absolute bottom-3 right-3 w-44 sm:bottom-4 sm:right-4 sm:w-56"
+              legend={suitabilityLegendEntries('terrain')}
+              threshold={undefined}
+            />
+          </div>
         </div>
       </section>
 
