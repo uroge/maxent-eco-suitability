@@ -224,7 +224,7 @@ profile_occurrence_coverage <- function(coordinates, crs, rasters) {
 
 profile_inputs <- function(request, capabilities, workspace, emit, capability_path = NULL) {
   manifest <- request$inputManifest
-  files <- prepare_input_files(manifest, capabilities, workspace, emit, capability_path)
+  files <- prepare_input_files(manifest, capabilities, workspace, emit, capability_path, request$analysisId)
   occurrence_dataset <- Filter(function(dataset) identical(dataset$dataset$kind, "occurrence"), manifest$datasets)
   predictor_datasets <- Filter(function(dataset) identical(dataset$dataset$kind, "predictor"), manifest$datasets)
   occurrence <- NULL

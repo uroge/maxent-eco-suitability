@@ -2,7 +2,12 @@ r_child_environment <- function() {
   c(
     TMPDIR = Sys.getenv("TMPDIR", "/run/analysis-r"),
     R_MAX_VSIZE = Sys.getenv("R_RUNTIME_CHILD_MEMORY_BYTES", "2147483648"),
-    R_RUNTIME_WORKSPACE_QUOTA_BYTES = Sys.getenv("R_RUNTIME_WORKSPACE_QUOTA_BYTES", "6442450944")
+    R_RUNTIME_WORKSPACE_QUOTA_BYTES = Sys.getenv("R_RUNTIME_WORKSPACE_QUOTA_BYTES", "6442450944"),
+    R_RUNTIME_CACHE_ROOT = Sys.getenv(
+      "R_RUNTIME_CACHE_ROOT",
+      file.path(Sys.getenv("R_RUNTIME_WORKSPACE_ROOT", "/workspaces"), "cache")
+    ),
+    R_RUNTIME_INPUT_CACHE_BYTES = Sys.getenv("R_RUNTIME_INPUT_CACHE_BYTES", "6442450944")
   )
 }
 

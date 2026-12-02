@@ -52,3 +52,17 @@ What the measurements show:
 
 The prepared grid is limited to 4 million cells and 60 million cell values. The measurements
 support these limits for time, and memory leaves little room above them.
+
+## Input cache
+
+Profile, preflight and execution of one analysis now share verified inputs, and missing files
+download four at a time. Measured with the 19 WorldClim rasters and the automatic study area:
+
+| Job       | Before: seconds | Before: MB downloaded | After: seconds | After: MB downloaded |
+| --------- | --------------: | --------------------: | -------------: | -------------------: |
+| Profile   |            12.0 |                 207.1 |           12.1 |                207.1 |
+| Preflight |            13.7 |                 207.1 |            7.2 |                    0 |
+| Execution |            19.8 |                 207.1 |           13.7 |                    0 |
+
+The benchmark's loopback server answers one request at a time, so these numbers do not show the
+gain from parallel downloads. Reused inputs are still checked against their SHA-256.

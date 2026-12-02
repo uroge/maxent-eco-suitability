@@ -1,4 +1,5 @@
 source("r/validate.R")
+source("r/cache.R")
 source("r/profile.R")
 source("r/raster-assets.R")
 source("r/crs.R")

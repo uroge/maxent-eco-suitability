@@ -69,58 +69,112 @@ capability_map <- function(capabilities) {
   stats::setNames(urls, keys)
 }
 
-download_file <- function(file, urls, workspace, index, failure_code, target = NULL) {
-  url <- urls[[file$storageKey]]
-  if (is.null(url)) abort_validation("R_RUNTIME_PROTOCOL_INVALID")
-  if (is.null(target)) target <- file.path(workspace, sprintf("input-%03d", index))
-  dir.create(dirname(target), recursive = TRUE, showWarnings = FALSE, mode = "0700")
-  result <- tryCatch({
-    curl::curl_download(url, target, quiet = TRUE)
-    target
-  }, error = function(error) NULL)
-  if (is.null(result) || !file.exists(result)) abort_validation(failure_code)
-  if (file.info(result)$size != file$size) abort_validation(failure_code)
-  if (
-    is.null(file$declaredSha256) ||
-      !identical(
-        tolower(digest::digest(file = result, algo = "sha256", serialize = FALSE)),
-        tolower(file$declaredSha256)
+input_file_requests <- function(manifest, workspace) {
+  requests <- list()
+  cursor <- 0L
+  for (dataset in manifest$datasets) {
+    failure_code <- if (identical(dataset$dataset$kind, "occurrence")) "OCCURRENCE_FILE_UNREADABLE" else "PREDICTOR_FILE_UNREADABLE"
+    for (file in dataset$files) {
+      cursor <- cursor + 1L
+      filename <- if (is.null(file$originalName)) "" else basename(file$originalName)
+      if (!nzchar(filename) || filename %in% c(".", "..")) filename <- sprintf("input-%03d", cursor)
+      if (is.null(file$declaredSha256) || !grepl("^[0-9a-fA-F]{64}$", file$declaredSha256)) {
+        abort_validation(failure_code, dataset$dataset$id)
+      }
+      requests[[cursor]] <- list(
+        datasetId = dataset$dataset$id,
+        storageKey = file$storageKey,
+        size = file$size,
+        sha256 = tolower(file$declaredSha256),
+        failureCode = failure_code,
+        target = file.path(workspace, "inputs", dataset$dataset$id, filename)
       )
-  ) {
-    abort_validation(failure_code)
+    }
   }
-  target
+  requests
 }
 
-prepare_input_files <- function(manifest, capabilities, workspace, emit, capability_path = NULL) {
-  if (is.null(manifest$datasets)) abort_validation("R_RUNTIME_PROTOCOL_INVALID")
+# Gives every requested file a verified copy in the workspace. Files already in the analysis's input
+# cache are linked; the rest are downloaded four at a time, verified, and added to the cache.
+fetch_input_files <- function(requests, capabilities, workspace, emit, capability_path, analysis_id) {
   urls <- capability_map(capabilities)
+  cache <- open_input_cache(workspace, analysis_id)
+  by_hash <- split(seq_along(requests), vapply(requests, function(item) item$sha256, character(1)))
+  link_entry <- function(path, sha256) {
+    all(vapply(by_hash[[sha256]], function(index) link_input(path, requests[[index]]$target), logical(1)))
+  }
+  # Another run may evict an entry between the check and the link; that entry is downloaded again.
+  reused <- Filter(function(sha256) {
+    path <- cached_input(cache, sha256, requests[[by_hash[[sha256]][[1L]]]]$size)
+    !is.null(path) && link_entry(path, sha256)
+  }, names(by_hash))
+  missing <- setdiff(names(by_hash), reused)
+  missing_bytes <- sum(vapply(missing, function(sha256) requests[[by_hash[[sha256]][[1L]]]]$size, numeric(1)))
+  emit_event(emit, "downloading", 10L, if (length(missing) == 0L) {
+    "Reusing input files verified earlier for this analysis."
+  } else {
+    sprintf(
+      "Downloading %d of %d input files (%.1f MB).",
+      length(missing),
+      length(by_hash),
+      missing_bytes / 1e6
+    )
+  })
+  if (length(missing) > 0L) {
+    sweep_input_cache(cache, reserve = missing_bytes)
+    temporary <- vapply(missing, function(sha256) tempfile(sha256, tmpdir = file.path(cache$directory, "tmp")), character(1))
+    on.exit(unlink(temporary, force = TRUE), add = TRUE)
+    attempt <- function(hashes) {
+      if (!is.null(capability_path)) {
+        refreshed <- tryCatch(jsonlite::read_json(capability_path, simplifyVector = FALSE), error = function(error) NULL)
+        if (!is.null(refreshed)) urls <<- capability_map(refreshed)
+      }
+      keys <- vapply(hashes, function(sha256) requests[[by_hash[[sha256]][[1L]]]]$storageKey, character(1))
+      if (any(!keys %in% names(urls))) abort_validation("R_RUNTIME_PROTOCOL_INVALID")
+      unlink(temporary[hashes], force = TRUE)
+      downloaded <- download_in_parallel(unname(urls[keys]), unname(temporary[hashes]))
+      verified <- vapply(seq_along(hashes), function(index) {
+        sha256 <- hashes[[index]]
+        downloaded[[index]] && is_verified_file(temporary[[sha256]], requests[[by_hash[[sha256]][[1L]]]]$size, sha256)
+      }, logical(1))
+      hashes[!verified]
+    }
+    # Presigned addresses can expire during a long transfer, so failures are retried once with
+    # freshly read capabilities.
+    failed <- attempt(missing)
+    if (length(failed) > 0L) failed <- attempt(failed)
+    if (length(failed) > 0L) {
+      first <- requests[[by_hash[[failed[[1L]]]][[1L]]]]
+      abort_validation(first$failureCode, unique(vapply(unlist(by_hash[failed]), function(index) requests[[index]]$datasetId, character(1))))
+    }
+    # Linking before caching means a full cache or a concurrent eviction never fails the run.
+    for (sha256 in missing) {
+      if (!link_entry(temporary[[sha256]], sha256)) {
+        first <- requests[[by_hash[[sha256]][[1L]]]]
+        abort_validation(first$failureCode, first$datasetId)
+      }
+      add_cached_input(cache, temporary[[sha256]], sha256)
+    }
+  }
+  sweep_input_cache(cache)
+  invisible(NULL)
+}
+
+prepare_input_files <- function(manifest, capabilities, workspace, emit, capability_path = NULL, analysis_id = NULL) {
+  if (is.null(manifest$datasets)) abort_validation("R_RUNTIME_PROTOCOL_INVALID")
+  capability_map(capabilities)
   all_files <- unlist(lapply(manifest$datasets, function(dataset) dataset$files), recursive = FALSE)
   aggregate_size <- sum(vapply(all_files, function(file) file$size, numeric(1)))
   if (aggregate_size > 5 * 1024^3) abort_validation("INPUT_RESOURCE_LIMIT_EXCEEDED")
-  emit_event(emit, "downloading", 10L, "Downloading immutable input files.")
+  requests <- input_file_requests(manifest, workspace)
+  fetch_input_files(requests, capabilities, workspace, emit, capability_path, analysis_id)
   files_by_dataset <- list()
   cursor <- 0L
   for (dataset in manifest$datasets) {
     paths <- list()
-    failure_code <- if (identical(dataset$dataset$kind, "occurrence")) "OCCURRENCE_FILE_UNREADABLE" else "PREDICTOR_FILE_UNREADABLE"
-    dataset_directory <- file.path(workspace, "inputs", dataset$dataset$id)
     for (file in dataset$files) {
-      if (!is.null(capability_path)) {
-        refreshed <- tryCatch(jsonlite::read_json(capability_path, simplifyVector = FALSE), error = function(error) NULL)
-        if (!is.null(refreshed)) urls <- capability_map(refreshed)
-      }
       cursor <- cursor + 1L
-      filename <- if (is.null(file$originalName)) "" else basename(file$originalName)
-      if (!nzchar(filename) || filename %in% c(".", "..")) filename <- sprintf("input-%03d", cursor)
-      paths[[length(paths) + 1L]] <- download_file(
-        file,
-        urls,
-        workspace,
-        cursor,
-        failure_code,
-        file.path(dataset_directory, filename)
-      )
+      paths[[length(paths) + 1L]] <- requests[[cursor]]$target
     }
     if (identical(dataset$dataset$format, "geotiff-zip")) {
       paths <- list(extract_geotiff_archive(paths[[1L]], workspace, cursor))
@@ -454,7 +508,7 @@ validate_run <- function(request, capabilities, workspace, emit, capability_path
   configuration <- request$configuration
   manifest <- request$inputManifest
   if (is.null(configuration) || is.null(manifest$datasets)) abort_validation("R_RUNTIME_PROTOCOL_INVALID")
-  files_by_dataset <- prepare_input_files(manifest, capabilities, workspace, emit, capability_path)
+  files_by_dataset <- prepare_input_files(manifest, capabilities, workspace, emit, capability_path, request$analysisId)
   occurrence <- Filter(function(dataset) identical(dataset$dataset$kind, "occurrence"), manifest$datasets)
   if (length(occurrence) != 1L) abort_validation("OCCURRENCE_FORMAT_INVALID")
   emit_event(emit, "parsing", 35L, "Parsing occurrence records.")

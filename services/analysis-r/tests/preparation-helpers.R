@@ -26,7 +26,7 @@ dir.create(test_workspace)
 
 dataset_id <- function(index) sprintf("ds_%032d", index)
 
-prepare_input_files <- function(manifest, capabilities, workspace, emit, capability_path = NULL) {
+prepare_input_files <- function(manifest, capabilities, workspace, emit, capability_path = NULL, analysis_id = NULL) {
   stats::setNames(
     lapply(manifest$datasets, function(dataset) lapply(dataset$files, function(file) file$path)),
     vapply(manifest$datasets, function(dataset) dataset$dataset$id, character(1))
