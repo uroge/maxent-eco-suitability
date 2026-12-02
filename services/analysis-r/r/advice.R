@@ -53,3 +53,45 @@ predictor_advice <- function(stack, predictors) {
     sampledCells = nrow(sample)
   )
 }
+
+# Same patterns as packages/contracts/src/data-warnings.ts.
+future_climate_patterns <- c(
+  "^[a-z]{2}(26|45|60|85)(bi|pr|tn|tx)(50|70)",
+  "(^|[^a-z0-9])(rcp|ssp)[-_]?[0-9]{2,3}",
+  "(^|[^a-z0-9])ssp[1-5][-_]?[0-9]\\.?[0-9]",
+  "(^|[^a-z0-9])(cmip[56]|future|projected)([^a-z0-9]|$)",
+  "(^|[^0-9])20([3-9][0-9]|100)[-_](20([4-9][0-9])|2100)([^0-9]|$)",
+  "(^|[^a-z0-9])(20[4-9][0-9]|2100)s?([^a-z0-9]|$)"
+)
+
+looks_like_future_climate <- function(filename) {
+  name <- sub("\\.[a-z0-9]+$", "", tolower(filename))
+  any(vapply(future_climate_patterns, grepl, logical(1), x = name, perl = TRUE))
+}
+
+minimum_locations_per_predictor <- 10L
+
+# Hints that never block a run.
+data_warnings <- function(request, accepted) {
+  predictors <- request$configuration$predictors
+  names <- dataset_file_names(request$inputManifest, vapply(predictors, `[[`, character(1), "datasetId"))
+  future <- names[vapply(names, looks_like_future_climate, logical(1))]
+  warnings <- list()
+  if (length(future) > 0L) {
+    warnings <- c(warnings, sprintf(
+      "%s %s like future-climate %s, judging only by the filename. Occurrences describe past or present conditions, and the app cannot train on current climate and then project to the future.",
+      paste(future, collapse = ", "),
+      if (length(future) == 1L) "looks" else "look",
+      if (length(future) == 1L) "layer" else "layers"
+    ))
+  }
+  if (length(predictors) > 0L && accepted < length(predictors) * minimum_locations_per_predictor) {
+    warnings <- c(warnings, sprintf(
+      "%d usable locations for %d predictors is fewer than %d per predictor, so the model may overfit. Consider fewer predictors.",
+      accepted,
+      length(predictors),
+      minimum_locations_per_predictor
+    ))
+  }
+  warnings
+}

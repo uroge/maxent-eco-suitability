@@ -38,4 +38,17 @@ paths <- lapply(names(layers)[1:2], function(name) write_test_raster(paste0(name
 preflight <- run_preflight(test_request(write_test_csv(points), paths, overrides = list(background = list(pointCount = 20L))))
 assert_equal(length(preflight$predictorAdvice$pairs), 1L, "Preflight did not report correlated predictors.")
 
+# Hints match the web app's patterns.
+for (name in c("he85bi501.tif", "wc2.1_2.5m_bioc_ACCESS-CM2_ssp585_2041-2060.tif", "precipitation_2070.tif", "future_rainfall.tif")) {
+  assert_true(looks_like_future_climate(name), sprintf("%s was not recognised.", name))
+}
+for (name in c("wc2.1_2.5m_bio_1.tif", "elevation_2050m.tif", "chelsa_bio10_1981-2010.tif", "dem2050.tif")) {
+  assert_true(!looks_like_future_climate(name), sprintf("%s was flagged.", name))
+}
+future_path <- write_test_raster("he85bi501.tif", stack[["rainfall"]])
+hinted <- run_preflight(test_request(write_test_csv(points), list(future_path, paths[[1L]], paths[[2L]]), overrides = list(background = list(pointCount = 20L))))
+assert_equal(hinted$status, "passed", "A hint blocked the run.")
+assert_true(any(grepl("^he85bi501.tif looks like future-climate layer", unlist(hinted$warnings))), "The future-climate hint is missing.")
+assert_true(any(grepl("^20 usable locations for 3 predictors", unlist(hinted$warnings))), "The location hint is missing.")
+
 cat("Advice tests passed.\n")

@@ -405,6 +405,7 @@ preflight_result <- function(request, validated = NULL, failure = NULL) {
   warnings <- list()
   if (!is.null(validated) && validated$summary$deduplicatedOccurrences > 0L) warnings[[length(warnings) + 1L]] <- sprintf("%d duplicate coordinates will be removed automatically.", validated$summary$deduplicatedOccurrences)
   if (!is.null(validated) && validated$summary$uncoveredOccurrences > 0L) warnings[[length(warnings) + 1L]] <- sprintf("%d uncovered occurrences will be excluded by policy.", validated$summary$uncoveredOccurrences)
+  if (!is.null(validated)) warnings <- c(warnings, data_warnings(request, validated$summary$acceptedOccurrences))
   result <- list(
     analysisId = request$analysisId,
     inputRevision = request$inputRevision,
