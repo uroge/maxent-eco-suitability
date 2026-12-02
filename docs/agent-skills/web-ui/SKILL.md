@@ -34,7 +34,7 @@ export const ComponentName: React.FC<ComponentNameProps> = () => {
 - Use CVA for reusable variants and `cn` for class composition when the component layer is introduced.
 - Use Radix Primitives for interaction, focus management, keyboard support, overlays, and ARIA behavior when interactive components are introduced. Do not use Radix Themes.
 - `asChild` is a current supported Radix composition API. A component used with it must spread received props and accept `ref`.
-- Maintain visible focus, accessible labels for icon-only controls, 40px minimum interactive controls, and disabled/invalid states.
+- Maintain visible focus, accessible labels for icon-only controls, 44px default interactive controls (40px minimum for dense `sm` controls), and disabled/invalid states.
 
 ## Themes
 

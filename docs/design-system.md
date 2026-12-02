@@ -122,14 +122,19 @@ palette. Runtime client-brand CSS does not affect browser icon rendering.
 | `primary`     | Main action in a section                          | Normal application surface |
 | `secondary`   | Supporting action with a filled neutral treatment | Normal application surface |
 | `outline`     | Lower-emphasis bordered action                    | Normal application surface |
-| `inverse`     | Action placed on `hero` or another strong surface | Inverse surface only       |
+| `inverse`     | Outlined secondary action on a strong surface     | Inverse surface only       |
+| `accent`      | The single lichen call to action per screen       | Hero or normal surface     |
 | `ghost`       | Low-emphasis toolbar or navigation action         | Normal application surface |
 | `destructive` | Irreversible or high-risk action                  | Normal application surface |
 
-All variants retain a 40px minimum target, visible keyboard focus, active and
+All variants retain a 44px default target (40px for `sm`, 52px for `lg`), visible keyboard focus, active and
 disabled states, and the same semantics when composed with a link through
 `asChild`. Feature code must not override button foreground or background
 colors. Choose the appropriate variant instead.
+
+`Alert` accepts an optional `title` and always shows its tone icon; `Badge`
+accepts `dot` for a decorative status dot; `Progress` accepts `active` to show
+an animated stripe while work is in flight (reduced motion stops it).
 
 Audit every variant in light and dark themes in its normal, hover, active,
 focus-visible, and disabled states. Icon-only actions must use `IconButton` or

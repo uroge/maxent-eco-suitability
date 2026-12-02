@@ -74,10 +74,15 @@ export default function Home() {
               maps with reproducibility metadata.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Button asChild size="lg" variant="inverse">
+              <Button
+                asChild
+                className="focus-visible:ring-lichen focus-visible:ring-offset-hero"
+                size="lg"
+                variant="accent"
+              >
                 <Link href="/analyses/new">
-                  <ArrowRight aria-hidden="true" size={17} />
                   Start analysis
+                  <ArrowRight aria-hidden="true" size={17} />
                 </Link>
               </Button>
               <Button asChild size="lg" variant="inverse">

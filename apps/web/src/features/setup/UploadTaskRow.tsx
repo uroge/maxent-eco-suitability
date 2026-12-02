@@ -22,7 +22,7 @@ const UploadTaskRowComponent: React.FC<UploadTaskRowProps> = ({ onPause, onRetry
         {task.status} · {task.progress}%
       </span>
     </div>
-    <Progress value={task.progress} />
+    <Progress active={task.status === 'uploading'} value={task.progress} />
     {task.message ? <p className="mt-1 text-xs text-destructive">{task.message}</p> : null}
     <div className="mt-2 flex gap-2">
       {task.status === 'uploading' ? (

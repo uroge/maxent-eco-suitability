@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  Alert,
   AnimatedBrandMark,
   Badge,
   BrandLockup,
@@ -12,6 +13,7 @@ import {
   IconButton,
   InfoHelp,
   Input,
+  Progress,
 } from './index';
 
 afterEach(cleanup);
@@ -63,10 +65,17 @@ describe('shared UI primitives', () => {
     ],
     [
       'inverse',
-      'bg-inverse-surface',
-      'hover:bg-inverse-surface-hover',
-      'active:bg-inverse-surface-active',
+      'border-inverse-foreground/30',
+      'hover:bg-inverse-foreground/10',
+      'active:bg-inverse-foreground/15',
       'disabled:bg-inverse-disabled',
+    ],
+    [
+      'accent',
+      'bg-lichen',
+      'hover:bg-lichen-hover',
+      'active:brightness-95',
+      'disabled:bg-disabled',
     ],
     ['ghost', 'bg-transparent', 'hover:bg-muted', 'active:bg-accent', 'disabled:bg-disabled'],
     [
@@ -121,6 +130,58 @@ describe('shared UI primitives', () => {
       'shadow-card'
     );
     expect(screen.getByRole('button', { name: 'Open map inspector' })).toBeDefined();
+  });
+
+  it('gives buttons 44px targets by default and 52px when large', () => {
+    render(
+      <>
+        <Button>Default</Button>
+        <Button size="lg">Large</Button>
+        <IconButton label="Zoom in">+</IconButton>
+      </>
+    );
+
+    expect(screen.getByRole('button', { name: 'Default' }).className).toContain('min-h-11');
+    expect(screen.getByRole('button', { name: 'Large' }).className).toContain('min-h-13');
+    expect(screen.getByRole('button', { name: 'Zoom in' }).className).toContain('size-11');
+  });
+
+  it('renders pill badges with an optional decorative status dot', () => {
+    render(
+      <Badge dot variant="warning">
+        3 duplicates
+      </Badge>
+    );
+
+    const badge = screen.getByText('3 duplicates');
+    expect(badge.className).toContain('rounded-pill');
+    expect(badge.querySelector('[data-slot="badge-dot"]')?.getAttribute('aria-hidden')).toBe(
+      'true'
+    );
+  });
+
+  it.each(['information', 'success', 'warning', 'destructive'] as const)(
+    'renders a %s alert with a tone icon, a title and a body',
+    (variant) => {
+      render(
+        <Alert title="CRS mismatch" variant={variant}>
+          Reproject the predictor before uploading.
+        </Alert>
+      );
+
+      const alert = screen.getByRole('status');
+      expect(alert.textContent).toContain('CRS mismatch');
+      expect(alert.textContent).toContain('Reproject the predictor before uploading.');
+      expect(alert.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    }
+  );
+
+  it('marks an active progress bar so it can animate, and bounds its value', () => {
+    render(<Progress active aria-label="Uploading predictor" value={140} />);
+
+    const progress = screen.getByRole('progressbar', { name: 'Uploading predictor' });
+    expect(progress.getAttribute('aria-valuenow')).toBe('100');
+    expect(progress.getAttribute('data-state')).toBe('active');
   });
 
   it('opens info help on focus and dismisses it with Escape', () => {

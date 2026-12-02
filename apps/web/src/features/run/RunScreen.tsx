@@ -121,7 +121,11 @@ export const RunScreen: React.FC<{ analysisId: string }> = ({ analysisId }) => {
               {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, '0')}
             </span>
           </div>
-          <Progress className="mt-6" value={value?.progress?.percent ?? 0} />
+          <Progress
+            active={value?.status === 'running'}
+            className="mt-6"
+            value={value?.progress?.percent ?? 0}
+          />
           <div className="mt-3 flex flex-wrap items-center justify-between text-xs text-muted-foreground">
             <span>
               {value?.progress?.stage ?? 'queued'}
