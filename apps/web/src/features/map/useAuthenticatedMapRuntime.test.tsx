@@ -1,7 +1,7 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MapCapabilities } from '@ecosuitability/contracts';
+import type { MapCapabilities, SuitabilityRamp } from '@ecosuitability/contracts';
 import { useAuthenticatedMapRuntime } from './useAuthenticatedMapRuntime';
 import { registerMapResource } from './map-resources';
 
@@ -55,6 +55,7 @@ const Harness: React.FC = () => {
     mapRef: useRef(null),
     navigationControls: false,
     opacityRef: useRef(1),
+    rampRef: useRef<SuitabilityRamp>('terrain'),
     terrainRef: useRef(false),
   });
   return (

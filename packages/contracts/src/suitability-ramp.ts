@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 // Colour ramps for habitat suitability, low (0) to high (1). The tile service
 // renders the same stops; keep services/tiles/app/colors.py in step with these.
 export const suitabilityRamps = {
@@ -5,7 +7,12 @@ export const suitabilityRamps = {
   viridis: ['#440154', '#414487', '#2a788e', '#22a884', '#7ad151', '#fde725'],
 } as const satisfies Record<string, readonly string[]>;
 
-export type SuitabilityRamp = keyof typeof suitabilityRamps;
+export const suitabilityRampSchema = z.enum(['terrain', 'viridis']);
+
+export type SuitabilityRamp = z.infer<typeof suitabilityRampSchema>;
+
+/** The ramp maps open with until the user picks another. */
+export const defaultSuitabilityRamp: SuitabilityRamp = 'terrain';
 
 const channels = (hex: string): [number, number, number] => {
   const value = Number.parseInt(hex.slice(1), 16);

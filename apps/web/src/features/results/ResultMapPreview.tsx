@@ -7,6 +7,7 @@ import { mapCapabilitiesResponseSchema, type MapCapabilities } from '@ecosuitabi
 import { Alert, BrandedLoading } from '@ecosuitability/ui';
 import { QueryStateAlert } from '../analysis/QueryStateAlert';
 import { analysisKeys, useAnalysisApi } from '../analysis/api';
+import { readRampPreference } from '../map/ramp-preference';
 import { useAuthenticatedMapRuntime } from '../map/useAuthenticatedMapRuntime';
 
 const StaticResultMap: React.FC<{
@@ -23,6 +24,7 @@ const StaticResultMap: React.FC<{
     )
   );
   const opacityRef = useRef(0.85);
+  const rampRef = useRef(readRampPreference());
   const terrainRef = useRef(false);
   const { containerRef, state } = useAuthenticatedMapRuntime({
     activeLayersRef,
@@ -35,6 +37,7 @@ const StaticResultMap: React.FC<{
     mapRef,
     navigationControls: false,
     opacityRef,
+    rampRef,
     terrainRef,
   });
 

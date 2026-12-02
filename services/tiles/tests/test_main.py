@@ -342,3 +342,21 @@ def test_threshold_colormap_washes_unsuitable_cells_without_hiding_the_basemap()
     assert colors.THRESHOLD_COLORMAP[0][:3] == (0xEF, 0xE9, 0xD6)
     assert 0 < colors.THRESHOLD_COLORMAP[0][3] < 255
     assert colors.THRESHOLD_COLORMAP[1] == (0x1D, 0x66, 0x50, 255)
+
+
+def test_suitability_tiles_accept_only_known_ramps(monkeypatch, raster_fixtures) -> None:
+    test_client = client(monkeypatch)
+    for ramp, status in (("terrain", 200), ("viridis", 200), ("rainbow", 422)):
+        response = test_client.get(
+            "/v1/tiles/suitability/0/0/0.png",
+            params={"key": raster_fixtures["suitability"], "ramp": ramp},
+            headers={"x-tile-secret": SECRET},
+        )
+        assert response.status_code == status
+
+
+def test_viridis_colormap_spans_the_viridis_stops() -> None:
+    colors = importlib.import_module("app.colors")
+    colormap = colors.suitability_colormap(colors.VIRIDIS_STOPS)
+    assert colormap[0] == (0x44, 0x01, 0x54, 255)
+    assert colormap[255] == (0xFD, 0xE7, 0x25, 255)

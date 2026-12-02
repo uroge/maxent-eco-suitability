@@ -10,6 +10,7 @@ import type {
 import {
   geographicBoundsSchema,
   suitabilityWindowFormat,
+  defaultSuitabilityRamp,
   suitabilityRampColor,
   type SuitabilityRamp,
 } from '@ecosuitability/contracts';
@@ -32,7 +33,7 @@ const transparentPng = Buffer.from(
 );
 
 // Suitability tiles are rendered with this ramp; legends must use the same one.
-const suitabilityRamp: SuitabilityRamp = 'terrain';
+const suitabilityRamp: SuitabilityRamp = defaultSuitabilityRamp;
 
 @Injectable()
 export class MapService {
@@ -221,6 +222,7 @@ export class MapService {
     x: number,
     y: number,
     requestId: string | undefined,
+    ramp: SuitabilityRamp = suitabilityRamp,
   ): Promise<{ body: Uint8Array; contentType: string }> {
     this.validateTileCoordinates(z, x, y);
     const analysis = await this.analysis(principal, analysisId);
@@ -252,6 +254,9 @@ export class MapService {
       this.config.getOrThrow('TILE_SERVICE_URL'),
     );
     url.searchParams.set('key', storageKey);
+    if (style === 'suitability') {
+      url.searchParams.set('ramp', ramp);
+    }
     if (mapAsset) {
       url.searchParams.set('minimum', String(mapAsset.raster.minimum));
       url.searchParams.set('maximum', String(mapAsset.raster.maximum));

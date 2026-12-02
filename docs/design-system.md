@@ -94,7 +94,9 @@ or a TypeScript registry. Verify contrast before release.
 
 Suitability uses the six-stop Terrain ramp (`--suitability-0` to
 `--suitability-5`: sand, meadow, forest), which darkens monotonically so it
-reads in greyscale. The same stops live in `suitabilityRamps` in
+reads in greyscale. Viridis stays available as an alternative: the map's layer
+panel switches the suitability tiles and legend between the two for the session.
+The same stops live in `suitabilityRamps` in
 `@ecosuitability/contracts` (used for API legends) and in the tile service's
 colour map; change all three together. Charts use `--chart-primary`,
 `--chart-secondary`, `--chart-grid` and `--chart-axis` rather than ramp stops,
@@ -194,7 +196,9 @@ the same pill-track styling because each section is its own page); the default r
 `variant="floating"` for translucent, blurred, long-shadow panels laid over maps
 or media, and `Button` has a matching `floating` variant for map controls.
 `SheetContent` takes `side="bottom"` for phone bottom sheets.
-`EmptyState` accepts an `illustration` slot. `DialogTitle` takes
+`SegmentedControl` is a single-choice pill track built on Radix radio groups
+(arrow keys move the choice); use it for short exclusive options such as the
+map's colour ramp. `EmptyState` accepts an `illustration` slot. `DialogTitle` takes
 `level="page"` for a Fraunces page-level title; the default is a heading-3
 section title.
 

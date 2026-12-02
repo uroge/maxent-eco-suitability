@@ -13,12 +13,15 @@ from rio_tiler.errors import PointOutsideBounds, TileOutsideBounds
 from rio_tiler.io import COGReader
 from rio_tiler.utils import render
 
-from .colors import THRESHOLD_COLORMAP, suitability_colormap
+from .colors import THRESHOLD_COLORMAP, VIRIDIS_STOPS, suitability_colormap
 from .suitability import display_tile, statistical_window
 
 OBJECT_KEY = re.compile(r"^analyses/an_[a-z0-9]{32}/(?:results|map-assets)/[A-Za-z0-9._/-]+$")
 MAX_TILE_BYTES = 2 * 1024 * 1024
-SUITABILITY_COLORMAP = suitability_colormap()
+SUITABILITY_COLORMAPS = {
+    "terrain": suitability_colormap(),
+    "viridis": suitability_colormap(VIRIDIS_STOPS),
+}
 
 
 def transparent_tile() -> bytes:
@@ -79,6 +82,7 @@ def tile(
     key: Annotated[str, Query(min_length=1, max_length=1024)],
     minimum: Annotated[float | None, Query()] = None,
     maximum: Annotated[float | None, Query()] = None,
+    ramp: Annotated[Literal["terrain", "viridis"], Query()] = "terrain",
 ) -> Response:
     if z < 0 or z > 22 or x < 0 or y < 0 or x >= 2**z or y >= 2**z:
         raise HTTPException(status_code=400, detail="Invalid tile coordinates")
@@ -111,7 +115,7 @@ def tile(
             rescaled.data,
             mask=rescaled.mask,
             img_format="PNG",
-            colormap=SUITABILITY_COLORMAP if style == "suitability" else cmap.get("viridis"),
+            colormap=SUITABILITY_COLORMAPS[ramp] if style == "suitability" else cmap.get("viridis"),
         )
     if len(content) > MAX_TILE_BYTES:
         raise HTTPException(status_code=502, detail="Tile response exceeds limit")

@@ -1,6 +1,23 @@
-import type { MapCapabilities } from '@ecosuitability/contracts';
+import {
+  defaultSuitabilityRamp,
+  type MapCapabilities,
+  type SuitabilityRamp,
+} from '@ecosuitability/contracts';
 
 export const mapApiUrl = process.env.NEXT_PUBLIC_API_URL ?? '';
+
+type MapLayer = MapCapabilities['layers'][number];
+
+/** Raster tile URL; suitability tiles carry the chosen colour ramp. */
+export const rasterTileUrl = (
+  analysisId: string,
+  layer: MapLayer,
+  ramp: SuitabilityRamp
+): string => {
+  const base = `${mapApiUrl}/v1/analyses/${analysisId}/map/tiles/${layer.id}/{z}/{x}/{y}`;
+
+  return layer.kind === 'suitability' ? `${base}?ramp=${ramp}` : base;
+};
 
 const visualizationColors = (): {
   background: string;
@@ -23,7 +40,8 @@ export const createResultMapStyle = (
   analysisId: string,
   capabilities: MapCapabilities,
   activeLayers: ReadonlySet<string>,
-  opacity: number
+  opacity: number,
+  ramp: SuitabilityRamp = defaultSuitabilityRamp
 ): import('maplibre-gl').StyleSpecification => {
   const colors = visualizationColors();
   const style: import('maplibre-gl').StyleSpecification = {
@@ -43,7 +61,7 @@ export const createResultMapStyle = (
     if (layer.dataType === 'raster') {
       style.sources[sourceId] = {
         type: 'raster',
-        tiles: [`${mapApiUrl}/v1/analyses/${analysisId}/map/tiles/${layer.id}/{z}/{x}/{y}`],
+        tiles: [rasterTileUrl(analysisId, layer, ramp)],
         tileSize: 256,
         bounds: capabilities.bounds,
       };
@@ -90,13 +108,14 @@ export const selectedResultMapStyle = (
   analysisId: string,
   capabilities: MapCapabilities,
   activeLayers: ReadonlySet<string>,
-  opacity: number
+  opacity: number,
+  ramp: SuitabilityRamp = defaultSuitabilityRamp
 ): string | import('maplibre-gl').StyleSpecification => {
   const dark = document.documentElement.dataset.theme === 'dark';
   return (
     (dark ? basemap?.darkStyleUrl : null) ??
     basemap?.styleUrl ??
-    createResultMapStyle(analysisId, capabilities, activeLayers, opacity)
+    createResultMapStyle(analysisId, capabilities, activeLayers, opacity, ramp)
   );
 };
 
@@ -106,7 +125,8 @@ export const installResultMapLayers = (
   capabilities: MapCapabilities,
   activeLayers: ReadonlySet<string>,
   opacity: number,
-  terrainEnabled: boolean
+  terrainEnabled: boolean,
+  ramp: SuitabilityRamp = defaultSuitabilityRamp
 ): void => {
   const colors = visualizationColors();
   for (const layer of capabilities.layers) {
@@ -116,7 +136,7 @@ export const installResultMapLayers = (
       if (!map.getSource(sourceId)) {
         map.addSource(sourceId, {
           type: 'raster',
-          tiles: [`${mapApiUrl}/v1/analyses/${analysisId}/map/tiles/${layer.id}/{z}/{x}/{y}`],
+          tiles: [rasterTileUrl(analysisId, layer, ramp)],
           tileSize: 256,
           bounds: capabilities.bounds,
         });

@@ -10,6 +10,8 @@ import numpy
 
 TERRAIN_STOPS = ("#efe9d6", "#d6cf8c", "#97b86a", "#4e9361", "#1d6650", "#0f3d3b")
 
+VIRIDIS_STOPS = ("#440154", "#414487", "#2a788e", "#22a884", "#7ad151", "#fde725")
+
 # Below-threshold cells get a translucent sand wash: distinct from nodata
 # (fully transparent) while the basemap still shows through.
 THRESHOLD_COLORMAP: dict[int, tuple[int, int, int, int]] = {

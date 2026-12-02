@@ -29,6 +29,7 @@ export const MapWorkspace: React.FC<MapWorkspaceProps> = ({ analysisId, capabili
     mapRef,
     activeLayersRef: controls.activeLayersRef,
     opacityRef: controls.opacityRef,
+    rampRef: controls.rampRef,
     terrainRef: controls.terrainRef,
     basemap: controls.basemap,
     fitPadding: 30,
@@ -80,6 +81,8 @@ export const MapWorkspace: React.FC<MapWorkspaceProps> = ({ analysisId, capabili
       onInspectRetry={inspection.inspect}
       onReset={controls.reset}
       threshold={overview.data?.overview.metrics.threshold.threshold}
+      ramp={controls.state.ramp}
+      onRampChange={controls.setRamp}
     />
   );
 };

@@ -1,6 +1,18 @@
 import { useId } from 'react';
-import type { MapCapabilities } from '@ecosuitability/contracts';
-import { Alert, Button, Checkbox, FormField, InfoHelp, Slider } from '@ecosuitability/ui';
+import {
+  suitabilityRamps,
+  type MapCapabilities,
+  type SuitabilityRamp,
+} from '@ecosuitability/contracts';
+import {
+  Alert,
+  Button,
+  Checkbox,
+  FormField,
+  InfoHelp,
+  SegmentedControl,
+  Slider,
+} from '@ecosuitability/ui';
 import { Layers3 } from 'lucide-react';
 import { analysisHelp } from '../analysis/analysis-help';
 
@@ -22,7 +34,14 @@ type MapLayerPanelProps = {
   onLayerChange: (layerId: string, enabled: boolean) => void;
   onOpacityChange: (opacity: number) => void;
   onTerrainToggle: () => void;
+  ramp: SuitabilityRamp;
+  onRampChange: (ramp: SuitabilityRamp) => void;
 };
+
+const ramps = [
+  { label: 'Terrain', value: 'terrain' },
+  { label: 'Viridis', value: 'viridis' },
+] as const satisfies readonly { label: string; value: SuitabilityRamp }[];
 
 export const MapLayerPanel: React.FC<MapLayerPanelProps> = ({
   capabilities,
@@ -34,6 +53,8 @@ export const MapLayerPanel: React.FC<MapLayerPanelProps> = ({
   onLayerChange,
   onOpacityChange,
   onTerrainToggle,
+  ramp,
+  onRampChange,
 }) => {
   const basemapId = useId();
   const terrainDescriptionId = useId();
@@ -85,7 +106,28 @@ export const MapLayerPanel: React.FC<MapLayerPanelProps> = ({
               </label>
               <InfoHelp label={layer.label}>{layerHelp[layer.kind]}</InfoHelp>
             </div>
-            {activeLayers.has(layer.id) && layer.legend.length ? (
+            {activeLayers.has(layer.id) && layer.kind === 'suitability' ? (
+              <div className="ml-8 mt-1">
+                <div
+                  aria-hidden="true"
+                  className="h-2 rounded-pill"
+                  style={{
+                    background: `linear-gradient(90deg, ${suitabilityRamps[ramp].join(', ')})`,
+                  }}
+                />
+                <div className="mt-1 flex justify-between text-xs text-muted-foreground">
+                  <span>Low</span>
+                  <span>High</span>
+                </div>
+                <SegmentedControl
+                  className="mt-2"
+                  label="Suitability colour ramp"
+                  onValueChange={onRampChange}
+                  options={ramps}
+                  value={ramp}
+                />
+              </div>
+            ) : activeLayers.has(layer.id) && layer.legend.length ? (
               <ul aria-label={`${layer.label} legend`} className="ml-8 mt-1 space-y-1">
                 {layer.legend.map((entry) => (
                   <li

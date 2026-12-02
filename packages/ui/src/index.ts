@@ -27,6 +27,7 @@ export { Input } from './components/Input';
 export { IconButton } from './components/IconButton';
 export { PageContainer } from './components/PageContainer';
 export { SectionHeading } from './components/SectionHeading';
+export { SegmentedControl } from './components/SegmentedControl';
 export { Progress } from './components/Progress';
 export { RadioGroup, RadioGroupItem } from './components/RadioGroup';
 export { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './components/Select';

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { suitabilityRampColor, suitabilityRamps } from './suitability-ramp';
+import { suitabilityRampColor, suitabilityRampSchema, suitabilityRamps } from './suitability-ramp';
 
 const luminance = (hex: string): number => {
   const value = Number.parseInt(hex.slice(1), 16);
@@ -45,12 +45,15 @@ describe('ramp copies outside TypeScript', () => {
   const repository = new URL('../../../', import.meta.url);
   const read = (path: string) => readFileSync(new URL(path, repository), 'utf8');
 
-  it('matches the tile service colour stops', () => {
+  it.each([
+    ['TERRAIN_STOPS', 'terrain'],
+    ['VIRIDIS_STOPS', 'viridis'],
+  ] as const)('matches the tile service %s', (name, ramp) => {
     const python = read('services/tiles/app/colors.py');
-    const stops = /TERRAIN_STOPS = \(([^)]*)\)/.exec(python)?.[1] ?? '';
+    const stops = new RegExp(`${name} = \\(([^)]*)\\)`).exec(python)?.[1] ?? '';
 
     expect([...stops.matchAll(/"(#[0-9a-f]{6})"/gi)].map(([, hex]) => hex!.toLowerCase())).toEqual([
-      ...suitabilityRamps.terrain,
+      ...suitabilityRamps[ramp],
     ]);
   });
 
@@ -89,4 +92,11 @@ describe('exploration overlay colour', () => {
       }
     }
   );
+});
+
+describe('suitabilityRampSchema', () => {
+  it('accepts only the known ramps', () => {
+    expect(suitabilityRampSchema.safeParse('viridis').success).toBe(true);
+    expect(suitabilityRampSchema.safeParse('rainbow').success).toBe(false);
+  });
 });

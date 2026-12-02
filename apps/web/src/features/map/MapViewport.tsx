@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode, RefObject } from 'react';
-import type { MapCapabilities, MapInspection } from '@ecosuitability/contracts';
+import type { MapCapabilities, MapInspection, SuitabilityRamp } from '@ecosuitability/contracts';
 import {
   Alert,
   BrandedLoading,
@@ -18,6 +18,7 @@ import {
 import { Crosshair, Focus, Layers3, LocateFixed, PanelRightClose, X } from 'lucide-react';
 import { MapLayerPanel } from './MapLayerPanel';
 import { MapLegend } from './MapLegend';
+import { suitabilityLegendEntries } from './suitability-legend';
 import { MapInspectorPanel } from './MapInspectorPanel';
 
 type Coordinates = { longitude: number; latitude: number };
@@ -48,6 +49,8 @@ type MapViewportProps = {
   onReset: (resetBearing: boolean) => void;
   exploration?: ReactNode;
   threshold?: number;
+  ramp: SuitabilityRamp;
+  onRampChange: (ramp: SuitabilityRamp) => void;
 };
 
 export const MapViewport: React.FC<MapViewportProps> = ({
@@ -76,10 +79,14 @@ export const MapViewport: React.FC<MapViewportProps> = ({
   onReset,
   exploration,
   threshold,
+  ramp,
+  onRampChange,
 }) => {
-  const suitabilityLegend = capabilities.layers.find(
+  const suitabilityLegend = capabilities.layers.some(
     (layer) => layer.kind === 'suitability' && activeLayers.has(layer.id)
-  )?.legend;
+  )
+    ? suitabilityLegendEntries(ramp)
+    : undefined;
 
   return (
     <div className="relative isolate h-full min-h-[65vh] overflow-hidden bg-muted">
@@ -105,6 +112,8 @@ export const MapViewport: React.FC<MapViewportProps> = ({
             onLayerChange={onLayerChange}
             onOpacityChange={onOpacityChange}
             onTerrainToggle={onTerrainToggle}
+            ramp={ramp}
+            onRampChange={onRampChange}
           />
         </Card>
         <div className="flex gap-2 lg:hidden">
@@ -135,6 +144,8 @@ export const MapViewport: React.FC<MapViewportProps> = ({
                 onLayerChange={onLayerChange}
                 onOpacityChange={onOpacityChange}
                 onTerrainToggle={onTerrainToggle}
+                ramp={ramp}
+                onRampChange={onRampChange}
               />
             </SheetContent>
           </Dialog>

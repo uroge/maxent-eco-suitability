@@ -18,6 +18,8 @@ import {
   mapLayerIdSchema,
   suitabilityWindowFormat,
   suitabilityWindowQuerySchema,
+  suitabilityRampSchema,
+  type SuitabilityRamp,
 } from '@ecosuitability/contracts';
 import type { Response } from 'express';
 import { promisify } from 'node:util';
@@ -96,6 +98,8 @@ export class MapController {
     @Param('x', new ZodValidationPipe(tileCoordinateSchema)) x: number,
     @Param('y', new ZodValidationPipe(tileCoordinateSchema)) y: number,
     @Headers('x-request-id') requestId: string | undefined,
+    @Query('ramp', new ZodValidationPipe(suitabilityRampSchema.optional()))
+    ramp: SuitabilityRamp | undefined,
     @Res() response: Response,
   ): Promise<void> {
     const tile = await this.maps.tile(
@@ -106,6 +110,7 @@ export class MapController {
       x,
       y,
       requestId,
+      ramp,
     );
     response.setHeader('Content-Type', tile.contentType);
     response.setHeader('Cache-Control', 'private, max-age=300');

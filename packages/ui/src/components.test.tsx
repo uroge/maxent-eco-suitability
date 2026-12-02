@@ -12,6 +12,7 @@ import {
   InfoHelp,
   Input,
   Progress,
+  SegmentedControl,
   Tabs,
   TabsContent,
   TabsList,
@@ -238,6 +239,28 @@ describe('shared UI primitives', () => {
 
     expect(screen.getByRole('heading', { name: 'No results yet' })).toBeDefined();
     expect(screen.getByTestId('leaf')).toBeDefined();
+  });
+
+  it('renders a segmented single choice that reports the picked option', () => {
+    const onValueChange = vi.fn();
+    render(
+      <SegmentedControl
+        label="Colour ramp"
+        onValueChange={onValueChange}
+        options={[
+          { label: 'Terrain', value: 'terrain' },
+          { label: 'Viridis', value: 'viridis' },
+        ]}
+        value="terrain"
+      />
+    );
+
+    expect(screen.getByRole('radiogroup', { name: 'Colour ramp' })).toBeDefined();
+    expect(screen.getByRole('radio', { name: 'Terrain' }).getAttribute('aria-checked')).toBe(
+      'true'
+    );
+    fireEvent.click(screen.getByRole('radio', { name: 'Viridis' }));
+    expect(onValueChange).toHaveBeenCalledWith('viridis');
   });
 
   it('opens info help on focus and dismisses it with Escape', () => {
