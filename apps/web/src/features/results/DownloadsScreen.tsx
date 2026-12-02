@@ -1,64 +1,15 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import {
-  analysisArtifactDownloadResponseSchema,
-  analysisResultManifestResponseSchema,
-  type AnalysisArtifact,
-} from '@ecosuitability/contracts';
 import { Alert, Card, Skeleton, InfoHelp } from '@ecosuitability/ui';
 import { analysisHelp } from '../analysis/analysis-help';
-import { analysisKeys, useAnalysisApi } from '../analysis/api';
 import { DownloadArtifactRow } from './DownloadArtifactRow';
+import { useResultManifest } from './useResultManifest';
+import { useArtifactDownload } from './useArtifactDownload';
 import { QueryStateAlert } from '../analysis/QueryStateAlert';
 
 export const DownloadsScreen: React.FC<{ analysisId: string }> = ({ analysisId }) => {
-  const api = useAnalysisApi();
-  const [downloadingId, setDownloadingId] = useState<string>();
-  const [downloadError, setDownloadError] = useState<string>();
-  const result = useQuery({
-    queryKey: analysisKeys.results(analysisId),
-    queryFn: () =>
-      api.json(`/v1/analyses/${analysisId}/results`, analysisResultManifestResponseSchema),
-  });
-  const manifest = result.data?.result;
-  const [expiryReached, setExpiryReached] = useState(false);
-  useEffect(() => {
-    if (!manifest) {
-      return;
-    }
-    const delay = Math.min(
-      2_147_483_647,
-      Math.max(0, new Date(manifest.resultExpiresAt).getTime() - Date.now())
-    );
-    const timeout = window.setTimeout(() => setExpiryReached(true), delay);
-    return () => window.clearTimeout(timeout);
-  }, [manifest]);
-  const expired = manifest
-    ? expiryReached || new Date(manifest.resultExpiresAt).getTime() <= result.dataUpdatedAt
-    : false;
-  const download = async (artifact: AnalysisArtifact): Promise<void> => {
-    setDownloadingId(artifact.id);
-    setDownloadError(undefined);
-    try {
-      const response = await api.json(
-        `/v1/analyses/${analysisId}/results/${artifact.id}/download`,
-        analysisArtifactDownloadResponseSchema,
-        { method: 'POST' }
-      );
-      const anchor = document.createElement('a');
-      anchor.href = response.downloadUrl;
-      anchor.rel = 'noopener';
-      anchor.click();
-    } catch {
-      setDownloadError(
-        'The signed download link could not be created. Retry while the result is available.'
-      );
-    } finally {
-      setDownloadingId(undefined);
-    }
-  };
+  const { download, downloadingId, error: downloadError } = useArtifactDownload(analysisId);
+  const { expired, manifest, result } = useResultManifest(analysisId);
   return (
     <div className="mx-auto max-w-5xl px-5 py-8 sm:px-8">
       <h1 className="text-3xl font-semibold tracking-tight">Downloads</h1>
