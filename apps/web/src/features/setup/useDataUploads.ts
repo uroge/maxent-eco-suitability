@@ -14,6 +14,7 @@ import { analysisKeys, useAnalysisApi } from '../analysis/api';
 import { matchesRestoredFiles } from './data-upload-model';
 import { createTaskProgressThrottle } from './task-progress-throttle';
 import { createUploadBatch, type UploadBatch } from '@/lib/upload-batch';
+import { preparePredictorUploads } from '../raster/prepare-predictor-uploads';
 import { useDataUploadMutations } from './useDataUploadMutations';
 import {
   hasUnresolvedUploadTasks,
@@ -227,7 +228,14 @@ export const useDataUploads = (analysisId: string) => {
           })
         );
       }
-      for (const file of state.predictorFiles) {
+      // Predictors are replaced by the part around the occurrences when that saves upload.
+      const predictors = await preparePredictorUploads(
+        state.occurrenceFiles.length
+          ? { format: state.format, files: state.occurrenceFiles }
+          : undefined,
+        state.predictorFiles
+      );
+      for (const { file } of predictors) {
         tasks.push(createTask({ files: [file], format: predictorFormat(file), kind: 'predictor' }));
       }
       if (!tasks.length) {

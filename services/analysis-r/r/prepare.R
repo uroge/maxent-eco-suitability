@@ -280,7 +280,13 @@ plan_preparation <- function(sources, configuration, coordinates, crs, actions =
     placed <- place_occurrences(coordinates, crs, grid_crs)
     usable <- is.finite(placed[, 1L]) & is.finite(placed[, 2L])
     if (!any(usable)) abort_validation("OCCURRENCE_CRS_INCOMPATIBLE")
-    area <- resolve_study_area(configuration, coordinates[usable, , drop = FALSE], crs, template)
+    area <- resolve_study_area(
+      configuration,
+      coordinates[usable, , drop = FALSE],
+      crs,
+      template,
+      share_reference(sources, template)
+    )
   }
   window <- study_area_window(template, area$polygon)
   if (is.null(window)) abort_validation("STUDY_AREA_EMPTY")

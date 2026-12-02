@@ -372,6 +372,18 @@ extract_geotiff_archive <- function(path, workspace, index) {
   target
 }
 
+# West, south, east and north of the file a subset was copied from, when they are plausible.
+declared_original_bounds <- function(derivation) {
+  bounds <- suppressWarnings(as.numeric(unlist(derivation$originalBounds)))
+  if (length(bounds) != 4L || any(!is.finite(bounds)) || bounds[[1L]] >= bounds[[3L]] || bounds[[2L]] >= bounds[[4L]]) {
+    return(NULL)
+  }
+  if (bounds[[2L]] < -90 || bounds[[4L]] > 90 || bounds[[3L]] - bounds[[1L]] > 360) {
+    return(NULL)
+  }
+  bounds
+}
+
 open_predictor_sources <- function(datasets, files_by_dataset, predictors) {
   if (length(predictors) > 20L) abort_validation("INPUT_RESOURCE_LIMIT_EXCEEDED")
   problems <- list()
@@ -404,7 +416,8 @@ open_predictor_sources <- function(datasets, files_by_dataset, predictors) {
       raster = raster,
       info = raster_info(path),
       type = predictor$type,
-      sha256 = dataset$files[[1L]]$declaredSha256
+      sha256 = dataset$files[[1L]]$declaredSha256,
+      originalBounds = declared_original_bounds(dataset$files[[1L]]$derivation)
     )
   })
   if (length(problems) > 0L) abort_problems(problems)

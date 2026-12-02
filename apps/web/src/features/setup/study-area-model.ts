@@ -1,4 +1,5 @@
 import type {
+  AnalysisInputManifest,
   AnalysisInputProfile,
   GeographicBounds,
   StudyAreaConfiguration,
@@ -76,3 +77,15 @@ export function studyAreaPreview(
   }
   return { extent, points, area, cells: coverage.cells, totalCells };
 }
+
+/**
+ * The smallest buffer around the occurrences that every predictor subset covers, or undefined
+ * when all predictors were uploaded whole.
+ */
+export const uploadedBufferKm = (inputs: AnalysisInputManifest): number | undefined => {
+  const covered = inputs.datasets
+    .filter(({ dataset }) => dataset.kind === 'predictor')
+    .flatMap(({ files }) => files.map((file) => file.derivation?.coveredBufferKm))
+    .filter((value): value is number => value !== undefined);
+  return covered.length > 0 ? Math.min(...covered) : undefined;
+};

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { closeRasterWorkerPool } from '../features/raster/raster-worker-pool';
 import type { ApiClient } from './direct-upload';
 import { createLimiter, hashFile, retryAfterMilliseconds, uploadDataset } from './direct-upload';
+import { setFileDerivation } from './upload-derivations';
 
 type XhrResponse = {
   status: number;
@@ -429,8 +430,17 @@ describe('uploadDataset in a batch', () => {
       leave: vi.fn(),
     };
     const onProgress = vi.fn();
+    const file = fakeFile('occurrences.csv', 10);
+    const derivation = {
+      kind: 'geotiff-subset' as const,
+      original: { name: 'occurrences.csv', size: 100, sha256: 'b'.repeat(64) },
+      window: { row: 1, rows: 2, column: 0, columns: 3, width: 3, height: 9 },
+      originalBounds: [0, 0, 3, 9] as [number, number, number, number],
+      coveredBufferKm: 150,
+    };
+    setFileDerivation(file, derivation);
 
-    await expect(upload(api, fakeFile('occurrences.csv', 10), { batch, onProgress })).resolves.toBe(
+    await expect(upload(api, file, { batch, onProgress })).resolves.toBe(
       'ds_0123456789abcdef0123456789abcdef'
     );
 
@@ -441,7 +451,7 @@ describe('uploadDataset in a batch', () => {
     expect(batch.create).toHaveBeenCalledWith(
       expect.objectContaining({
         idempotencyKey: 'upload-key-123',
-        files: [expect.objectContaining({ originalName: 'occurrences.csv', size: 10 })],
+        files: [expect.objectContaining({ originalName: 'occurrences.csv', size: 10, derivation })],
       }),
       undefined
     );

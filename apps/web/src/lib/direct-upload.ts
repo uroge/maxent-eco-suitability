@@ -4,6 +4,7 @@ import { sha256File } from '../features/raster/file-hash';
 import { requestFromPool } from '../features/raster/raster-worker-pool';
 import { responseError } from './api-error';
 import type { UploadBatchParticipant } from './upload-batch';
+import { fileDerivation } from './upload-derivations';
 
 export type ApiClient = {
   request: (path: string, options?: RequestInit) => Promise<Response>;
@@ -247,6 +248,7 @@ const fileRequest = (file: File, digest: string, component: DirectUploadFile['co
   sha256: digest,
   contentType: file.type || undefined,
   component,
+  derivation: fileDerivation(file),
 });
 
 const progressReporter = (files: DirectUploadFile[], options: UploadDatasetOptions) => {

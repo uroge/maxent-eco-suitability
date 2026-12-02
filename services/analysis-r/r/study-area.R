@@ -105,8 +105,37 @@ polygon_share <- function(polygon, template) {
   totals[[1L]] / totals[[2L]]
 }
 
+# The area that the automatic study area is compared with. A predictor uploaded as a subset of a
+# larger file declares the original's bounds, so the decision is the same as for the original.
+# The declared bounds only affect that decision; every cell still comes from the uploaded file.
+share_reference <- function(sources, template) {
+  declared <- Filter(Negate(is.null), lapply(sources, `[[`, "originalBounds"))
+  if (length(declared) == 0L || !terra::is.lonlat(template, perhaps = TRUE, warn = FALSE)) {
+    return(template)
+  }
+  bounds <- lapply(sources, function(source) {
+    if (!is.null(source$originalBounds)) {
+      return(source$originalBounds)
+    }
+    extent <- as.vector(terra::ext(source$raster))
+    extent[c(1L, 3L, 2L, 4L)]
+  })
+  west <- max(vapply(bounds, `[[`, numeric(1), 1L))
+  south <- max(vapply(bounds, `[[`, numeric(1), 2L))
+  east <- min(vapply(bounds, `[[`, numeric(1), 3L))
+  north <- min(vapply(bounds, `[[`, numeric(1), 4L))
+  if (!(west < east && south < north)) {
+    return(template)
+  }
+  terra::rast(
+    terra::ext(west, east, max(-90, south), min(90, north)),
+    resolution = terra::res(template),
+    crs = terra::crs(template)
+  )
+}
+
 # Returns the buffer and polygon to apply, or no polygon when the whole template is used.
-resolve_study_area <- function(configuration, coordinates, crs, template) {
+resolve_study_area <- function(configuration, coordinates, crs, template, reference = template) {
   requested <- configuration$studyArea
   strategy <- requested$strategy %||% "predictor-intersection"
   whole <- list(strategy = strategy, bufferKm = NULL, polygon = NULL)
@@ -126,7 +155,7 @@ resolve_study_area <- function(configuration, coordinates, crs, template) {
     if (identical(strategy, "automatic")) return(whole)
     abort_validation("STUDY_AREA_UNSUPPORTED")
   }
-  if (identical(strategy, "automatic") && polygon_share(polygon, template) >= automatic_area_share) {
+  if (identical(strategy, "automatic") && polygon_share(polygon, reference) >= automatic_area_share) {
     return(whole)
   }
   list(strategy = strategy, bufferKm = buffer_km, polygon = polygon)

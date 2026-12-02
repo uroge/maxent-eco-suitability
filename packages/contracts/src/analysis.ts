@@ -230,6 +230,46 @@ export const uploadFileStatusSchema = z.enum(['pending', 'completed', 'aborted']
 
 export type UploadFileStatus = z.infer<typeof uploadFileStatusSchema>;
 
+const imageIndexSchema = z.number().int().min(0).max(10_000_000);
+
+/**
+ * How the browser derived an uploaded GeoTIFF from a larger original by copying whole strips or
+ * tiles. This is untrusted description: storage checksums identify the uploaded bytes, and the
+ * scientific runtime uses only the original bounds, to judge the automatic study area as it
+ * would for the original.
+ */
+export const uploadFileDerivationSchema = z
+  .object({
+    kind: z.literal('geotiff-subset'),
+    original: z
+      .object({
+        name: z.string().min(1).max(255),
+        size: z.number().int().positive(),
+        sha256: z.string().regex(/^[a-f0-9]{64}$/i),
+      })
+      .strict(),
+    window: z
+      .object({
+        row: imageIndexSchema,
+        rows: imageIndexSchema,
+        column: imageIndexSchema,
+        columns: imageIndexSchema,
+        width: imageIndexSchema,
+        height: imageIndexSchema,
+      })
+      .strict(),
+    originalBounds: z.tuple([
+      z.number().min(-540).max(540),
+      z.number().min(-90).max(90),
+      z.number().min(-540).max(540),
+      z.number().min(-90).max(90),
+    ]),
+    coveredBufferKm: z.number().positive().max(20_000),
+  })
+  .strict();
+
+export type UploadFileDerivation = z.infer<typeof uploadFileDerivationSchema>;
+
 export const uploadFileSchema = z
   .object({
     originalName: z.string().min(1).max(255),
@@ -237,6 +277,7 @@ export const uploadFileSchema = z
     sha256: z.string().regex(/^[a-f0-9]{64}$/i),
     contentType: z.string().max(128).optional(),
     component: shapefileComponentSchema.optional(),
+    derivation: uploadFileDerivationSchema.optional(),
   })
   .strict();
 
@@ -425,6 +466,7 @@ export const analysisInputFileSchema = z.object({
   sha256Verification: sha256VerificationSchema,
   contentType: z.string().max(128).nullable(),
   component: shapefileComponentSchema.nullable(),
+  derivation: uploadFileDerivationSchema.optional(),
 });
 
 export type AnalysisInputFile = z.infer<typeof analysisInputFileSchema>;

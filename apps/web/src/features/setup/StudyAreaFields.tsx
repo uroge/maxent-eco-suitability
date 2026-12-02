@@ -2,7 +2,15 @@
 
 import { Controller, useWatch } from 'react-hook-form';
 import type { AnalysisInputProfile } from '@ecosuitability/contracts';
-import { Card, FormField, InfoHelp, Input, RadioGroup, RadioGroupItem } from '@ecosuitability/ui';
+import {
+  Alert,
+  Card,
+  FormField,
+  InfoHelp,
+  Input,
+  RadioGroup,
+  RadioGroupItem,
+} from '@ecosuitability/ui';
 import { analysisHelp } from '../analysis/analysis-help';
 import type { ConfigurationFormApi } from './configuration-form-model';
 import { StudyAreaPreview } from './StudyAreaPreview';
@@ -11,18 +19,28 @@ import { studyAreaPreview } from './study-area-model';
 type StudyAreaFieldsProps = {
   form: ConfigurationFormApi;
   profile: AnalysisInputProfile;
+  // Set when predictors were uploaded only around the occurrences.
+  uploadedBufferKm?: number;
 };
 
 const defaultBufferKm = 200;
 
 const numberFormat = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 3 });
 
-export const StudyAreaFields: React.FC<StudyAreaFieldsProps> = ({ form, profile }) => {
+export const StudyAreaFields: React.FC<StudyAreaFieldsProps> = ({
+  form,
+  profile,
+  uploadedBufferKm,
+}) => {
   const studyArea = useWatch({ control: form.control, name: 'studyArea' }) ?? {
     strategy: 'predictor-intersection' as const,
   };
   const model = studyAreaPreview(profile, studyArea);
   const automatic = studyAreaPreview(profile, { strategy: 'automatic' });
+  const beyondUpload =
+    uploadedBufferKm !== undefined &&
+    (studyArea.strategy === 'predictor-intersection' ||
+      (studyArea.strategy === 'occurrence-buffer' && studyArea.bufferKm > uploadedBufferKm));
 
   return (
     <Card className="p-6">
@@ -91,6 +109,13 @@ export const StudyAreaFields: React.FC<StudyAreaFieldsProps> = ({ form, profile 
                 {...form.register('studyArea.bufferKm', { valueAsNumber: true })}
               />
             </FormField>
+          ) : null}
+          {beyondUpload ? (
+            <Alert>
+              The predictors were uploaded only for {Math.round(uploadedBufferKm)} km around the
+              occurrences. To use a larger area, add the original predictor files again on the Data
+              screen.
+            </Alert>
           ) : null}
         </div>
         <div className="space-y-2">

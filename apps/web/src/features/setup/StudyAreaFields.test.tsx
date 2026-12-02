@@ -12,7 +12,7 @@ import {
   type ConfigurationFormInput,
 } from './configuration-form-model';
 import { StudyAreaFields } from './StudyAreaFields';
-import { studyAreaPreview } from './study-area-model';
+import { studyAreaPreview, uploadedBufferKm } from './study-area-model';
 
 const feature = (longitude: number, latitude: number) => ({
   type: 'Feature',
@@ -43,10 +43,11 @@ const profileWith = (...rasters: ReturnType<typeof raster>[]) =>
 
 const global = raster([-180, -60, 180, 90]);
 
-const Harness: React.FC<{ profile: AnalysisInputProfile; onSave: (value: unknown) => void }> = ({
-  profile,
-  onSave,
-}) => {
+const Harness: React.FC<{
+  profile: AnalysisInputProfile;
+  onSave: (value: unknown) => void;
+  uploadedBufferKm?: number;
+}> = ({ profile, onSave, uploadedBufferKm }) => {
   const form = useForm<ConfigurationFormInput, unknown, AnalysisConfiguration>({
     resolver: zodResolver(analysisConfigurationSchema),
     defaultValues: {
@@ -67,7 +68,7 @@ const Harness: React.FC<{ profile: AnalysisInputProfile; onSave: (value: unknown
   });
   return (
     <form onSubmit={form.handleSubmit((value) => onSave(value.studyArea))}>
-      <StudyAreaFields form={form} profile={profile} />
+      <StudyAreaFields form={form} profile={profile} uploadedBufferKm={uploadedBufferKm} />
       <button type="submit">Save</button>
     </form>
   );
@@ -109,6 +110,43 @@ describe('study area fields', () => {
     await waitFor(() =>
       expect(save).toHaveBeenLastCalledWith({ strategy: 'predictor-intersection' })
     );
+  });
+
+  it('explains when the chosen area needs more than the uploaded predictor subsets', async () => {
+    render(<Harness profile={profileWith(global)} onSave={vi.fn()} uploadedBufferKm={254} />);
+    const message = /uploaded only for 254 km around the occurrences/;
+    expect(screen.queryByText(message)).toBeNull();
+
+    fireEvent.click(screen.getByRole('radio', { name: /my own buffer/ }));
+    const buffer = await screen.findByLabelText('Buffer in kilometres');
+    fireEvent.change(buffer, { target: { value: '250' } });
+    expect(screen.queryByText(message)).toBeNull();
+    fireEvent.change(buffer, { target: { value: '300' } });
+    expect(await screen.findByText(message)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Everything the predictors share' }));
+    expect(await screen.findByText(message)).toBeTruthy();
+  });
+
+  it('finds the smallest buffer that the predictor subsets cover', () => {
+    const file = (coveredBufferKm?: number) => ({
+      derivation: coveredBufferKm === undefined ? undefined : { coveredBufferKm },
+    });
+    const inputs = (kind: string, ...files: ReturnType<typeof file>[]) => ({
+      dataset: { kind },
+      files,
+    });
+    expect(
+      uploadedBufferKm({
+        datasets: [
+          inputs('occurrence', file(10)),
+          inputs('predictor', file(300)),
+          inputs('predictor', file(254)),
+          inputs('predictor', file()),
+        ],
+      } as never)
+    ).toBe(254);
+    expect(uploadedBufferKm({ datasets: [inputs('predictor', file())] } as never)).toBeUndefined();
   });
 
   it('rejects a buffer outside the supported range', async () => {

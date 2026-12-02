@@ -219,6 +219,52 @@ describe('UploadService', () => {
     ).rejects.toMatchObject({ statusCode: 400, code: 'VALIDATION_FAILED' });
   });
 
+  it('stores a GeoTIFF subset description only for GeoTIFF predictors', async () => {
+    const { repository, service } = createService();
+    const derivation = {
+      kind: 'geotiff-subset' as const,
+      original: { name: 'bio1.tif', size: 9_000_000, sha256: 'b'.repeat(64) },
+      window: {
+        row: 967,
+        rows: 167,
+        column: 0,
+        columns: 8640,
+        width: 8640,
+        height: 3600,
+      },
+      originalBounds: [-180, -60, 180, 90] as [number, number, number, number],
+      coveredBufferKm: 250,
+    };
+    repository.findOwned.mockResolvedValue({
+      ...dataset,
+      kind: 'predictor',
+      format: 'geotiff',
+    } as never);
+
+    await service.addFile(principal, dataset.analysisId, dataset.id, {
+      originalName: 'bio1.tif',
+      size: 700_000,
+      sha256: 'a'.repeat(64),
+      derivation,
+    });
+    expect(repository.registerFile).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ derivation }),
+      undefined,
+      expect.any(Number),
+    );
+
+    repository.findOwned.mockResolvedValue(geoTiffZipDataset as never);
+    await expect(
+      service.addFile(principal, dataset.analysisId, dataset.id, {
+        originalName: 'predictor.zip',
+        size: 1024,
+        sha256: 'a'.repeat(64),
+        derivation,
+      }),
+    ).rejects.toMatchObject({ statusCode: 400, code: 'VALIDATION_FAILED' });
+  });
+
   it('rejects an atomically detected mismatched Shapefile basename', async () => {
     const { repository, service } = createService();
     repository.registerFile.mockResolvedValue('invalid_basename');
