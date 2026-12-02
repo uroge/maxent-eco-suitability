@@ -1,5 +1,5 @@
 import { sha256File } from './file-hash';
-import { csvOccurrencePoints } from './occurrence-points';
+import { occurrencePoints } from './occurrence-points';
 import { predictorSubset } from './predictor-subset';
 import { loadRasterWasm } from './raster-wasm';
 import { decodeRasterWindow, type RasterWindow } from './raster-window';
@@ -42,7 +42,7 @@ async function execute(message: RasterRequest): Promise<void> {
         reply(await sha256File(message.file));
         break;
       case 'occurrence-points':
-        reply(await csvOccurrencePoints(message.file));
+        reply(await occurrencePoints(message.format, message.files));
         break;
       case 'subset':
         reply(await predictorSubset(message.file, message.automaticArea, message.uploadArea));

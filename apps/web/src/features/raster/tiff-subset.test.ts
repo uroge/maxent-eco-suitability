@@ -32,6 +32,7 @@ const stripFixtures = [
   'uncompressed-little.tif',
   'with-overviews.tif',
   'unknown-datum.tif',
+  'bigtiff.tif',
 ];
 
 describe('subsetGeoTiff', () => {
@@ -61,6 +62,46 @@ describe('subsetGeoTiff', () => {
     expect(await subset.tiff.getImageCount()).toBe(1);
   });
 
+  // Tiles are 16 by 16 cells, so the bottom row of tiles holds only 8 rows of data.
+  it.each([
+    ['tiled.tif', area, { row: 0, rows: 32, column: 0, columns: 32 }],
+    ['tiled-bigtiff.tif', area, { row: 0, rows: 32, column: 0, columns: 32 }],
+    ['tiled-float-big.tif', area, { row: 0, rows: 32, column: 0, columns: 32 }],
+    ['tiled.tif', [19, 40.5, 20.5, 41], { row: 32, rows: 8, column: 48, columns: 16 }],
+    ['tiled.tif', [366, 44.2, 370, 46.1], { row: 0, rows: 32, column: 0, columns: 32 }],
+  ] as const)('copies only the intersecting tiles of %s', async (name, bounds, expected) => {
+    const original = fixture(name);
+    const result = await subsetGeoTiff(original, bounds);
+    if (result.status !== 'subset') {
+      throw new Error(`Expected a subset, got ${result.reason}.`);
+    }
+    expect(result.window).toMatchObject(expected);
+
+    const source = await decode(original);
+    const subset = await decode(result.blob);
+    const { row, rows, column, columns, width } = result.window;
+    const window = Array.from({ length: rows }, (_, index) =>
+      source.values.slice((row + index) * width + column, (row + index) * width + column + columns)
+    ).flat();
+    expect(subset.values).toEqual(window);
+    expect(subset.image.getBoundingBox()).toEqual([...result.bounds]);
+    expect(result.bounds).toEqual([
+      5 + column * 0.25,
+      50 - (row + rows) * 0.25,
+      5 + (column + columns) * 0.25,
+      50 - row * 0.25,
+    ]);
+  });
+
+  it('keeps every column when the area is split by the edge of the raster', async () => {
+    const result = await subsetGeoTiff(fixture('tiled.tif'), [20, 44.5, 365.5, 45.5]);
+
+    expect(result).toMatchObject({
+      status: 'subset',
+      window: { row: 16, rows: 16, column: 0, columns: 64 },
+    });
+  });
+
   it('keeps metadata but drops statistics of the whole original', async () => {
     const result = await subsetGeoTiff(fixture('lzw-predictor-little.tif'), area);
     if (result.status !== 'subset') {
@@ -88,8 +129,6 @@ describe('subsetGeoTiff', () => {
 
   it.each([
     ['single-strip.tif', area, 'single-strip'],
-    ['tiled.tif', area, 'tiled'],
-    ['bigtiff.tif', area, 'bigtiff'],
     ['projected.tif', area, 'unplaceable'],
     ['uncompressed-little.tif', [0, 30, 30, 60], 'whole-area'],
     ['uncompressed-little.tif', [100, 44, 110, 46], 'no-overlap'],

@@ -27,4 +27,6 @@ gdal_translate -q -co TILED=YES -co BLOCKXSIZE=16 -co BLOCKYSIZE=16 -co COMPRESS
 gdal_translate -q $strips -a_srs EPSG:3035 -a_ullr 4000000 3000000 4064000 2960000 base-int16.tif projected.tif
 gdalwarp -q -overwrite -ot Int16 $strips -t_srs '+proj=longlat +datum=WGS84 +no_defs' -r near -te 5 40 21 50 -ts 64 40 base-int16.tif unknown-datum.tif
 gdal_translate -q $strips -co COMPRESS=LZW -co BIGTIFF=YES base-int16.tif bigtiff.tif
+gdal_translate -q -co TILED=YES -co BLOCKXSIZE=16 -co BLOCKYSIZE=16 -co COMPRESS=DEFLATE -co PREDICTOR=2 -co BIGTIFF=YES base-int16.tif tiled-bigtiff.tif
+gdal_translate -q -co TILED=YES -co BLOCKXSIZE=16 -co BLOCKYSIZE=16 -co COMPRESS=LZW -co PREDICTOR=3 -co ENDIANNESS=BIG base-float32.tif tiled-float-big.tif
 rm -f base-int16.tif base-float32.tif values.R *.aux.xml

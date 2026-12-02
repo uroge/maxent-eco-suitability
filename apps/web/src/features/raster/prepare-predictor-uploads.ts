@@ -34,12 +34,13 @@ export const preparePredictorUploads = async (
   predictors: File[],
   signal?: AbortSignal
 ): Promise<PreparedPredictor[]> => {
-  if (!occurrence || occurrence.format !== 'csv' || occurrence.files.length !== 1) {
+  // XLSX and GeoPackage occurrences are not read in the browser; the runtime crops originals.
+  if (!occurrence || !['csv', 'geojson', 'shapefile'].includes(occurrence.format)) {
     return predictors.map((file) => original(file, 'occurrence-format'));
   }
   const points = await requestFromPool(
     'occurrence-points',
-    { file: occurrence.files[0]! },
+    { format: occurrence.format, files: occurrence.files },
     signal
   ).catch(() => null);
   const automaticArea = points ? occurrenceArea(points) : null;

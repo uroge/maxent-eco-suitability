@@ -59,6 +59,19 @@ describe('preparePredictorUploads', () => {
     expect(fileDerivation(prepared!.file)!.coveredBufferKm).toBeGreaterThanOrEqual(150);
   });
 
+  it('reads GeoJSON and Shapefile occurrences in the worker', async () => {
+    answer(subset);
+    const files = [new File(['{}'], 'points.geojson')];
+
+    await preparePredictorUploads({ format: 'geojson', files }, [predictor]);
+
+    expect(requestFromPool).toHaveBeenCalledWith(
+      'occurrence-points',
+      { format: 'geojson', files },
+      undefined
+    );
+  });
+
   it('uploads originals whenever subsetting does not apply or fails', async () => {
     answer({ status: 'original', reason: 'tiled' });
     const archive = new File(['zip'], 'bio2.zip');
@@ -76,11 +89,13 @@ describe('preparePredictorUploads', () => {
       { original: predictor, file: predictor, reason: 'failed' },
     ]);
 
-    await expect(
-      preparePredictorUploads({ format: 'xlsx', files: [new File([''], 'points.xlsx')] }, [
-        predictor,
-      ])
-    ).resolves.toEqual([{ original: predictor, file: predictor, reason: 'occurrence-format' }]);
+    for (const format of ['xlsx', 'gpkg'] as const) {
+      await expect(
+        preparePredictorUploads({ format, files: [new File([''], `points.${format}`)] }, [
+          predictor,
+        ])
+      ).resolves.toEqual([{ original: predictor, file: predictor, reason: 'occurrence-format' }]);
+    }
     await expect(preparePredictorUploads(undefined, [predictor])).resolves.toMatchObject([
       { reason: 'occurrence-format' },
     ]);
