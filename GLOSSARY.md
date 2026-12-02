@@ -16,7 +16,25 @@ A raster representing an environmental variable across a geographic area, such a
 
 **Study area**
 
-The geographic intersection of the selected predictor rasters.
+The area used for background points and predictions. By default it is the occurrence area when the predictors cover much more, and otherwise the area every selected predictor shares.
+
+**Occurrence buffer**
+
+The distance around the hull of the occurrences that forms the study area. The automatic buffer is a quarter of the occurrences' span, from 100 to 500 km; a user may choose their own.
+
+_Avoid_ “margin”, “padding”
+
+**Prepared grid**
+
+The single grid, in one CRS, that every selected predictor is placed on before modelling. It covers the study area and may be coarser than the inputs so that it stays within the cell limits.
+
+**Preparation report**
+
+The record of what the app changed so the inputs could be used together, such as cropping, coarsening, aligning, reprojecting or leaving out occurrences. It is shown before queueing and saved with the results.
+
+**Predictor subset**
+
+The part of a predictor file around the occurrences that the browser uploads instead of the whole file. Its cells are copied unchanged from the original.
 
 **Background points**
 
