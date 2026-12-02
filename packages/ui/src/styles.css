@@ -49,8 +49,6 @@
   --suitability-3: #4e9361;
   --suitability-4: #1d6650;
   --suitability-5: #0f3d3b;
-  --exploration-overlay: #ff3b30;
-  --exploration-area: #2f6bff;
   --map-hero-sky-start: #c4d8d2;
   --map-hero-sky-end: #e0edea;
   --series-temperature: #d97706;
@@ -155,6 +153,9 @@
   --destructive-border: #e3b5ad;
   --information-surface: #e0e8ef;
   --information-border: #b3c7d8;
+  --exploration-overlay: var(--ember);
+  --exploration-area: var(--palette-ink);
+  --exploration-area-halo: var(--palette-paper);
   --map-occurrence: var(--palette-ink);
   --map-occurrence-ring: var(--palette-paper);
   --map-background-point: var(--palette-bark);
@@ -220,6 +221,9 @@
   --destructive-border: #6e2f27;
   --information-surface: #14222e;
   --information-border: #2b4a63;
+  --exploration-overlay: var(--ember);
+  --exploration-area: var(--palette-night-mist);
+  --exploration-area-halo: var(--palette-night);
   --map-occurrence: var(--palette-night-mist);
   --map-occurrence-ring: var(--palette-night);
   --map-background-point: var(--palette-fog);

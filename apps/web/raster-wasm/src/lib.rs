@@ -59,11 +59,23 @@ fn summarize(scores: &[f32], centers: &[Point], polygon: &[Point], cutoff: f64) 
     result
 }
 
-fn threshold_mask(scores: &[f32], cutoff: f64, color: [u8; 4]) -> Vec<u8> {
+// Cells at or above the cutoff are hatched: diagonal stripes at the full colour
+// over a lighter tint, so the ramp beneath stays readable. The period divides the
+// 256-pixel tile size so stripes continue across tile edges.
+const HATCH_PERIOD: usize = 8;
+
+const HATCH_WIDTH: usize = 2;
+
+const TINT_ALPHA_DIVISOR: u8 = 3;
+
+fn threshold_mask(scores: &[f32], width: usize, cutoff: f64, color: [u8; 4]) -> Vec<u8> {
+    let width = width.max(1);
+    let tint = [color[0], color[1], color[2], color[3] / TINT_ALPHA_DIVISOR];
     let mut mask = vec![0; scores.len() * 4];
-    for (&score, pixel) in scores.iter().zip(mask.chunks_exact_mut(4)) {
+    for (index, (&score, pixel)) in scores.iter().zip(mask.chunks_exact_mut(4)).enumerate() {
         if score.is_finite() && f64::from(score) >= cutoff {
-            pixel.copy_from_slice(&color);
+            let stripe = (index % width + index / width) % HATCH_PERIOD < HATCH_WIDTH;
+            pixel.copy_from_slice(if stripe { &color } else { &tint });
         }
     }
     mask
@@ -83,7 +95,12 @@ fn encode_mask(
         encoder.set_depth(png::BitDepth::Eight);
         encoder.set_compression(png::Compression::Fast);
         let mut writer = encoder.write_header()?;
-        writer.write_image_data(&threshold_mask(scores, cutoff, color))?;
+        writer.write_image_data(&threshold_mask(
+            scores,
+            dimensions[0] as usize,
+            cutoff,
+            color,
+        ))?;
         writer.finish()?;
     }
     Ok(target.position() as usize)
@@ -178,8 +195,18 @@ mod tests {
             }
         );
         assert_eq!(
-            threshold_mask(&[0.5, f32::NAN, 0.0], 0.5, [1, 2, 3, 4]),
+            threshold_mask(&[0.5, f32::NAN, 0.0], 3, 0.5, [1, 2, 3, 4]),
             [1, 2, 3, 4, 0, 0, 0, 0, 0, 0, 0, 0]
         );
+    }
+
+    #[test]
+    fn qualifying_cells_alternate_between_stripe_and_tint() {
+        assert_eq!(
+            threshold_mask(&[1.0, 1.0, 1.0, 1.0], 4, 0.5, [9, 8, 7, 180]),
+            [9, 8, 7, 180, 9, 8, 7, 180, 9, 8, 7, 60, 9, 8, 7, 60]
+        );
+        // The next row starts one step further along the diagonal.
+        assert_eq!(threshold_mask(&[1.0, 1.0], 1, 0.5, [9, 8, 7, 180])[4..], [9, 8, 7, 180]);
     }
 }

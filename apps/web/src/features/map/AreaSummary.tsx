@@ -11,6 +11,7 @@ import {
   type ExplorationArea,
   type ExplorationAreaStore,
 } from './exploration-area';
+import { addAreaHalo } from './area-halo';
 import { polygonRegion, type ViewFootprint } from './exploration-geometry';
 import { mapColor } from './map-colors';
 import { registerMapResource } from './map-resources';
@@ -46,6 +47,14 @@ const initialState = (area: ExplorationArea): DrawingState => ({
   footprint: area.footprint,
   error: area.error,
 });
+
+// Ink outline over a wider paper halo, with light vertex handles.
+const areaStyle = {
+  fillOpacity: 0.12,
+  haloWidth: 6,
+  outlineWidth: 2,
+  vertexWidth: 5,
+} as const;
 
 export const AreaSummary: React.FC<AreaSummaryProps> = ({
   mapRef,
@@ -110,6 +119,7 @@ export const AreaSummary: React.FC<AreaSummaryProps> = ({
     let disposed = false;
     let draw: TerraDraw | undefined;
     let isSimple: ((feature: GeoJSONStoreFeatures) => boolean) | undefined;
+    let removeHalo: (() => void) | undefined;
     void Promise.all([import('terra-draw'), import('terra-draw-maplibre-gl-adapter')])
       .then(
         ([
@@ -120,12 +130,27 @@ export const AreaSummary: React.FC<AreaSummaryProps> = ({
             return;
           }
           const color = mapColor('--exploration-area');
+          const halo = mapColor('--exploration-area-halo');
           draw = new TerraDraw({
             adapter: new TerraDrawMapLibreGLAdapter({ map, coordinatePrecision: 9 }),
             modes: [
               new TerraDrawPolygonMode({
                 keyEvents: { finish: 'Enter', cancel: null },
-                styles: { fillColor: color, fillOpacity: 0.15, outlineColor: color },
+                showCoordinatePoints: true,
+                styles: {
+                  fillColor: color,
+                  fillOpacity: areaStyle.fillOpacity,
+                  outlineColor: color,
+                  outlineWidth: areaStyle.outlineWidth,
+                  closingPointColor: halo,
+                  closingPointOutlineColor: color,
+                  closingPointWidth: areaStyle.vertexWidth,
+                  closingPointOutlineWidth: areaStyle.outlineWidth,
+                  coordinatePointColor: halo,
+                  coordinatePointOutlineColor: color,
+                  coordinatePointWidth: areaStyle.vertexWidth,
+                  coordinatePointOutlineWidth: areaStyle.outlineWidth,
+                },
               }),
               new TerraDrawSelectMode({
                 allowManualDeselection: false,
@@ -140,8 +165,13 @@ export const AreaSummary: React.FC<AreaSummaryProps> = ({
                 },
                 styles: {
                   selectedPolygonColor: color,
-                  selectedPolygonFillOpacity: 0.15,
+                  selectedPolygonFillOpacity: areaStyle.fillOpacity,
                   selectedPolygonOutlineColor: color,
+                  selectedPolygonOutlineWidth: areaStyle.outlineWidth,
+                  selectionPointColor: halo,
+                  selectionPointOutlineColor: color,
+                  selectionPointWidth: areaStyle.vertexWidth,
+                  selectionPointOutlineWidth: areaStyle.outlineWidth,
                 },
               }),
             ],
@@ -160,6 +190,7 @@ export const AreaSummary: React.FC<AreaSummaryProps> = ({
             }
           });
           current.start();
+          removeHalo = addAreaHalo(map, halo, areaStyle.haloWidth);
           const restored = areaStore.get().feature;
           if (restored) {
             current.addFeatures([restored]);
@@ -249,6 +280,7 @@ export const AreaSummary: React.FC<AreaSummaryProps> = ({
         }
       }
       update({ mode: 'idle' });
+      removeHalo?.();
       draw?.stop();
     });
   }, [

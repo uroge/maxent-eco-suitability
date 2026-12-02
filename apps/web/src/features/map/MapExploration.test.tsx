@@ -87,7 +87,7 @@ function setup() {
   mocks.json.mockResolvedValue({
     overview: { metrics: { threshold: { threshold: publishedCutoff } } },
   });
-  const map = {} as MapLibreMap;
+  const map = { getStyle: () => ({ layers: [] }) } as unknown as MapLibreMap;
   const query = new QueryClient();
   const create = (revision: number, analysisId = firstAnalysis) => (
     <QueryClientProvider client={query}>

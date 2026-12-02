@@ -101,10 +101,13 @@ colour map; change all three together. Charts use `--chart-primary`,
 and occurrence points use `--map-occurrence` with a `--map-occurrence-ring`
 outline so they stay visible on every stop.
 
-`--exploration-overlay` colors the cells that meet the exploratory cutoff and
-`--exploration-area` colors a drawn area. Both accept any CSS color. A client
-that overrides them, or the suitability palette, must keep both distinguishable
-from that palette and from each other.
+`--exploration-overlay` (ember) colors the cells that meet the exploratory cutoff;
+the raster worker hatches them with diagonal stripes over a lighter tint so the
+ramp beneath stays readable. `--exploration-area` is the drawn area's dashed ink
+outline and `--exploration-area-halo` the wide paper line beneath it, so the area
+reads on any ramp or basemap. All three accept any CSS color; a client override
+must stay distinguishable from both suitability ramps (a contracts test checks
+the default ember against every stop).
 
 ## Brand Identity
 

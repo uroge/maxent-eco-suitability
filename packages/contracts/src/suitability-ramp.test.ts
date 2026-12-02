@@ -63,3 +63,30 @@ describe('ramp copies outside TypeScript', () => {
     expect(tokens).toEqual([...suitabilityRamps.terrain]);
   });
 });
+
+describe('exploration overlay colour', () => {
+  const css = readFileSync(new URL('../../ui/src/styles.css', import.meta.url), 'utf8');
+  const ember = ['--palette-ember', '--palette-night-ember'].map(
+    (name) => new RegExp(`${name}: (#[0-9a-f]{6});`, 'i').exec(css)![1]!
+  );
+  const distance = (left: string, right: string) => {
+    const a = Number.parseInt(left.slice(1), 16);
+    const b = Number.parseInt(right.slice(1), 16);
+    return Math.hypot(
+      ((a >> 16) & 255) - ((b >> 16) & 255),
+      ((a >> 8) & 255) - ((b >> 8) & 255),
+      (a & 255) - (b & 255)
+    );
+  };
+
+  it.each(Object.keys(suitabilityRamps) as (keyof typeof suitabilityRamps)[])(
+    'stands apart from every %s stop in both themes',
+    (ramp) => {
+      for (const colour of ember) {
+        for (const stop of suitabilityRamps[ramp]) {
+          expect(distance(colour, stop)).toBeGreaterThan(90);
+        }
+      }
+    }
+  );
+});
