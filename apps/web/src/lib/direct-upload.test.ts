@@ -154,16 +154,20 @@ const upload = (
     ...options,
   });
 
-// Hashing finishes outside fake timers, so timers advance until the operation settles.
+// Give native hashing time to finish while draining any scheduled retry delays.
 const advanceUntilSettled = async <T>(operation: Promise<T>): Promise<T> => {
   let settled = false;
   const observed = operation.finally(() => {
     settled = true;
   });
   observed.catch(() => undefined);
-  for (let step = 0; step < 200 && !settled; step += 1) {
-    await vi.advanceTimersByTimeAsync(100);
-  }
+  await vi.waitUntil(
+    async () => {
+      await vi.runOnlyPendingTimersAsync();
+      return settled;
+    },
+    { interval: 10 }
+  );
   return observed;
 };
 
@@ -235,14 +239,17 @@ describe('uploadDataset', () => {
       uploadUrl: 'https://storage.test/expired',
       partSizeBytes: null,
     });
-    createXhrHarness([{ status: 403 }, { status: 200, etag: '"refreshed"' }]);
+    const harness = createXhrHarness([{ status: 403 }, { status: 200, etag: '"refreshed"' }]);
 
     await advanceUntilSettled(upload(api, fakeFile('occurrences.csv', 10)));
 
-    expect(api.request).toHaveBeenCalledWith(
-      expect.stringMatching(/\/url$/),
-      expect.objectContaining({ method: 'POST' })
-    );
+    expect(api.request.mock.calls.filter(([path]) => path.endsWith('/url'))).toEqual([
+      [expect.stringMatching(/\/url$/), expect.objectContaining({ method: 'POST' })],
+    ]);
+    expect(harness.requests.map(({ url }) => url)).toEqual([
+      'https://storage.test/expired',
+      'https://storage.test/refreshed',
+    ]);
   });
 
   it('keeps storage-provider failures generic', async () => {
