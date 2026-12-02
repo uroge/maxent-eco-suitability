@@ -26,6 +26,36 @@ assert_true(nzchar(predictor$compression), "Predictor COG has no compression.")
 assert_true(is.finite(predictor$nodata), "Predictor COG has no nodata value.")
 assert_true(length(predictor$bounds) == 4L, "Predictor COG has invalid bounds.")
 
+assert_true(
+  isTRUE(all.equal(unlist(predictor$geographicBounds), c(-2, 48, 2, 52))),
+  "Geographic COG bounds are wrong."
+)
+
+projected <- terra::rast(
+  nrows = 40L, ncols = 40L, xmin = 400000, xmax = 480000, ymin = 5000000, ymax = 5080000,
+  crs = "EPSG:32632"
+)
+terra::values(projected) <- seq_len(terra::ncell(projected))
+projected_receipt <- write_verified_cog(
+  projected,
+  file.path(workspace, "projected.tif"),
+  "Float32",
+  -9999,
+  "AVERAGE"
+)
+projected_bounds <- unlist(projected_receipt$geographicBounds)
+expected_bounds <- as.numeric(sf::st_bbox(sf::st_transform(
+  sf::st_segmentize(
+    sf::st_as_sfc(sf::st_bbox(c(xmin = 400000, ymin = 5000000, xmax = 480000, ymax = 5080000), crs = 32632)),
+    1000
+  ),
+  4326
+)))
+assert_true(
+  all(abs(projected_bounds - expected_bounds) < 0.001),
+  "Projected COG bounds are not geographic."
+)
+
 suitability <- fixture
 terra::values(suitability) <- seq(0, 1, length.out = terra::ncell(suitability))
 suitability_receipt <- write_verified_cog(

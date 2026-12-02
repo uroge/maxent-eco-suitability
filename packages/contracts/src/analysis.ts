@@ -230,6 +230,46 @@ export const uploadFileStatusSchema = z.enum(['pending', 'completed', 'aborted']
 
 export type UploadFileStatus = z.infer<typeof uploadFileStatusSchema>;
 
+const imageIndexSchema = z.number().int().min(0).max(10_000_000);
+
+/**
+ * How the browser derived an uploaded GeoTIFF from a larger original by copying whole strips or
+ * tiles. This is untrusted description: storage checksums identify the uploaded bytes, and the
+ * scientific runtime uses only the original bounds, to judge the automatic study area as it
+ * would for the original.
+ */
+export const uploadFileDerivationSchema = z
+  .object({
+    kind: z.literal('geotiff-subset'),
+    original: z
+      .object({
+        name: z.string().min(1).max(255),
+        size: z.number().int().positive(),
+        sha256: z.string().regex(/^[a-f0-9]{64}$/i),
+      })
+      .strict(),
+    window: z
+      .object({
+        row: imageIndexSchema,
+        rows: imageIndexSchema,
+        column: imageIndexSchema,
+        columns: imageIndexSchema,
+        width: imageIndexSchema,
+        height: imageIndexSchema,
+      })
+      .strict(),
+    originalBounds: z.tuple([
+      z.number().min(-540).max(540),
+      z.number().min(-90).max(90),
+      z.number().min(-540).max(540),
+      z.number().min(-90).max(90),
+    ]),
+    coveredBufferKm: z.number().positive().max(20_000),
+  })
+  .strict();
+
+export type UploadFileDerivation = z.infer<typeof uploadFileDerivationSchema>;
+
 export const uploadFileSchema = z
   .object({
     originalName: z.string().min(1).max(255),
@@ -237,6 +277,7 @@ export const uploadFileSchema = z
     sha256: z.string().regex(/^[a-f0-9]{64}$/i),
     contentType: z.string().max(128).optional(),
     component: shapefileComponentSchema.optional(),
+    derivation: uploadFileDerivationSchema.optional(),
   })
   .strict();
 
@@ -305,6 +346,86 @@ export const uploadDatasetResponseSchema = z.object({
   dataset: uploadDatasetSchema,
 });
 
+/** Most datasets in one batched upload request. */
+export const uploadBatchLimit = 20;
+
+/**
+ * Each item carries the idempotency key its dataset would use with the single-dataset endpoints,
+ * so retrying a batch, or continuing a dataset with those endpoints, never duplicates it.
+ */
+export const uploadBatchCreateRequestSchema = z
+  .object({
+    datasets: z
+      .array(
+        createUploadDatasetRequestSchema
+          .extend({
+            idempotencyKey: idempotencyKeySchema,
+            files: z.array(createUploadFileRequestSchema).min(1).max(8),
+          })
+          .strict()
+      )
+      .min(1)
+      .max(uploadBatchLimit),
+  })
+  .strict();
+
+export type UploadBatchCreateRequest = z.infer<typeof uploadBatchCreateRequestSchema>;
+
+export const uploadBatchCompleteRequestSchema = z
+  .object({
+    datasets: z
+      .array(
+        z
+          .object({
+            idempotencyKey: idempotencyKeySchema,
+            datasetId: uploadDatasetIdSchema,
+            files: z.array(completeUploadRequestSchema.extend({ uploadId: uploadIdSchema })).max(8),
+          })
+          .strict()
+      )
+      .min(1)
+      .max(uploadBatchLimit),
+  })
+  .strict();
+
+export type UploadBatchCompleteRequest = z.infer<typeof uploadBatchCompleteRequestSchema>;
+
+const uploadBatchFailureSchema = z.object({
+  status: z.literal('failed'),
+  error: z.object({ code: z.string().min(1), message: z.string().min(1) }),
+});
+
+/** One result for each requested dataset, in request order. */
+export const uploadBatchCreateResponseSchema = z.object({
+  results: z
+    .array(
+      z.discriminatedUnion('status', [
+        z.object({
+          status: z.literal('created'),
+          dataset: uploadDatasetSchema,
+          files: z.array(uploadFileResponseSchema),
+        }),
+        uploadBatchFailureSchema,
+      ])
+    )
+    .max(uploadBatchLimit),
+});
+
+export type UploadBatchCreateResponse = z.infer<typeof uploadBatchCreateResponseSchema>;
+
+export const uploadBatchCompleteResponseSchema = z.object({
+  results: z
+    .array(
+      z.discriminatedUnion('status', [
+        z.object({ status: z.literal('completed'), dataset: uploadDatasetSchema }),
+        uploadBatchFailureSchema,
+      ])
+    )
+    .max(uploadBatchLimit),
+});
+
+export type UploadBatchCompleteResponse = z.infer<typeof uploadBatchCompleteResponseSchema>;
+
 export type UploadDatasetResponse = z.infer<typeof uploadDatasetResponseSchema>;
 
 export const activeUploadFileSchema = z
@@ -318,6 +439,8 @@ export const activeUploadFileSchema = z
     multipart: z.boolean(),
     partSizeBytes: z.number().int().positive().nullable(),
     status: uploadFileStatusSchema,
+    // Lets the browser rebuild the same subset from the original when the upload is resumed.
+    derivation: uploadFileDerivationSchema.optional(),
   })
   .strict();
 
@@ -345,6 +468,7 @@ export const analysisInputFileSchema = z.object({
   sha256Verification: sha256VerificationSchema,
   contentType: z.string().max(128).nullable(),
   component: shapefileComponentSchema.nullable(),
+  derivation: uploadFileDerivationSchema.optional(),
 });
 
 export type AnalysisInputFile = z.infer<typeof analysisInputFileSchema>;
@@ -604,6 +728,19 @@ const identifierSchema = z
 
 const featureClassSchema = z.enum(['linear', 'quadratic', 'product', 'hinge', 'threshold']);
 
+export const studyAreaConfigurationSchema = z.discriminatedUnion('strategy', [
+  z.object({ strategy: z.literal('predictor-intersection') }).strict(),
+  z.object({ strategy: z.literal('automatic') }).strict(),
+  z
+    .object({
+      strategy: z.literal('occurrence-buffer'),
+      bufferKm: z.number().finite().min(10).max(2000),
+    })
+    .strict(),
+]);
+
+export type StudyAreaConfiguration = z.infer<typeof studyAreaConfigurationSchema>;
+
 export const analysisConfigurationSchema = z
   .object({
     schemaVersion: z.literal(1),
@@ -649,10 +786,7 @@ export const analysisConfigurationSchema = z
           .strict()
       )
       .min(1),
-    studyArea: z
-      .object({ strategy: z.literal('predictor-intersection') })
-      .strict()
-      .default({ strategy: 'predictor-intersection' }),
+    studyArea: studyAreaConfigurationSchema.default({ strategy: 'predictor-intersection' }),
     inputValidation: z
       .object({
         coordinatePolicy: z.enum(['reject-all', 'exclude-invalid']),
@@ -800,6 +934,19 @@ export const rasterMetadataSchema = z
 
 export type RasterMetadata = z.infer<typeof rasterMetadataSchema>;
 
+export const geographicBoundsSchema = z
+  .tuple([
+    z.number().min(-180).max(180),
+    z.number().min(-90).max(90),
+    z.number().min(-180).max(180),
+    z.number().min(-90).max(90),
+  ])
+  .refine(([west, south, east, north]) => west < east && south < north, {
+    message: 'Geographic bounds must enclose an area.',
+  });
+
+export type GeographicBounds = z.infer<typeof geographicBoundsSchema>;
+
 const spatialPreviewSchema = z
   .object({
     type: z.literal('FeatureCollection'),
@@ -820,6 +967,51 @@ export const occurrenceSourceProfileSchema = z
   .strict();
 
 export type OccurrenceSourceProfile = z.infer<typeof occurrenceSourceProfileSchema>;
+
+// Version of the scientific input rules. Bump it whenever preflight or preparation can change.
+export const validationPolicyVersion = '2026-12-01';
+
+export const dataPreparationActionSchema = z
+  .object({
+    code: z.string().regex(/^[a-z0-9][a-z0-9-]{2,63}$/),
+    datasetIds: z.array(uploadDatasetIdSchema).max(64),
+    message: z.string().min(1).max(512),
+    changesValues: z.boolean(),
+  })
+  .strict();
+
+export type DataPreparationAction = z.infer<typeof dataPreparationActionSchema>;
+
+export const studyAreaStrategySchema = z.enum([
+  'predictor-intersection',
+  'automatic',
+  'occurrence-buffer',
+]);
+
+export const dataPreparationSchema = z
+  .object({
+    studyArea: z
+      .object({
+        strategy: studyAreaStrategySchema,
+        bufferKm: z.number().finite().positive().nullable(),
+        geographicBounds: geographicBoundsSchema.nullable(),
+        validCells: z.number().int().nonnegative(),
+      })
+      .strict(),
+    grid: z
+      .object({
+        crs: z.string().min(1).max(4096),
+        width: z.number().int().positive(),
+        height: z.number().int().positive(),
+        resolution: z.tuple([z.number().positive(), z.number().positive()]),
+      })
+      .strict(),
+    coarseningFactor: z.number().int().positive(),
+    actions: z.array(dataPreparationActionSchema).max(256),
+  })
+  .strict();
+
+export type DataPreparation = z.infer<typeof dataPreparationSchema>;
 
 export const analysisInputProfileSchema = z
   .object({
@@ -847,6 +1039,8 @@ export const analysisInputProfileSchema = z
       .strict(),
     rasters: z.array(rasterMetadataSchema),
     spatialPreview: spatialPreviewSchema.nullable(),
+    // Estimated from metadata with the default settings. Preflight is authoritative.
+    preparation: dataPreparationSchema.optional(),
     createdAt: z.string().datetime(),
     completedAt: z.string().datetime().nullable(),
   })
@@ -873,6 +1067,37 @@ export const analysisPreflightSchema = z
     checks: z.array(analysisValidationCheckSchema),
     warnings: z.array(z.string().min(1).max(512)),
     blockers: z.array(z.string().min(1).max(512)),
+    preparation: dataPreparationSchema.optional(),
+    predictorAdvice: z
+      .object({
+        pairs: z
+          .array(
+            z
+              .object({
+                datasetIds: z.tuple([uploadDatasetIdSchema, uploadDatasetIdSchema]),
+                correlation: z.number().min(-1).max(1),
+              })
+              .strict()
+          )
+          .max(200),
+        constantDatasetIds: z.array(uploadDatasetIdSchema).max(20),
+        suggestedDatasetIds: z.array(uploadDatasetIdSchema).min(1).max(20),
+        sampledCells: z.number().int().nonnegative(),
+      })
+      .strict()
+      .optional(),
+    // The blockers again, with the datasets that cause them.
+    problems: z
+      .array(
+        z
+          .object({
+            message: z.string().min(1).max(512),
+            datasetIds: z.array(uploadDatasetIdSchema).max(64),
+          })
+          .strict()
+      )
+      .max(64)
+      .optional(),
     createdAt: z.string().datetime(),
     completedAt: z.string().datetime().nullable(),
   })
@@ -905,6 +1130,7 @@ export const scientificValidationFailureCodeSchema = z.enum([
   'OCCURRENCE_FORMAT_INVALID',
   'OCCURRENCE_SCHEMA_INVALID',
   'OCCURRENCE_COORDINATES_INVALID',
+  'OCCURRENCE_COORDINATES_SWAPPED',
   'OCCURRENCE_SPECIES_INVALID',
   'OCCURRENCE_MINIMUM_NOT_MET',
   'OCCURRENCE_PARTITION_INVALID',
@@ -920,10 +1146,16 @@ export const scientificValidationFailureCodeSchema = z.enum([
   'PREDICTOR_GEOTIFF_INVALID',
   'PREDICTOR_LAYER_COUNT_INVALID',
   'PREDICTOR_CRS_INCOMPATIBLE',
+  'PREDICTOR_EMPTY',
   'PREDICTOR_GRID_INCOMPATIBLE',
   'PREDICTOR_VALUES_INVALID',
   'PREDICTOR_CATEGORICAL_INVALID',
   'PREDICTOR_COVERAGE_INSUFFICIENT',
+  'PREDICTOR_CRS_UNRESOLVED',
+  'PREDICTORS_DO_NOT_OVERLAP',
+  'STUDY_AREA_EMPTY',
+  'STUDY_AREA_UNSUPPORTED',
+  'PREDICTOR_SUBSET_TOO_SMALL',
   'BACKGROUND_CAPACITY_INSUFFICIENT',
   'MODEL_TRAINING_FAILED',
   'MODEL_EVALUATION_FAILED',
@@ -1126,6 +1358,7 @@ export const analysisResultOverviewSchema = z
     resultExpiresAt: z.string().datetime(),
     metrics: analysisMetricsArtifactSchema,
     validation: rValidationSummarySchema,
+    preparation: dataPreparationSchema.optional(),
     configuration: analysisConfigurationSchema,
   })
   .strict();
@@ -1278,6 +1511,7 @@ export const analysisExecutionSummaryArtifactSchema = z
     configurationFingerprint: canonicalFingerprintSchema,
     inputFingerprint: canonicalFingerprintSchema,
     validation: rValidationSummarySchema,
+    preparation: dataPreparationSchema.optional(),
     inputValidation: z
       .object({
         coordinatePolicy: z.enum(['reject-all', 'exclude-invalid']),
@@ -1326,6 +1560,8 @@ export const rCogValidationSchema = z
       z.number().finite(),
       z.number().finite(),
     ]),
+    // West, south, east, and north in EPSG:4326. Results published before this field omit it.
+    geographicBounds: geographicBoundsSchema.optional(),
     resolution: z.tuple([z.number().finite().positive(), z.number().finite().positive()]),
     width: z.number().int().positive(),
     height: z.number().int().positive(),

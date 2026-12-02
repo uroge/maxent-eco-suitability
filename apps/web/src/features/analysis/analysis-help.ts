@@ -7,12 +7,17 @@ export const analysisHelp = {
   crs: 'Coordinate reference system. It defines how coordinates locate a point or grid cell on Earth.',
   sharedCoverage:
     'Percent of previewed observation points inside the area shared by the outer boundaries of the profiled layers. Individual cells can still have missing values.',
-  studyArea: 'The model predicts in the area where every selected environmental layer has data.',
+  preparation:
+    'Changes the app made so your files can be used together, such as cropping to the study area, putting every layer on one grid, or combining small cells into larger ones. Combining cells takes their average, or the most common class for categorical layers, so it changes values. Those changes are marked and saved with the results.',
+  studyArea:
+    'The area used for background points and predictions. Automatic uses the region around your occurrences, with a buffer of a quarter of their spread (100 to 500 km), when the layers cover much more; otherwise it uses the area where every layer has data. These are starting values, not scientific recommendations, so choose your own buffer if your species needs it.',
   duplicates: 'Records with exactly the same coordinates. One record per location is kept.',
-  invalidCoordinates: 'Locations with missing, unreadable, or out-of-range coordinates.',
+  invalidCoordinates:
+    'Locations with missing, unreadable, or out-of-range coordinates. New analyses leave them out and report how many.',
   coverage:
     'Percent of valid, unique observation locations with a value in every selected predictor.',
-  uncovered: 'Observation locations where at least one selected environmental layer has no value.',
+  uncovered:
+    'Observation locations where at least one selected environmental layer has no value. New analyses leave them out as long as at least 80% of locations remain.',
   background:
     'Locations sampled from the study area to represent available conditions. The species may be present at some of these locations.',
   regularization:

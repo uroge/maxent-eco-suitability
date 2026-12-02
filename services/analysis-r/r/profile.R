@@ -1,5 +1,5 @@
 profile_candidate_columns <- function(columns, candidates) {
-  normalized <- tolower(gsub("[^a-z0-9]", "", columns))
+  normalized <- gsub("[^a-z0-9]", "", tolower(columns))
   columns[normalized %in% candidates]
 }
 
@@ -7,6 +7,9 @@ profile_crs <- function(value) {
   reference <- tryCatch(sf::st_crs(value), error = function(error) NULL)
   if (is.null(reference) || is.na(reference)) return(NULL)
   if (!is.na(reference$epsg)) return(sprintf("EPSG:%d", reference$epsg))
+  # Equivalent definitions get one name, so that they can be compared. An unnamed datum on the same
+  # ellipsoid is resolved in the same way by preparation.
+  if (isTRUE(reference == sf::st_crs(4326)) || has_unknown_wgs84_datum(reference$wkt)) return("EPSG:4326")
   substr(reference$wkt, 1L, 4096L)
 }
 
@@ -221,7 +224,7 @@ profile_occurrence_coverage <- function(coordinates, crs, rasters) {
 
 profile_inputs <- function(request, capabilities, workspace, emit, capability_path = NULL) {
   manifest <- request$inputManifest
-  files <- prepare_input_files(manifest, capabilities, workspace, emit, capability_path)
+  files <- prepare_input_files(manifest, capabilities, workspace, emit, capability_path, request$analysisId)
   occurrence_dataset <- Filter(function(dataset) identical(dataset$dataset$kind, "occurrence"), manifest$datasets)
   predictor_datasets <- Filter(function(dataset) identical(dataset$dataset$kind, "predictor"), manifest$datasets)
   occurrence <- NULL
@@ -240,8 +243,16 @@ profile_inputs <- function(request, capabilities, workspace, emit, capability_pa
   raster_objects <- list()
   reference <- NULL
   unreadable <- list()
+  plan <- profile_plan(request, predictor_datasets, files, occurrence)
+  resolved_crs <- if (is.null(plan$sources)) list() else stats::setNames(
+    lapply(plan$sources, function(source) terra::crs(source$raster)),
+    vapply(plan$sources, `[[`, character(1), "datasetId")
+  )
   for (dataset in predictor_datasets) {
     profiled <- profile_raster(dataset, files[[dataset$dataset$id]][[1L]], reference)
+    if (!is.null(profiled) && !is.null(resolved_crs[[dataset$dataset$id]])) {
+      profiled$metadata$crs <- profile_crs(resolved_crs[[dataset$dataset$id]])
+    }
     if (is.null(profiled) || is.null(profiled$metadata$crs)) {
       unreadable[[length(unreadable) + 1L]] <- dataset$dataset$id
     } else {
@@ -276,11 +287,10 @@ profile_inputs <- function(request, capabilities, workspace, emit, capability_pa
   if (length(unreadable) > 0L) blockers[[length(blockers) + 1L]] <- "One or more predictor rasters could not be read or have no CRS."
   misaligned <- Filter(function(item) !isTRUE(item$alignedToReference), rasters)
   invalid_band_counts <- Filter(function(item) item$bandCount != 1L, rasters)
-  if (length(misaligned) > 0L) blockers[[length(blockers) + 1L]] <- "Predictor rasters do not share an aligned grid."
   if (length(invalid_band_counts) > 0L) blockers[[length(blockers) + 1L]] <- "Each predictor must contain exactly one raster band."
   checks[[length(checks) + 1L]] <- list(id = "rasters.metadata.readable", label = "Raster metadata", status = if (length(unreadable) > 0L) "blocked" else "passed", message = if (length(unreadable) > 0L) "At least one raster is unreadable or lacks a CRS." else "Every predictor raster has readable spatial metadata.")
   checks[[length(checks) + 1L]] <- list(id = "rasters.band.count", label = "Raster bands", status = if (length(invalid_band_counts) > 0L) "blocked" else "passed", message = if (length(invalid_band_counts) > 0L) "At least one predictor contains more than one raster band." else "Every predictor contains exactly one raster band.")
-  checks[[length(checks) + 1L]] <- list(id = "rasters.grid.alignment", label = "Raster alignment", status = if (length(misaligned) > 0L) "blocked" else "passed", message = if (length(misaligned) > 0L) "Predictor grids are not aligned." else "Predictor grids share the same geometry.")
+  checks[[length(checks) + 1L]] <- list(id = "rasters.grid.alignment", label = "Raster alignment", status = if (length(misaligned) > 0L) "warning" else "passed", message = if (length(misaligned) > 0L) "Predictor grids differ and will be aligned automatically." else "Predictor grids share the same geometry.")
   coverage <- profile_occurrence_coverage(
     occurrence$coordinates,
     if (is.null(occurrence$crs)) "EPSG:4326" else occurrence$crs,
@@ -299,8 +309,14 @@ profile_inputs <- function(request, capabilities, workspace, emit, capability_pa
     coverage_message <- sprintf("All %d profiled occurrence records have predictor coverage.", coverage$total)
   }
   checks[[length(checks) + 1L]] <- list(id = "rasters.occurrence.coverage", label = "Occurrence coverage", status = coverage_status, message = coverage_message)
+  if (!is.null(plan$failure)) {
+    blockers <- c(blockers, lapply(failure_blockers(request, plan$failure), `[[`, "message"))
+  }
+  if (isTRUE(plan$pending)) {
+    warnings[[length(warnings) + 1L]] <- "A missing coordinate reference system will be resolved from the occurrences after their columns are confirmed."
+  }
   emit_event(emit, "validating", 90L, "Input profiling completed.")
-  list(
+  result <- list(
     analysisId = request$analysisId,
     inputRevision = request$inputRevision,
     inputFingerprint = request$inputFingerprint,
@@ -316,10 +332,52 @@ profile_inputs <- function(request, capabilities, workspace, emit, capability_pa
     createdAt = request$createdAt,
     completedAt = format(Sys.time(), "%Y-%m-%dT%H:%M:%OS3Z", tz = "UTC")
   )
+  if (!is.null(plan$preparation)) result$preparation <- plan$preparation
+  result
 }
 
-profile_failure_result <- function(request, failure_code) {
-  message <- validation_failure_message(failure_code)
+# What preparation is expected to do with the default settings, from metadata and locations only.
+profile_plan <- function(request, predictor_datasets, files, occurrence) {
+  datasets <- stats::setNames(predictor_datasets, vapply(predictor_datasets, function(dataset) dataset$dataset$id, character(1)))
+  predictors <- lapply(predictor_datasets, function(dataset) list(datasetId = dataset$dataset$id, type = "continuous"))
+  tryCatch({
+    sources <- open_predictor_sources(datasets, files, predictors)
+    coordinates <- occurrence$coordinates
+    if (!is.null(coordinates) && nrow(coordinates) == 0L) coordinates <- NULL
+    occurrence_crs <- occurrence$crs %||% "EPSG:4326"
+    geographic <- if (!is.null(coordinates) && !is.na(sf::st_crs(occurrence_crs))) {
+      place_occurrences(coordinates, occurrence_crs, "EPSG:4326")
+    }
+    resolved <- tryCatch(resolve_crs(sources, geographic), validation_error = function(error) {
+      # A CRS can be assumed only from locations, which are known after the columns are confirmed.
+      if (is.null(coordinates)) structure(list(error = error), class = "pending") else stop(error)
+    })
+    if (inherits(resolved, "pending")) return(list(pending = TRUE))
+    crs <- NULL
+    actions <- resolved$actions
+    if (!is.null(coordinates)) {
+      located <- resolve_occurrence_crs(coordinates, occurrence$crs %||% NA_character_, resolved$sources, character())
+      crs <- located$crs
+      actions <- c(actions, located$actions)
+    }
+    plan <- plan_preparation(resolved$sources, list(studyArea = list(strategy = "automatic")), coordinates, crs, actions)
+    list(
+      sources = resolved$sources,
+      preparation = preparation_report(
+        plan$grid,
+        if (is.null(coordinates)) "predictor-intersection" else "automatic",
+        terra::ncell(plan$grid),
+        plan$actions,
+        buffer_km = plan$area$bufferKm,
+        factor = plan$factor
+      )
+    )
+  }, validation_error = function(error) list(failure = error))
+}
+
+profile_failure_result <- function(request, failure) {
+  message <- named_failure_message(request, failure)
+  blockers <- lapply(failure_blockers(request, failure), `[[`, "message")
   list(
     analysisId = request$analysisId,
     inputRevision = request$inputRevision,
@@ -329,7 +387,7 @@ profile_failure_result <- function(request, failure_code) {
     progress = 100L,
     checks = list(list(id = "inputs.scientific.profile", label = "Scientific input profile", status = "blocked", message = message)),
     warnings = list(),
-    blockers = list(message),
+    blockers = blockers,
     occurrence = list(columns = list(), layers = list(), longitudeCandidates = list(), latitudeCandidates = list(), speciesCandidates = list(), recordCount = NULL, duplicateCoordinateCount = NULL, crs = NULL, sources = list()),
     rasters = list(),
     spatialPreview = NULL,
@@ -338,30 +396,73 @@ profile_failure_result <- function(request, failure_code) {
   )
 }
 
+# File names of the given datasets, in the order the user attached them.
+dataset_file_names <- function(manifest, dataset_ids) {
+  datasets <- Filter(function(dataset) dataset$dataset$id %in% dataset_ids, manifest$datasets)
+  vapply(datasets, function(dataset) dataset$files[[1L]]$originalName, character(1))
+}
+
+problem_message <- function(request, problem) {
+  names <- dataset_file_names(request$inputManifest, problem$datasetIds)
+  message <- if (is.null(problem$detail)) validation_failure_message(problem$code) else problem$detail
+  if (length(names) == 0L) return(substr(message, 1L, 512L))
+  substr(sprintf("%s: %s", paste(names, collapse = ", "), message), 1L, 512L)
+}
+
+failure_problems <- function(failure) {
+  if (is.null(failure$problems)) list(validation_problem(failure$code, failure$datasetIds, failure$detail)) else failure$problems
+}
+
+named_failure_message <- function(request, failure) {
+  problem_message(request, failure_problems(failure)[[1L]])
+}
+
+# Blockers with the datasets they concern, so that the app can offer to replace them.
+failure_blockers <- function(request, failure) {
+  lapply(failure_problems(failure), function(problem) list(
+    message = problem_message(request, problem),
+    datasetIds = as.list(unname(problem$datasetIds))
+  ))
+}
+
 validation_failure_message <- function(code) {
   messages <- list(
     OCCURRENCE_SCHEMA_INVALID = "The configured occurrence columns or worksheet are invalid.",
     OCCURRENCE_GPKG_LAYER_AMBIGUOUS = "Select one occurrence GeoPackage layer.",
     OCCURRENCE_GPKG_LAYER_INVALID = "The configured GeoPackage layer is invalid.",
+    OCCURRENCE_COORDINATES_SWAPPED = "Latitude and longitude look swapped.",
     OCCURRENCE_COORDINATES_INVALID = "Occurrence coordinates do not satisfy the selected policy.",
     OCCURRENCE_MINIMUM_NOT_MET = "Too few valid unique occurrence records remain.",
     OCCURRENCE_PARTITION_INVALID = "The selected evaluation method cannot partition the available records.",
+    PREDICTOR_FILE_UNREADABLE = "The file could not be read. Upload it again, or remove it from the predictors.",
+    PREDICTOR_GEOTIFF_INVALID = "The file is not a readable GeoTIFF. Export it again as a GeoTIFF, or remove it from the predictors.",
+    PREDICTOR_LAYER_COUNT_INVALID = "Each predictor must have exactly one band. Save each band as its own GeoTIFF.",
+    PREDICTOR_EMPTY = "The file has no data in the area used. Replace it or remove it from the predictors.",
     PREDICTOR_GRID_INCOMPATIBLE = "Selected predictor rasters do not share an aligned grid.",
     PREDICTOR_CRS_INCOMPATIBLE = "Occurrence and predictor coordinate reference systems are incompatible.",
     PREDICTOR_COVERAGE_INSUFFICIENT = "Predictor coverage is incomplete at occurrence locations.",
     OCCURRENCE_COVERAGE_THRESHOLD_NOT_MET = "Occurrence coverage is below the configured threshold.",
+    PREDICTOR_CRS_UNRESOLVED = "The file has no coordinate reference system and it could not be determined. Assign the correct CRS in a GIS application and upload the file again.",
+    OCCURRENCE_CRS_MISSING = "The file has no coordinate reference system and it could not be determined. Add the CRS, for example with a .prj file, and upload it again.",
+    OCCURRENCE_CRS_INCOMPATIBLE = "The occurrences cannot be transformed to the coordinate reference system of the predictors.",
+    PREDICTORS_DO_NOT_OVERLAP = "The predictors do not share an area.",
+    STUDY_AREA_EMPTY = "The study area contains no cells with data in every predictor.",
+    STUDY_AREA_UNSUPPORTED = "The occurrences are too far apart for a buffer. Use the area shared by every predictor.",
+    PREDICTOR_SUBSET_TOO_SMALL = "Only the area around the occurrences was uploaded for this file, and it does not cover the study area or every occurrence. Add the original file again on the Data screen, or use the automatic study area.",
+    INPUT_RESOURCE_LIMIT_EXCEEDED = "The input exceeds the supported size.",
     BACKGROUND_CAPACITY_INSUFFICIENT = "The requested background-point count exceeds the usable predictor cells. Reduce the background-point count."
   )
   if (!is.null(messages[[code]])) messages[[code]] else sprintf("Scientific validation failed: %s.", code)
 }
 
-preflight_result <- function(request, validated = NULL, failure_code = NULL) {
-  blocked <- !is.null(failure_code)
-  message <- if (blocked) validation_failure_message(failure_code) else "The configured inputs passed authoritative scientific validation."
+preflight_result <- function(request, validated = NULL, failure = NULL) {
+  blocked <- !is.null(failure)
+  message <- if (blocked) named_failure_message(request, failure) else "The configured inputs passed authoritative scientific validation."
   warnings <- list()
   if (!is.null(validated) && validated$summary$deduplicatedOccurrences > 0L) warnings[[length(warnings) + 1L]] <- sprintf("%d duplicate coordinates will be removed automatically.", validated$summary$deduplicatedOccurrences)
   if (!is.null(validated) && validated$summary$uncoveredOccurrences > 0L) warnings[[length(warnings) + 1L]] <- sprintf("%d uncovered occurrences will be excluded by policy.", validated$summary$uncoveredOccurrences)
-  list(
+  if (!is.null(validated)) warnings <- c(warnings, data_warnings(request, validated$summary$acceptedOccurrences))
+  result <- list(
     analysisId = request$analysisId,
     inputRevision = request$inputRevision,
     configurationRevision = request$configurationRevision,
@@ -375,8 +476,12 @@ preflight_result <- function(request, validated = NULL, failure_code = NULL) {
       list(id = "occurrence.duplicates.authoritative", label = "Duplicate-coordinate policy", status = if (length(warnings) > 0L) "warning" else "passed", message = "Exact duplicate coordinates are removed deterministically.")
     ),
     warnings = warnings,
-    blockers = if (blocked) list(message) else list(),
+    blockers = if (blocked) lapply(failure_blockers(request, failure), `[[`, "message") else list(),
     createdAt = request$createdAt,
     completedAt = format(Sys.time(), "%Y-%m-%dT%H:%M:%OS3Z", tz = "UTC")
   )
+  if (!is.null(validated)) result$preparation <- validated$preparation
+  if (!is.null(validated$predictorAdvice)) result$predictorAdvice <- validated$predictorAdvice
+  if (blocked) result$problems <- failure_blockers(request, failure)
+  result
 }

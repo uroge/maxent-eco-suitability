@@ -1,6 +1,12 @@
 source("r/validate.R")
+source("r/cache.R")
 source("r/profile.R")
 source("r/raster-assets.R")
+source("r/crs.R")
+source("r/grid.R")
+source("r/study-area.R")
+source("r/prepare.R")
+source("r/advice.R")
 source("r/model.R")
 source("r/artifacts.R")
 
@@ -19,7 +25,7 @@ tryCatch({
   if (identical(mode, "profile")) {
     result <- tryCatch(
       profile_inputs(request, capabilities, arguments[[3L]], emit, arguments[[2L]]),
-      validation_error = function(error) profile_failure_result(request, error$code)
+      validation_error = function(error) profile_failure_result(request, error)
     )
     jsonlite::write_json(result, file.path(arguments[[3L]], "job-result.json"), auto_unbox = TRUE, null = "null")
     emit(list(kind = "completed", result = result))
@@ -28,12 +34,12 @@ tryCatch({
   validated <- tryCatch(
     validate_run(request, capabilities, arguments[[3L]], emit, arguments[[2L]]),
     validation_error = function(error) {
-      if (identical(mode, "validate")) return(structure(list(code = error$code), class = "preflight_blocked"))
+      if (identical(mode, "validate")) return(structure(list(failure = error), class = "preflight_blocked"))
       stop(error)
     }
   )
   if (identical(mode, "validate")) {
-    result <- if (inherits(validated, "preflight_blocked")) preflight_result(request, failure_code = validated$code) else preflight_result(request, validated = validated)
+    result <- if (inherits(validated, "preflight_blocked")) preflight_result(request, failure = validated$failure) else preflight_result(request, validated = validated)
     jsonlite::write_json(result, file.path(arguments[[3L]], "job-result.json"), auto_unbox = TRUE, null = "null")
     emit(list(kind = "completed", result = result))
     quit(save = "no", status = 0L)

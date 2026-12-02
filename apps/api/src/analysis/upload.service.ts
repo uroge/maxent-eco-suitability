@@ -139,6 +139,7 @@ export class UploadService {
           multipart: Boolean(upload.multipartUploadId),
           partSizeBytes: upload.multipartUploadId ? partSizeBytes : null,
           status: upload.status,
+          ...(upload.derivation ? { derivation: upload.derivation } : {}),
         })),
       })),
     );
@@ -216,6 +217,7 @@ export class UploadService {
       component,
       multipartUploadId,
       status: 'pending',
+      ...(request.derivation ? { derivation: request.derivation } : {}),
     };
     const result = await this.repository.registerFile(
       dataset,
@@ -443,6 +445,7 @@ export class UploadService {
         sha256Verification: 'client-declared',
         contentType: upload.contentType ?? null,
         component: upload.component ?? null,
+        ...(upload.derivation ? { derivation: upload.derivation } : {}),
       })),
       attachedAt: new Date().toISOString(),
     };
@@ -521,6 +524,7 @@ export class UploadService {
           sha256Verification: file.sha256Verification,
           contentType: file.contentType,
           component: file.component,
+          ...(file.derivation ? { derivation: file.derivation } : {}),
         })),
       })),
     };
@@ -655,6 +659,10 @@ export class UploadService {
     file: CreateUploadFileRequest,
   ): ShapefileComponent | undefined {
     const extension = this.extension(file.originalName);
+    // Only single GeoTIFF predictors are uploaded as subsets of a larger original.
+    if (file.derivation && dataset.format !== 'geotiff') {
+      throw this.validationError();
+    }
     if (dataset.format === 'shapefile') {
       if (
         !file.component ||

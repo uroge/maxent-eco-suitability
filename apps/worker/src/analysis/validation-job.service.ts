@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   analysisInputDatasetSchema,
+  validationPolicyVersion as policyVersion,
   type AnalysisConfiguration,
   type AnalysisInputDataset,
   type AnalysisInputProfile,
@@ -23,7 +24,6 @@ import { FinishValidationJobScript } from './worker-scripts';
 
 const analysisKeyPrefix = 'ecosuitability:analysis:';
 const inputsKeyPrefix = 'ecosuitability:analysis-inputs:';
-const policyVersion = '2026-10-01';
 
 type ValidationAnalysis = {
   ownerId: string;

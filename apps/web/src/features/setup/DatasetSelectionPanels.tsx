@@ -14,7 +14,10 @@ import { UploadCloud } from 'lucide-react';
 import { analysisHelp } from '../analysis/analysis-help';
 import { formatAccept } from './data-upload-model';
 import { PredictorPreviews } from './PredictorPreviews';
+import { FutureClimateWarning } from './FutureClimateWarning';
 import type { OccurrenceFormat } from './upload-workflow-machine';
+import { UploadPreparationSummary } from './UploadPreparationSummary';
+import type { UploadPreparation } from './useUploadPreparation';
 
 type DatasetSelectionPanelsProps = {
   format: OccurrenceFormat;
@@ -24,6 +27,7 @@ type DatasetSelectionPanelsProps = {
   onOccurrenceFilesChange: (files: File[]) => void;
   onPredictorFilesChange: (files: File[]) => void;
   predictorFiles: File[];
+  preparation?: UploadPreparation;
 };
 
 export const DatasetSelectionPanels: React.FC<DatasetSelectionPanelsProps> = ({
@@ -34,6 +38,7 @@ export const DatasetSelectionPanels: React.FC<DatasetSelectionPanelsProps> = ({
   onOccurrenceFilesChange,
   onPredictorFilesChange,
   predictorFiles,
+  preparation,
 }) => (
   <div className="grid gap-6 lg:grid-cols-2">
     {!hasOccurrence ? (
@@ -117,6 +122,8 @@ export const DatasetSelectionPanels: React.FC<DatasetSelectionPanelsProps> = ({
           onChange={(event) => onPredictorFilesChange(Array.from(event.target.files ?? []))}
         />
       </label>
+      <FutureClimateWarning names={predictorFiles.map((file) => file.name)} />
+      {preparation ? <UploadPreparationSummary preparation={preparation} /> : null}
       <PredictorPreviews files={predictorFiles} />
     </Card>
   </div>

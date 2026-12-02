@@ -36,7 +36,7 @@ function suitabilityWindow(display) {
   return body;
 }
 
-const state = {
+const initialState = () => ({
   status: 'draft',
   inputRevision: 0,
   configurationRevision: 0,
@@ -44,7 +44,9 @@ const state = {
   datasets: [],
   pendingDatasets: new Map(),
   runReads: 0,
-};
+});
+
+const state = initialState();
 
 const cors = {
   'Access-Control-Allow-Origin': `http://127.0.0.1:${process.env.E2E_WEB_PORT ?? 3000}`,
@@ -278,6 +280,12 @@ createServer(async (request, response) => {
     sendJson(response, { ok: true });
     return;
   }
+  // Lets each spec start from a new draft analysis.
+  if (url.pathname === '/reset' && request.method === 'POST') {
+    Object.assign(state, initialState());
+    sendJson(response, { ok: true });
+    return;
+  }
   if (url.pathname.startsWith('/storage/') && request.method === 'PUT') {
     for await (const chunk of request) {
       // Consume the browser upload without retaining scientific input data.
@@ -301,10 +309,12 @@ createServer(async (request, response) => {
     return;
   }
 
+  // Batched uploads carry an idempotency key for each dataset in the body instead.
   const mutation =
     request.method !== 'GET' &&
     !url.pathname.includes('/results/') &&
-    !url.pathname.includes('/map/');
+    !url.pathname.includes('/map/') &&
+    !url.pathname.includes('/upload-batches');
   if (!requireHeaders(request, response, mutation)) {
     return;
   }
@@ -338,6 +348,54 @@ createServer(async (request, response) => {
     const id = body.kind === 'occurrence' ? occurrenceId : predictorId;
     state.pendingDatasets.set(id, { id, kind: body.kind, format: body.format });
     sendJson(response, { dataset: uploadDataset(id, body.kind, body.format) }, 201);
+    return;
+  }
+  if (url.pathname === `/v1/analyses/${analysisId}/upload-batches` && request.method === 'POST') {
+    const body = await readJson(request);
+    const results = body.datasets.map((item) => {
+      const id = item.kind === 'occurrence' ? occurrenceId : predictorId;
+      const [file] = item.files;
+      state.pendingDatasets.set(id, {
+        id,
+        kind: item.kind,
+        format: item.format,
+        name: file.originalName,
+        contentType: file.contentType ?? null,
+      });
+      return {
+        status: 'created',
+        dataset: uploadDataset(id, item.kind, item.format),
+        files: [
+          {
+            id: `up_${id.slice(3)}`,
+            multipart: false,
+            status: 'pending',
+            uploadUrl: `http://127.0.0.1:${port}/storage/up_${id.slice(3)}`,
+            partSizeBytes: null,
+          },
+        ],
+      };
+    });
+    sendJson(response, { results });
+    return;
+  }
+  if (
+    url.pathname === `/v1/analyses/${analysisId}/upload-batches/complete` &&
+    request.method === 'POST'
+  ) {
+    const body = await readJson(request);
+    const results = body.datasets.map((item) => {
+      const pending = state.pendingDatasets.get(item.datasetId);
+      if (!state.datasets.some((entry) => entry.id === pending.id)) {
+        state.datasets.push(pending);
+        state.inputRevision += 1;
+      }
+      return {
+        status: 'completed',
+        dataset: uploadDataset(pending.id, pending.kind, pending.format),
+      };
+    });
+    sendJson(response, { results });
     return;
   }
   const fileCreate = url.pathname.match(/\/upload-datasets\/(ds_[a-z0-9]+)\/files$/);

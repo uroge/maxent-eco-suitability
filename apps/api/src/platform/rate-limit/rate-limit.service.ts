@@ -45,8 +45,12 @@ export class RateLimitService {
     ) as Record<RateLimitScope, RateLimiterRedis>;
   }
 
-  public async consume(scope: RateLimitScope, key: string): Promise<void> {
-    await this.limiters[scope].consume(key);
+  public async consume(
+    scope: RateLimitScope,
+    key: string,
+    points = 1,
+  ): Promise<void> {
+    await this.limiters[scope].consume(key, points);
   }
 
   public retryAfterSeconds(error: unknown): number {

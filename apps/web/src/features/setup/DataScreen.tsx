@@ -79,6 +79,7 @@ export const DataScreen: React.FC<{ analysisId: string; example?: boolean }> = (
             format={state.format}
             occurrenceFiles={state.occurrenceFiles}
             predictorFiles={state.predictorFiles}
+            preparation={state.preparation}
             onFormatChange={actions.setFormat}
             onOccurrenceFilesChange={actions.setOccurrenceFiles}
             onPredictorFilesChange={actions.setPredictorFiles}

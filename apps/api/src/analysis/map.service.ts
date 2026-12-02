@@ -1,12 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type {
+  GeographicBounds,
   MapCapabilities,
   MapInspection,
   Principal,
   SuitabilityWindowQuery,
 } from '@ecosuitability/contracts';
-import { suitabilityWindowFormat } from '@ecosuitability/contracts';
+import {
+  geographicBoundsSchema,
+  suitabilityWindowFormat,
+} from '@ecosuitability/contracts';
 import { geodesicDistanceMetres } from '@ecosuitability/geo-utils';
 import type { ApiEnvironment } from '../env';
 import { ApiException } from '../platform/errors/api.exception';
@@ -19,8 +23,6 @@ type TileStyle = 'suitability' | 'threshold' | 'predictor' | 'terrainrgb';
 type PointResponse = { values?: unknown[] };
 
 type GeoJsonPosition = [number, number];
-
-type GeographicBounds = [number, number, number, number];
 
 const transparentPng = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYGD4DwABBAEAHnOcQAAAAABJRU5ErkJggg==',
@@ -215,7 +217,7 @@ export class MapService {
       throw this.notFound();
     }
     const rasterBounds = mapAsset
-      ? mapAsset.raster.bounds
+      ? this.geographicBounds(mapAsset.raster)
       : this.outputRasterBounds(analysis);
     if (rasterBounds && !this.tileIntersectsBounds(z, x, y, rasterBounds)) {
       return { body: transparentPng, contentType: 'image/png' };
@@ -278,7 +280,8 @@ export class MapService {
     if (!asset) {
       throw this.notFound();
     }
-    if (!this.tileIntersectsBounds(z, x, y, asset.raster.bounds)) {
+    const terrainBounds = this.geographicBounds(asset.raster);
+    if (terrainBounds && !this.tileIntersectsBounds(z, x, y, terrainBounds)) {
       return { body: transparentPng, contentType: 'image/png' };
     }
     const url = new URL(
@@ -466,15 +469,9 @@ export class MapService {
   private mapBounds(
     analysis: StoredAnalysis,
   ): [number, number, number, number] {
-    const rasterBounds = analysis.inputProfile?.rasters[0]?.bounds;
-    if (
-      rasterBounds &&
-      rasterBounds[0] >= -180 &&
-      rasterBounds[2] <= 180 &&
-      rasterBounds[1] >= -90 &&
-      rasterBounds[3] <= 90
-    ) {
-      return rasterBounds;
+    const published = this.outputRasterBounds(analysis);
+    if (published) {
+      return published;
     }
     const coordinates: GeoJsonPosition[] = [];
     const visit = (value: unknown): void => {
@@ -612,16 +609,32 @@ export class MapService {
     }
   }
 
+  // Receipts from before geographic bounds were recorded hold bounds in the raster's own CRS.
+  private geographicBounds(raster: {
+    bounds: GeographicBounds;
+    geographicBounds?: GeographicBounds;
+  }): GeographicBounds | undefined {
+    const bounds = raster.geographicBounds ?? raster.bounds;
+    return geographicBoundsSchema.safeParse(bounds).data;
+  }
+
   private outputRasterBounds(
     analysis: StoredAnalysis,
   ): GeographicBounds | undefined {
-    const predictorBounds = (analysis.mapAssets ?? []).map(
-      (asset) => asset.raster.bounds,
+    const published = (analysis.mapAssets ?? []).map((asset) =>
+      this.geographicBounds(asset.raster),
     );
-    const bounds =
-      predictorBounds.length > 0
-        ? predictorBounds
-        : (analysis.inputProfile?.rasters ?? []).map((raster) => raster.bounds);
+    const candidates =
+      published.length > 0
+        ? published
+        : (analysis.inputProfile?.rasters ?? []).map((raster) =>
+            this.geographicBounds(raster),
+          );
+    const bounds = candidates.filter((value) => value !== undefined);
+    // One raster that cannot be placed makes the shared area unknown.
+    if (bounds.length < candidates.length) {
+      return undefined;
+    }
     if (bounds.length === 0) {
       return undefined;
     }

@@ -13,7 +13,10 @@ import {
 import { analysisKeys, useAnalysisApi } from '../analysis/api';
 import { matchesRestoredFiles } from './data-upload-model';
 import { createTaskProgressThrottle } from './task-progress-throttle';
+import { createUploadBatch, type UploadBatch } from '@/lib/upload-batch';
+import { restoreSubsetFiles } from '../raster/restore-subsets';
 import { useDataUploadMutations } from './useDataUploadMutations';
+import { useUploadPreparation } from './useUploadPreparation';
 import {
   hasUnresolvedUploadTasks,
   createUploadWorkflow,
@@ -66,11 +69,17 @@ export const useDataUploads = (analysisId: string) => {
   const exampleStarted = useRef(false);
   const finishInFlight = useRef(false);
   const startInFlight = useRef(false);
+  const restoring = useRef(new Set<string>());
   const [workflow] = useState(createUploadWorkflow);
   const state = useSyncExternalStore(
     workflow.subscribe,
     workflow.getSnapshot,
     workflow.getSnapshot
+  );
+  const { preparation, prepared } = useUploadPreparation(
+    state.format,
+    state.occurrenceFiles,
+    state.predictorFiles
   );
   const { dispatch } = workflow;
   const progress = useMemo(
@@ -161,27 +170,33 @@ export const useDataUploads = (analysisId: string) => {
   );
 
   const runTask = useCallback(
-    async (taskId: string): Promise<void> => {
-      const current = workflow.getSnapshot();
-      const task = current.tasksById[taskId];
-      if (
-        !task ||
-        task.status === 'complete' ||
-        controllers.current.has(taskId) ||
-        (task.datasetId && current.restoredAttachments[task.datasetId] === 'attaching') ||
-        finishInFlight.current ||
-        isUploadFinishing(current.phase)
-      ) {
-        return;
-      }
-      const controller = new AbortController();
-      controllers.current.set(taskId, controller);
+    async (taskId: string, uploadBatch?: UploadBatch): Promise<void> => {
+      // Every task of a batch takes part, even one that does not run, so the others never wait.
+      const batch = uploadBatch?.participant();
       try {
-        await uploadTask({ controller, task });
-      } catch {
-        // The mutation already records the failure or pause on the task.
+        const current = workflow.getSnapshot();
+        const task = current.tasksById[taskId];
+        if (
+          !task ||
+          task.status === 'complete' ||
+          controllers.current.has(taskId) ||
+          (task.datasetId && current.restoredAttachments[task.datasetId] === 'attaching') ||
+          finishInFlight.current ||
+          isUploadFinishing(current.phase)
+        ) {
+          return;
+        }
+        const controller = new AbortController();
+        controllers.current.set(taskId, controller);
+        try {
+          await uploadTask({ batch, controller, task });
+        } catch {
+          // The mutation already records the failure or pause on the task.
+        } finally {
+          controllers.current.delete(taskId);
+        }
       } finally {
-        controllers.current.delete(taskId);
+        batch?.leave();
       }
     },
     [uploadTask, workflow]
@@ -197,10 +212,11 @@ export const useDataUploads = (analysisId: string) => {
         return false;
       }
       dispatch({ type: 'tasks-added', tasks, clearSelection });
-      await Promise.all(tasks.map(({ key }) => runTask(key)));
+      const batch = createUploadBatch(api, analysisId, tasks.length);
+      await Promise.all(tasks.map(({ key }) => runTask(key, batch)));
       return finishInputs(navigation);
     },
-    [dispatch, finishInputs, runTask, workflow]
+    [analysisId, api, dispatch, finishInputs, runTask, workflow]
   );
 
   const startSelected = useCallback(async (): Promise<void> => {
@@ -219,7 +235,9 @@ export const useDataUploads = (analysisId: string) => {
           })
         );
       }
-      for (const file of state.predictorFiles) {
+      // Predictors are replaced by the part around the occurrences when that saves upload.
+      const predictors = await prepared();
+      for (const { file } of predictors) {
         tasks.push(createTask({ files: [file], format: predictorFormat(file), kind: 'predictor' }));
       }
       if (!tasks.length) {
@@ -230,7 +248,7 @@ export const useDataUploads = (analysisId: string) => {
     } finally {
       startInFlight.current = false;
     }
-  }, [finishInputs, runBatch, state.format, state.occurrenceFiles, state.predictorFiles]);
+  }, [finishInputs, prepared, runBatch, state.format, state.occurrenceFiles]);
 
   const startExample = useCallback(async (): Promise<void> => {
     if (exampleStarted.current) {
@@ -300,25 +318,40 @@ export const useDataUploads = (analysisId: string) => {
         await finishInputs('push');
         return;
       }
-      if (!matchesRestoredFiles(upload, files)) {
-        dispatch({
-          type: 'workflow-failed',
-          message:
-            'Select the same local files (matching names and sizes) to resume. Checksums are verified before reuse.',
-        });
+      // A predictor subset is rebuilt from its original before the files are compared. Only one
+      // resume of a dataset runs at a time.
+      if (restoring.current.has(upload.id)) {
         return;
       }
-      const task = existingTask
-        ? { ...existingTask, files }
-        : createTask({
-            datasetId: upload.id,
-            files,
-            format: upload.format,
-            kind: upload.kind,
-            replaceDatasetId: upload.replaceDatasetId ?? undefined,
+      restoring.current.add(upload.id);
+      try {
+        const restored = await restoreSubsetFiles(upload, files);
+        if ('message' in restored) {
+          dispatch({ type: 'workflow-failed', message: restored.message });
+          return;
+        }
+        if (!matchesRestoredFiles(upload, restored.files)) {
+          dispatch({
+            type: 'workflow-failed',
+            message:
+              'Select the same local files (matching names and sizes) to resume. Checksums are verified before reuse.',
           });
-      dispatch({ type: 'restored-attachment-settled', datasetId: upload.id, outcome: 'resumed' });
-      await runBatch([task], 'push', false);
+          return;
+        }
+        const task = existingTask
+          ? { ...existingTask, files: restored.files }
+          : createTask({
+              datasetId: upload.id,
+              files: restored.files,
+              format: upload.format,
+              kind: upload.kind,
+              replaceDatasetId: upload.replaceDatasetId ?? undefined,
+            });
+        dispatch({ type: 'restored-attachment-settled', datasetId: upload.id, outcome: 'resumed' });
+        await runBatch([task], 'push', false);
+      } finally {
+        restoring.current.delete(upload.id);
+      }
     },
     [attachCompleted, dispatch, finishInputs, runBatch, workflow]
   );
@@ -441,6 +474,6 @@ export const useDataUploads = (analysisId: string) => {
       starting: isUploadStarting(state.phase),
     },
     queries: { activeUploads, inputs },
-    state: { ...state, tasks },
+    state: { ...state, preparation, tasks },
   };
 };

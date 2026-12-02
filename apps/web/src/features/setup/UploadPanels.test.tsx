@@ -101,6 +101,66 @@ describe('focused upload panels', () => {
     expect(onReplace).toHaveBeenCalledWith(dataset.id, dataset.kind, dataset.format, [replacement]);
   });
 
+  it('warns that predictor subsets follow the occurrences being replaced', () => {
+    const file = {
+      component: null,
+      contentType: null,
+      declaredSha256: 'a'.repeat(64),
+      sha256Verification: 'worker-verified' as const,
+      size: 10,
+    };
+    const predictor = {
+      ...dataset,
+      id: 'ds_22222222222222222222222222222222',
+      kind: 'predictor' as const,
+      format: 'geotiff' as const,
+    };
+    const manifest = (derivation?: object): AnalysisInputManifest => ({
+      analysisId: dataset.analysisId,
+      inputRevision: 1,
+      datasets: [
+        {
+          attachedAt: '2026-11-03T10:05:00.000Z',
+          dataset,
+          files: [
+            {
+              ...file,
+              originalName: 'points.csv',
+              uploadId: 'up_11111111111111111111111111111111',
+            },
+          ],
+        },
+        {
+          attachedAt: '2026-11-03T10:05:00.000Z',
+          dataset: predictor,
+          files: [
+            {
+              ...file,
+              originalName: 'bio1.tif',
+              uploadId: 'up_22222222222222222222222222222222',
+              derivation: derivation as never,
+            },
+          ],
+        },
+      ],
+    });
+    const message = /uploaded only around these occurrences/;
+
+    const { rerender } = render(
+      <AttachedDatasetsPanel manifest={manifest()} onRemove={vi.fn()} onReplace={vi.fn()} />
+    );
+    expect(screen.queryByText(message)).toBeNull();
+
+    rerender(
+      <AttachedDatasetsPanel
+        manifest={manifest({ kind: 'geotiff-subset', coveredBufferKm: 250 })}
+        onRemove={vi.fn()}
+        onReplace={vi.fn()}
+      />
+    );
+    expect(screen.getByText(message)).toBeTruthy();
+  });
+
   it('shows task-specific pause and retry controls', () => {
     const base: UploadTask = {
       files: [new File(['raster'], 'elevation.tif')],

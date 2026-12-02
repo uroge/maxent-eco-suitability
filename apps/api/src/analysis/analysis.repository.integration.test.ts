@@ -3,6 +3,7 @@ import { Queue } from 'bullmq';
 import {
   analysisQueueName,
   analysisQueuePrefix,
+  type DataPreparation,
 } from '@ecosuitability/contracts';
 import { createClient, type RedisClientType } from 'redis';
 import { GenericContainer, type StartedTestContainer } from 'testcontainers';
@@ -136,6 +137,25 @@ describe.runIf(integrationEnabled)(
 
     let queue: Queue;
 
+    const preparation: DataPreparation = {
+      studyArea: {
+        strategy: 'predictor-intersection',
+        bufferKm: null,
+        geographicBounds: [5, 43, 16, 49],
+        validCells: 10,
+      },
+      grid: { crs: 'EPSG:4326', width: 5, height: 2, resolution: [1, 1] },
+      coarseningFactor: 1,
+      actions: [
+        {
+          code: 'grid-aligned',
+          datasetIds: [],
+          message: 'Aligned.',
+          changesValues: true,
+        },
+      ],
+    };
+
     const withPassedPreflight = (
       analysis: StoredAnalysis,
       manifest: ReturnType<typeof inputManifest>,
@@ -154,6 +174,7 @@ describe.runIf(integrationEnabled)(
         checks: [],
         warnings: [],
         blockers: [],
+        preparation,
         createdAt: '2026-08-31T12:00:00.000Z',
         completedAt: '2026-08-31T12:01:00.000Z',
       },
@@ -544,6 +565,7 @@ describe.runIf(integrationEnabled)(
         repository.findOwned(analysis.id, analysis.ownerId),
       ).resolves.toMatchObject({
         status: 'queued',
+        preflight: { preparation },
         execution: { outboxDispatchedAt: expect.any(String) },
         executionSnapshot: {
           configuration: analysis.configuration,
@@ -557,6 +579,7 @@ describe.runIf(integrationEnabled)(
               analysis.preflight?.configurationFingerprint,
             policyVersion: analysis.preflight?.policyVersion,
             completedAt: analysis.preflight?.completedAt,
+            preparation: expect.objectContaining({ coarseningFactor: 1 }),
           },
         },
       });

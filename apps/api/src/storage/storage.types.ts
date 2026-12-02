@@ -3,6 +3,7 @@ import type {
   ShapefileComponent,
   UploadDatasetFormat,
   UploadDatasetKind,
+  UploadFileDerivation,
 } from '@ecosuitability/contracts';
 
 export type DatasetSession = {
@@ -38,6 +39,8 @@ export type UploadSession = {
   component: ShapefileComponent | undefined;
   multipartUploadId: string | undefined;
   status: 'pending' | 'completed' | 'aborted';
+  // Untrusted description of the original a GeoTIFF subset was copied from.
+  derivation?: UploadFileDerivation;
 };
 
 export type AnalysisInputManifest = {

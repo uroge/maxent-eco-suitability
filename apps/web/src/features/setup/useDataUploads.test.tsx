@@ -131,6 +131,10 @@ describe('useDataUploads', () => {
     });
 
     await waitFor(() => expect(mocks.uploadDataset).toHaveBeenCalledTimes(2));
+    // Uploads started together share one batch of create and complete requests.
+    for (const call of mocks.uploadDataset.mock.calls) {
+      expect(call[5].batch).toBeDefined();
+    }
     expect(result.current.state.occurrenceFiles).toEqual([]);
     expect(result.current.state.predictorFiles).toEqual([]);
     expect(result.current.derived.starting).toBe(true);
@@ -229,6 +233,14 @@ describe('useDataUploads', () => {
 
     expect(result.current.state.tasks[0]?.status).toBe('complete');
     expect(mocks.push).toHaveBeenCalledWith(`/analyses/${analysisId}/setup/validation`);
+    // The first attempt ran in a batch; the retry continues the created dataset on its own.
+    const [first, retried] = mocks.uploadDataset.mock.calls;
+    expect(first![5].batch).toBeDefined();
+    expect(retried![5]).toMatchObject({
+      batch: undefined,
+      datasetId: 'ds_22222222222222222222222222222222',
+      idempotencyKey: first![5].idempotencyKey,
+    });
   });
 
   it('waits for an unresolved local upload before profiling restored inputs', async () => {

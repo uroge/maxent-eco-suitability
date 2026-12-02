@@ -209,7 +209,9 @@ elevation.tif
 vegetation.tif
 ```
 
-The intersection of the selected predictor rasters defines the study area.
+Predictors may differ in extent, grid, resolution and CRS. The scientific runtime crops them to
+the area around the occurrences, places them on one grid and reports every change; see
+[Automatic data preparation](docs/data-preparation.md).
 
 In simplified terms:
 

@@ -57,7 +57,8 @@ analysis.executionSnapshot = {
     configurationRevision = analysis.preflight.configurationRevision,
     configurationFingerprint = analysis.preflight.configurationFingerprint,
     policyVersion = analysis.preflight.policyVersion,
-    completedAt = analysis.preflight.completedAt
+    completedAt = analysis.preflight.completedAt,
+    preparation = analysis.preflight.preparation
   },
   queuedAt = now,
   processingExpiresAt = processingExpiresAt,

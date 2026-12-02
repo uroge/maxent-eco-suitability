@@ -104,6 +104,7 @@ export class ResultService {
       resultExpiresAt: manifest.resultExpiresAt,
       metrics,
       validation: summary.validation,
+      preparation: summary.preparation,
       configuration: configuration as AnalysisConfiguration,
     };
   }

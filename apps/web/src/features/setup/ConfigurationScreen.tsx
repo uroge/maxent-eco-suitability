@@ -21,6 +21,8 @@ import { QueryStateAlert } from '../analysis/QueryStateAlert';
 import { analysisKeys, idempotencyKey, useAnalysisApi } from '../analysis/api';
 import { SetupShell } from './SetupShell';
 import { OccurrenceConfigurationFields } from './OccurrenceConfigurationFields';
+import { StudyAreaFields } from './StudyAreaFields';
+import { uploadedBufferKm } from './study-area-model';
 import { PredictorConfigurationFields } from './PredictorConfigurationFields';
 import { ModelConfigurationFields } from './ModelConfigurationFields';
 import { EvaluationConfigurationFields } from './EvaluationConfigurationFields';
@@ -176,6 +178,11 @@ const ConfigurationForm: React.FC<ConfigurationFormProps> = ({
           profile={profile.profile}
         />
         <PredictorConfigurationFields form={form} predictors={predictors} />
+        <StudyAreaFields
+          form={form}
+          profile={profile.profile}
+          uploadedBufferKm={uploadedBufferKm(inputs.inputs)}
+        />
         <ModelConfigurationFields form={form} />
         <EvaluationConfigurationFields form={form} />
         <div className="flex justify-between">

@@ -1,3 +1,7 @@
+import type { OccurrenceArea } from '@ecosuitability/geo-utils';
+import type { PredictorSubsetResult } from './predictor-subset';
+import type { SubsetWindow, TiffSubsetResult } from './tiff-subset';
+
 export type RasterSummary = {
   valid: number;
   qualifying: number;
@@ -28,6 +32,16 @@ export type RasterOperations = {
     output: RasterSummary;
   };
   preview: { input: { file: File }; output: RasterPreview | null };
+  hash: { input: { file: Blob }; output: string };
+  'occurrence-points': {
+    input: { format: string; files: File[] };
+    output: Array<[number, number]> | null;
+  };
+  subset: {
+    input: { file: Blob; automaticArea: OccurrenceArea; uploadArea: OccurrenceArea['bounds'] };
+    output: PredictorSubsetResult;
+  };
+  'subset-window': { input: { file: Blob; window: SubsetWindow }; output: TiffSubsetResult };
 };
 
 export type RasterRequest = {

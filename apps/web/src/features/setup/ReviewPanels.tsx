@@ -7,6 +7,8 @@ import type {
 } from '@ecosuitability/contracts';
 import { Alert, Badge, Button, Card, Progress, InfoHelp } from '@ecosuitability/ui';
 import { analysisHelp } from '../analysis/analysis-help';
+import { studyAreaLabel } from './study-area-labels';
+import { PreparationSummary } from '../analysis/PreparationSummary';
 
 const list = (values: string[]): string => values.join(', ') || 'None';
 
@@ -116,7 +118,7 @@ export const ReviewSummaryPanels: React.FC<ReviewSummaryPanelsProps> = ({
               <dt className="text-muted-foreground">
                 Study area <InfoHelp label="Study area">{analysisHelp.studyArea}</InfoHelp>
               </dt>
-              <dd>Predictor intersection</dd>
+              <dd>{studyAreaLabel(config.studyArea)}</dd>
             </div>
             <div>
               <dt className="text-muted-foreground">
@@ -260,17 +262,30 @@ export const PreflightPanel: React.FC<PreflightPanelProps> = ({
         ))}
       </ul>
     ) : null}
+    {preflight?.preparation ? (
+      <div className="border-t border-border p-6">
+        <PreparationSummary preparation={preflight.preparation} />
+      </div>
+    ) : null}
     {preflight?.warnings.map((warning) => (
       <Alert className="m-4" variant="warning" key={warning}>
         {warning}
       </Alert>
     ))}
-    {preflight?.blockers.map((blocker) => (
-      <Alert className="m-4" variant="destructive" key={blocker}>
-        {blocker}{' '}
-        <Link className="underline" href={`/analyses/${analysisId}/setup/configuration`}>
-          Edit configuration
-        </Link>
+    {(
+      preflight?.problems ?? preflight?.blockers.map((message) => ({ message, datasetIds: [] }))
+    )?.map((problem) => (
+      <Alert className="m-4" variant="destructive" key={problem.message}>
+        {problem.message}{' '}
+        {problem.datasetIds.length ? (
+          <Link className="underline" href={`/analyses/${analysisId}/setup/data`}>
+            Replace or remove the file
+          </Link>
+        ) : (
+          <Link className="underline" href={`/analyses/${analysisId}/setup/configuration`}>
+            Edit configuration
+          </Link>
+        )}
       </Alert>
     ))}
     {preflight?.status === 'failed' ? (

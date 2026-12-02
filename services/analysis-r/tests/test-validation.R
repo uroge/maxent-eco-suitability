@@ -1,5 +1,12 @@
 source("r/validate.R")
+source("r/cache.R")
 source("r/profile.R")
+source("r/raster-assets.R")
+source("r/crs.R")
+source("r/grid.R")
+source("r/study-area.R")
+source("r/prepare.R")
+source("r/advice.R")
 
 expect_code <- function(expression, code) {
   observed <- tryCatch(
@@ -301,9 +308,10 @@ validated <- validate_predictors(
   files,
   predictor_configuration,
   "EPSG:4326",
-  coordinates
+  coordinates,
+  workspace
 )
-if (length(validated) != 2L) stop("Predictor validation failed.")
+if (length(validated$rasters) != 2L) stop("Predictor validation failed.")
 
 archive_source <- file.path(workspace, "archive-source.tif")
 file.copy(raster_a_path, archive_source)
@@ -331,7 +339,8 @@ expect_code(
     list(continuous = list(coverage_path)),
     list(predictors = predictor_configuration$predictors[1L]),
     "EPSG:4326",
-    coordinates
+    coordinates,
+    workspace
   ),
   "PREDICTOR_COVERAGE_INSUFFICIENT"
 )
@@ -347,9 +356,10 @@ excluded_coverage <- validate_predictors(
     )
   ),
   "EPSG:4326",
-  coordinates
+  coordinates,
+  workspace
 )
-if (attr(excluded_coverage, "coverage_percent") != 80) {
+if (excluded_coverage$coveragePercent != 80) {
   stop("Occurrence coverage percentage is incorrect.", call. = FALSE)
 }
 expect_code(
@@ -365,7 +375,8 @@ expect_code(
       )
     ),
     "EPSG:4326",
-    coordinates
+    coordinates,
+    workspace
   ),
   "OCCURRENCE_COVERAGE_THRESHOLD_NOT_MET"
 )
@@ -386,9 +397,10 @@ expect_code(
     list(continuous = list(wrong_crs_path)),
     list(predictors = predictor_configuration$predictors[1L]),
     "EPSG:4326",
-    coordinates
+    coordinates,
+    workspace
   ),
-  "PREDICTOR_CRS_INCOMPATIBLE"
+  "PREDICTOR_COVERAGE_INSUFFICIENT"
 )
 
 csv_profile <- profile_tabular_occurrence(csv_path, "csv")
@@ -500,7 +512,7 @@ passed_preflight <- preflight_result(
     policyVersion = "2026-10-01",
     createdAt = "2026-10-17T12:00:00.000Z"
   ),
-  validated = list(summary = list(deduplicatedOccurrences = 0L, uncoveredOccurrences = 0L))
+  validated = list(summary = list(deduplicatedOccurrences = 0L, uncoveredOccurrences = 0L), preparation = NULL)
 )
 if (
   !identical(passed_preflight$status, "passed") ||

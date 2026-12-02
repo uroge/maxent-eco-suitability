@@ -14,6 +14,7 @@ import {
 } from '@ecosuitability/contracts';
 import { responseError } from '@/lib/api-error';
 import { uploadDataset } from '@/lib/direct-upload';
+import type { UploadBatchParticipant } from '@/lib/upload-batch';
 import { analysisKeys, idempotencyKey, useAnalysisApi } from '../analysis/api';
 import { fileIntent, shapefileComponent } from './data-upload-model';
 import type { TaskProgressThrottle } from './task-progress-throttle';
@@ -22,6 +23,7 @@ import type { UploadTask, UploadWorkflowEvent } from './upload-workflow-machine'
 type UploadTaskVariables = {
   controller: AbortController;
   task: UploadTask;
+  batch?: UploadBatchParticipant;
 };
 
 type ExampleAssets = {
@@ -79,7 +81,7 @@ export const useDataUploadMutations = ({
   });
 
   const upload = useMutation<string, Error, UploadTaskVariables>({
-    mutationFn: ({ controller, task }) =>
+    mutationFn: ({ batch, controller, task }) =>
       uploadDataset(
         api,
         analysisId,
@@ -100,6 +102,7 @@ export const useDataUploadMutations = ({
           replaceDatasetId: task.replaceDatasetId,
           resume: task.resume,
           signal: controller.signal,
+          batch,
           onDatasetReady: (datasetId) => {
             dispatch({ type: 'task-dataset-ready', taskId: task.key, datasetId });
           },

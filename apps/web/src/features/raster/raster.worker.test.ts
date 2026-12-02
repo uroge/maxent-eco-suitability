@@ -73,4 +73,13 @@ describe('raster worker module loading', () => {
     await reply(2);
     expect(loadRasterWasm).toHaveBeenCalledOnce();
   });
+
+  it('hashes a file without loading the raster module', async () => {
+    send({ id: 4, operation: 'hash', file: new File(['abc'], 'abc.txt') });
+    expect(await reply(4)).toEqual({
+      id: 4,
+      result: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    });
+    expect(loadRasterWasm).not.toHaveBeenCalled();
+  });
 });

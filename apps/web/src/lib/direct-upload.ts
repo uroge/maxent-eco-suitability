@@ -1,7 +1,11 @@
 'use client';
 
-import { sha256 } from '@noble/hashes/sha2.js';
+import { sha256File } from '../features/raster/file-hash';
+import { requestFromPool } from '../features/raster/raster-worker-pool';
+import type { UploadFileDerivation } from '@ecosuitability/contracts';
 import { responseError } from './api-error';
+import type { UploadBatchParticipant } from './upload-batch';
+import { fileDerivation } from './upload-derivations';
 
 export type ApiClient = {
   request: (path: string, options?: RequestInit) => Promise<Response>;
@@ -25,6 +29,8 @@ export type UploadDatasetOptions = {
   signal?: AbortSignal;
   onDatasetReady?: (datasetId: string) => void;
   onProgress?: (progress: UploadProgress) => void;
+  /** Sends a new dataset's create and complete steps with the other uploads in its batch. */
+  batch?: UploadBatchParticipant;
 };
 
 export type DirectUploadResumeState = {
@@ -53,19 +59,102 @@ const maxConcurrentUploads = 4;
 
 const maxAttempts = 3;
 
-export const hashFile = async (file: File): Promise<string> => {
-  const hash = sha256.create();
+const maxRateLimitRetries = 3;
 
-  for (let offset = 0; offset < file.size; offset += defaultPartSizeBytes) {
-    hash.update(
-      new Uint8Array(await file.slice(offset, offset + defaultPartSizeBytes).arrayBuffer())
-    );
-  }
+const maxRetryAfterMilliseconds = 30_000;
 
-  return Array.from(hash.digest())
-    .map((value) => value.toString(16).padStart(2, '0'))
-    .join('');
+const abortError = (): DOMException => new DOMException('The upload was cancelled.', 'AbortError');
+
+/** Bounds how many tasks run at once across every caller; cancelled waiters leave the queue. */
+export const createLimiter = (limit: number) => {
+  let active = 0;
+  const waiting: Array<() => void> = [];
+
+  const release = (): void => {
+    active -= 1;
+    waiting.shift()?.();
+  };
+
+  const acquire = async (signal: AbortSignal | undefined): Promise<void> => {
+    if (signal?.aborted) {
+      throw abortError();
+    }
+    if (active < limit) {
+      active += 1;
+      return;
+    }
+    await new Promise<void>((resolve, reject) => {
+      const start = (): void => {
+        signal?.removeEventListener('abort', cancel);
+        active += 1;
+        resolve();
+      };
+      const cancel = (): void => {
+        const index = waiting.indexOf(start);
+        if (index >= 0) {
+          waiting.splice(index, 1);
+        }
+        reject(abortError());
+      };
+      waiting.push(start);
+      signal?.addEventListener('abort', cancel, { once: true });
+    });
+  };
+
+  return {
+    run: async <T>(task: () => Promise<T>, signal?: AbortSignal): Promise<T> => {
+      await acquire(signal);
+      try {
+        return await task();
+      } finally {
+        release();
+      }
+    },
+  };
 };
+
+// Every file and part of every dataset shares these transfer slots.
+const transfers = createLimiter(maxConcurrentUploads);
+
+/**
+ * Hashes in a pooled worker so the page stays responsive. If no worker can run, it hashes on the
+ * main thread in small chunks with a yield between them.
+ */
+export const hashFile = async (file: File, signal?: AbortSignal): Promise<string> => {
+  try {
+    return await requestFromPool('hash', { file }, signal);
+  } catch {
+    if (signal?.aborted) {
+      throw abortError();
+    }
+    return sha256File(file, { chunkBytes: 1024 * 1024, yieldBetweenChunks: true, signal });
+  }
+};
+
+/** Milliseconds a Retry-After value asks to wait, bounded, or undefined when it is absent. */
+export const retryAfterMilliseconds = (
+  value: string | null,
+  now = Date.now()
+): number | undefined => {
+  if (!value) {
+    return undefined;
+  }
+  const seconds = Number(value);
+  const milliseconds = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(value) - now;
+  if (!Number.isFinite(milliseconds)) {
+    return undefined;
+  }
+  return Math.min(maxRetryAfterMilliseconds, Math.max(0, milliseconds));
+};
+
+class StorageUploadError extends Error {
+  public constructor(
+    message: string,
+    public readonly retryAfter?: number
+  ) {
+    super(message);
+  }
+}
 
 export const uploadDataset = async (
   api: ApiClient,
@@ -75,6 +164,11 @@ export const uploadDataset = async (
   files: DirectUploadFile[],
   options: UploadDatasetOptions
 ): Promise<string> => {
+  const batch = options.datasetId ? undefined : options.batch;
+  if (batch) {
+    return uploadBatchedDataset(api, analysisId, kind, format, files, options, batch);
+  }
+
   const datasetId =
     options.datasetId ??
     (
@@ -89,19 +183,14 @@ export const uploadDataset = async (
       })
     ).dataset.id;
   options.onDatasetReady?.(datasetId);
-  const progress = new Map<File, number>();
-  const totalBytes = files.reduce((total, entry) => total + entry.file.size, 0);
-
-  const reportProgress = (): void => {
-    options.onProgress?.({
-      loadedBytes: Array.from(progress.values()).reduce((total, value) => total + value, 0),
-      totalBytes,
-    });
-  };
+  const reportProgress = progressReporter(files, options);
 
   const uploads = await Promise.all(
     files.map(async ({ file, component }) => {
-      const digest = await hashFile(file);
+      const [digest, derivation] = await Promise.all([
+        hashFile(file, options.signal),
+        fileDerivation(file),
+      ]);
       const createdFile = await requestJson<CreatedFile>(
         api,
         `/v1/analyses/${analysisId}/upload-datasets/${datasetId}/files`,
@@ -111,13 +200,7 @@ export const uploadDataset = async (
             'Content-Type': 'application/json',
             'Idempotency-Key': `${options.idempotencyKey}-file-${datasetId.slice(-8)}-${digest.slice(0, 12)}`,
           },
-          body: JSON.stringify({
-            originalName: file.name,
-            size: file.size,
-            sha256: digest,
-            contentType: file.type || undefined,
-            component,
-          }),
+          body: JSON.stringify(fileRequest(file, digest, component, derivation)),
           signal: options.signal,
         }
       );
@@ -127,8 +210,7 @@ export const uploadDataset = async (
 
   for (const { file, upload } of uploads) {
     if (upload.status === 'completed') {
-      progress.set(file, file.size);
-      reportProgress();
+      reportProgress(file, file.size);
       continue;
     }
     const parts = await uploadFile(
@@ -139,10 +221,7 @@ export const uploadDataset = async (
       upload,
       options.resume,
       options.signal,
-      (loaded) => {
-        progress.set(file, loaded);
-        reportProgress();
-      }
+      (loaded) => reportProgress(file, loaded)
     );
     await requestNoContent(
       api,
@@ -164,6 +243,88 @@ export const uploadDataset = async (
     headers: { 'Idempotency-Key': `${options.idempotencyKey}-attach-${datasetId.slice(-8)}` },
     signal: options.signal,
   });
+  return datasetId;
+};
+
+const fileRequest = (
+  file: File,
+  digest: string,
+  component: DirectUploadFile['component'],
+  derivation: UploadFileDerivation | undefined
+) => ({
+  originalName: file.name,
+  size: file.size,
+  sha256: digest,
+  contentType: file.type || undefined,
+  component,
+  derivation,
+});
+
+const progressReporter = (files: DirectUploadFile[], options: UploadDatasetOptions) => {
+  const progress = new Map<File, number>();
+  const totalBytes = files.reduce((total, entry) => total + entry.file.size, 0);
+  return (file: File, loadedBytes: number): void => {
+    progress.set(file, loadedBytes);
+    options.onProgress?.({
+      loadedBytes: Array.from(progress.values()).reduce((total, value) => total + value, 0),
+      totalBytes,
+    });
+  };
+};
+
+// The server derives the same per-file and completion keys from the dataset's key as the
+// single-dataset requests above use, so either path can continue what the other started.
+const uploadBatchedDataset = async (
+  api: ApiClient,
+  analysisId: string,
+  kind: 'occurrence' | 'predictor',
+  format: 'csv' | 'xlsx' | 'geojson' | 'gpkg' | 'shapefile' | 'geotiff' | 'geotiff-zip',
+  files: DirectUploadFile[],
+  options: UploadDatasetOptions,
+  batch: UploadBatchParticipant
+): Promise<string> => {
+  const [digests, derivations] = await Promise.all([
+    Promise.all(files.map(({ file }) => hashFile(file, options.signal))),
+    Promise.all(files.map(({ file }) => fileDerivation(file))),
+  ]);
+  const created = await batch.create(
+    {
+      idempotencyKey: options.idempotencyKey,
+      kind,
+      format,
+      replaceDatasetId: options.replaceDatasetId,
+      files: files.map(({ file, component }, index) =>
+        fileRequest(file, digests[index], component, derivations[index])
+      ),
+    },
+    options.signal
+  );
+  const datasetId = created.dataset.id;
+  options.onDatasetReady?.(datasetId);
+  const reportProgress = progressReporter(files, options);
+  const completed: Array<{ uploadId: string; parts: UploadPart[] }> = [];
+  for (const [index, { file }] of files.entries()) {
+    const upload = created.files[index];
+    if (upload.status === 'completed') {
+      reportProgress(file, file.size);
+      continue;
+    }
+    const parts = await uploadFile(
+      api,
+      analysisId,
+      datasetId,
+      file,
+      upload,
+      options.resume,
+      options.signal,
+      (loaded) => reportProgress(file, loaded)
+    );
+    completed.push({ uploadId: upload.id, parts });
+  }
+  await batch.complete(
+    { idempotencyKey: options.idempotencyKey, datasetId, files: completed },
+    options.signal
+  );
   return datasetId;
 };
 
@@ -281,7 +442,10 @@ const putWithRetry = async (
   let activeUrl = url;
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
-      return await putWithXhr(activeUrl, body, contentType, signal, onProgress);
+      return await transfers.run(
+        () => putWithXhr(activeUrl, body, contentType, signal, onProgress),
+        signal
+      );
     } catch (error) {
       if (signal?.aborted) {
         throw new DOMException('The upload was cancelled.', 'AbortError');
@@ -292,11 +456,12 @@ const putWithRetry = async (
         break;
       }
 
-      if (attempt === 1 && refreshUrl) {
+      const retryAfter = error instanceof StorageUploadError ? error.retryAfter : undefined;
+      if (attempt === 1 && refreshUrl && retryAfter === undefined) {
         activeUrl = await refreshUrl();
       }
 
-      await delay(2 ** (attempt - 1) * 250 + Math.random() * 250, signal);
+      await delay(retryAfter ?? 2 ** (attempt - 1) * 250 + Math.random() * 250, signal);
     }
   }
 
@@ -334,15 +499,45 @@ const putWithXhr = async (
         }
         return;
       }
-      reject(new Error(`Storage upload failed with status ${request.status}.`));
+      reject(
+        new StorageUploadError(
+          `Storage upload failed with status ${request.status}.`,
+          request.status === 429 || request.status === 503
+            ? retryAfterMilliseconds(request.getResponseHeader('Retry-After'))
+            : undefined
+        )
+      );
     };
     request.onerror = () => reject(new Error('Storage upload failed.'));
     request.onabort = () => reject(new DOMException('The upload was cancelled.', 'AbortError'));
     request.send(body);
   });
 
-const requestJson = async <T>(api: ApiClient, path: string, options: RequestInit): Promise<T> => {
-  const response = await api.request(path, options);
+// A rate-limited request is retried after the time the API asks for. Requests that change state
+// carry idempotency keys, so repeating them is safe.
+const requestWithRateLimit = async (
+  api: ApiClient,
+  path: string,
+  options: RequestInit
+): Promise<Response> => {
+  for (let retry = 0; ; retry += 1) {
+    const response = await api.request(path, options);
+    if (response.status !== 429 || retry === maxRateLimitRetries) {
+      return response;
+    }
+    await delay(
+      retryAfterMilliseconds(response.headers.get('Retry-After')) ?? 1000 * 2 ** retry,
+      options.signal ?? undefined
+    );
+  }
+};
+
+export const requestJson = async <T>(
+  api: ApiClient,
+  path: string,
+  options: RequestInit
+): Promise<T> => {
+  const response = await requestWithRateLimit(api, path, options);
   if (!response.ok) {
     throw await responseError(response);
   }
@@ -355,7 +550,7 @@ const requestNoContent = async (
   path: string,
   options: RequestInit
 ): Promise<void> => {
-  const response = await api.request(path, options);
+  const response = await requestWithRateLimit(api, path, options);
   if (!response.ok) {
     throw await responseError(response);
   }
@@ -384,7 +579,7 @@ const delay = async (milliseconds: number, signal: AbortSignal | undefined): Pro
       'abort',
       () => {
         clearTimeout(timeout);
-        reject(new DOMException('The upload was cancelled.', 'AbortError'));
+        reject(abortError());
       },
       { once: true }
     );
