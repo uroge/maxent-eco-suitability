@@ -90,3 +90,35 @@ test('keeps both scientific atlas compositions inside their responsive safe area
     }
   }
 });
+
+test('switches and remembers the colour theme from the header', async ({ page }) => {
+  await page.goto('/help');
+
+  // Clicks made before hydration are lost, so each one is retried until it takes effect.
+  await expect(async () => {
+    await page.getByRole('radio', { name: 'Dark' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark', { timeout: 1000 });
+  }).toPass();
+
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.getByRole('radio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true');
+});
+
+test('fits the header at phone width and moves navigation into a menu', async ({ page }) => {
+  await page.setViewportSize({ height: 844, width: 390 });
+  await page.goto('/help');
+
+  await expect(page.getByRole('link', { name: 'New analysis' })).toBeVisible();
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    await expect(page.getByRole('navigation', { name: 'Mobile navigation' })).toBeVisible({
+      timeout: 1000,
+    });
+  }).toPass();
+  await page.getByRole('radio', { name: 'Light' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true
+  );
+});

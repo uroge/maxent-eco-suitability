@@ -1,6 +1,11 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import Home from './page';
+
+vi.mock('@clerk/nextjs', () => ({
+  useAuth: () => ({ isLoaded: true, isSignedIn: false }),
+  UserButton: () => null,
+}));
 
 describe('landing page', () => {
   it('renders the product landing content and truthful analysis CTA', () => {
@@ -18,7 +23,7 @@ describe('landing page', () => {
     expect(screen.getByText('How it works')).toBeDefined();
     expect(screen.getByRole('heading', { name: 'Accepted formats' })).toBeDefined();
     expect(screen.getByRole('contentinfo')).toBeDefined();
-    expect(screen.getByRole('navigation', { name: 'Utility navigation' })).toBeDefined();
+    expect(screen.getByRole('navigation', { name: 'Primary' })).toBeDefined();
     expect(
       screen.getByRole('img', {
         name: /scientific atlas illustration showing habitat suitability/i,

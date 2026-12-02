@@ -13,4 +13,6 @@ export const ClerkProvider: React.FC<ClerkProviderProps> = ({ children }) => chi
 
 export const SignIn: React.FC = () => null;
 
+export const UserButton: React.FC = () => null;
+
 export const SignUp: React.FC = () => null;
