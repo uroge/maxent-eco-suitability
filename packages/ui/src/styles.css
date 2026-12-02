@@ -476,6 +476,20 @@ textarea {
   animation: brand-point-breathe 1.6s ease-in-out infinite;
 }
 
+@keyframes contour-drift {
+  from {
+    transform: translate3d(0, 0, 0) scale(1.12);
+  }
+
+  to {
+    transform: translate3d(-4%, 1.5%, 0) scale(1.12);
+  }
+}
+
+.contour-drift {
+  animation: contour-drift 18s ease-in-out infinite alternate;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -501,5 +515,9 @@ textarea {
   .brand-mark-animated__ring {
     animation: none;
     opacity: 0;
+  }
+
+  .contour-drift {
+    animation: none;
   }
 }

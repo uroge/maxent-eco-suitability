@@ -9,6 +9,7 @@ export { Button } from './components/Button';
 export { Card } from './components/Card';
 export { Checkbox } from './components/Checkbox';
 export { ClipboardButton } from './components/ClipboardButton';
+export { ContourTexture } from './components/ContourTexture';
 export {
   Dialog,
   DialogClose,

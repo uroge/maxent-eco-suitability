@@ -32,7 +32,7 @@ test('completes the authenticated analysis workflow against the contract API', a
   await expect(page.getByText('passed', { exact: true }).first()).toBeVisible();
 
   await page.getByRole('button', { name: 'Queue analysis' }).click();
-  await expect(page.getByRole('heading', { name: 'Analysis execution' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Run milestones' })).toBeVisible();
   await expect(page).toHaveURL(`/analyses/${analysisId}`, { timeout: 20_000 });
 
   await expect(page.getByRole('heading', { name: 'Lynx lynx' })).toBeVisible();

@@ -146,7 +146,9 @@ Every loader is the same mark, scaled to how long the wait is:
 | Full mark    | over 10s   | `AnimatedBrandMark`             | Stem and contours trace in, the point drops with two ripple rings, then breathes |
 
 Reduced-motion mode shows the resolved mark immediately for every tier and
-hides the ripple rings.
+hides the ripple rings. The model-run splash places the full mark on the canopy
+hero over a slowly drifting `ContourTexture`, with a lichen contour-line
+progress bar and copy driven by the run's reported stage.
 
 The favicon (32px), app icon (512px) and Apple touch icon (180px) render the
 mark on the canopy tile with fixed colours, because runtime client-brand CSS
