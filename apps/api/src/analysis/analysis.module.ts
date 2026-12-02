@@ -15,6 +15,8 @@ import { AnalysisRepository } from './analysis.repository';
 import { AnalysisService } from './analysis.service';
 import { AnalysisQueueService } from './analysis-queue.service';
 import { DatasetRepository } from './dataset.repository';
+import { UploadBatchController } from './upload-batch.controller';
+import { UploadBatchService } from './upload-batch.service';
 import { UploadController } from './upload.controller';
 import { UploadExpiryService } from './upload-expiry.service';
 import { UploadService } from './upload.service';
@@ -55,6 +57,7 @@ import { OperationIdempotencyService } from './operation-idempotency.service';
     InputsController,
     MapController,
     UploadController,
+    UploadBatchController,
     ValidationController,
   ],
   providers: [
@@ -65,6 +68,7 @@ import { OperationIdempotencyService } from './operation-idempotency.service';
     AnalysisCleanupService,
     DatasetRepository,
     UploadService,
+    UploadBatchService,
     UploadExpiryService,
     ResultService,
     ConfigurationService,

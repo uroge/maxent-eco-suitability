@@ -3,6 +3,7 @@
 import { sha256File } from '../features/raster/file-hash';
 import { requestFromPool } from '../features/raster/raster-worker-pool';
 import { responseError } from './api-error';
+import type { UploadBatchParticipant } from './upload-batch';
 
 export type ApiClient = {
   request: (path: string, options?: RequestInit) => Promise<Response>;
@@ -26,6 +27,8 @@ export type UploadDatasetOptions = {
   signal?: AbortSignal;
   onDatasetReady?: (datasetId: string) => void;
   onProgress?: (progress: UploadProgress) => void;
+  /** Sends a new dataset's create and complete steps with the other uploads in its batch. */
+  batch?: UploadBatchParticipant;
 };
 
 export type DirectUploadResumeState = {
@@ -159,6 +162,11 @@ export const uploadDataset = async (
   files: DirectUploadFile[],
   options: UploadDatasetOptions
 ): Promise<string> => {
+  const batch = options.datasetId ? undefined : options.batch;
+  if (batch) {
+    return uploadBatchedDataset(api, analysisId, kind, format, files, options, batch);
+  }
+
   const datasetId =
     options.datasetId ??
     (
@@ -173,15 +181,7 @@ export const uploadDataset = async (
       })
     ).dataset.id;
   options.onDatasetReady?.(datasetId);
-  const progress = new Map<File, number>();
-  const totalBytes = files.reduce((total, entry) => total + entry.file.size, 0);
-
-  const reportProgress = (): void => {
-    options.onProgress?.({
-      loadedBytes: Array.from(progress.values()).reduce((total, value) => total + value, 0),
-      totalBytes,
-    });
-  };
+  const reportProgress = progressReporter(files, options);
 
   const uploads = await Promise.all(
     files.map(async ({ file, component }) => {
@@ -195,13 +195,7 @@ export const uploadDataset = async (
             'Content-Type': 'application/json',
             'Idempotency-Key': `${options.idempotencyKey}-file-${datasetId.slice(-8)}-${digest.slice(0, 12)}`,
           },
-          body: JSON.stringify({
-            originalName: file.name,
-            size: file.size,
-            sha256: digest,
-            contentType: file.type || undefined,
-            component,
-          }),
+          body: JSON.stringify(fileRequest(file, digest, component)),
           signal: options.signal,
         }
       );
@@ -211,8 +205,7 @@ export const uploadDataset = async (
 
   for (const { file, upload } of uploads) {
     if (upload.status === 'completed') {
-      progress.set(file, file.size);
-      reportProgress();
+      reportProgress(file, file.size);
       continue;
     }
     const parts = await uploadFile(
@@ -223,10 +216,7 @@ export const uploadDataset = async (
       upload,
       options.resume,
       options.signal,
-      (loaded) => {
-        progress.set(file, loaded);
-        reportProgress();
-      }
+      (loaded) => reportProgress(file, loaded)
     );
     await requestNoContent(
       api,
@@ -248,6 +238,79 @@ export const uploadDataset = async (
     headers: { 'Idempotency-Key': `${options.idempotencyKey}-attach-${datasetId.slice(-8)}` },
     signal: options.signal,
   });
+  return datasetId;
+};
+
+const fileRequest = (file: File, digest: string, component: DirectUploadFile['component']) => ({
+  originalName: file.name,
+  size: file.size,
+  sha256: digest,
+  contentType: file.type || undefined,
+  component,
+});
+
+const progressReporter = (files: DirectUploadFile[], options: UploadDatasetOptions) => {
+  const progress = new Map<File, number>();
+  const totalBytes = files.reduce((total, entry) => total + entry.file.size, 0);
+  return (file: File, loadedBytes: number): void => {
+    progress.set(file, loadedBytes);
+    options.onProgress?.({
+      loadedBytes: Array.from(progress.values()).reduce((total, value) => total + value, 0),
+      totalBytes,
+    });
+  };
+};
+
+// The server derives the same per-file and completion keys from the dataset's key as the
+// single-dataset requests above use, so either path can continue what the other started.
+const uploadBatchedDataset = async (
+  api: ApiClient,
+  analysisId: string,
+  kind: 'occurrence' | 'predictor',
+  format: 'csv' | 'xlsx' | 'geojson' | 'gpkg' | 'shapefile' | 'geotiff' | 'geotiff-zip',
+  files: DirectUploadFile[],
+  options: UploadDatasetOptions,
+  batch: UploadBatchParticipant
+): Promise<string> => {
+  const digests = await Promise.all(files.map(({ file }) => hashFile(file, options.signal)));
+  const created = await batch.create(
+    {
+      idempotencyKey: options.idempotencyKey,
+      kind,
+      format,
+      replaceDatasetId: options.replaceDatasetId,
+      files: files.map(({ file, component }, index) =>
+        fileRequest(file, digests[index], component)
+      ),
+    },
+    options.signal
+  );
+  const datasetId = created.dataset.id;
+  options.onDatasetReady?.(datasetId);
+  const reportProgress = progressReporter(files, options);
+  const completed: Array<{ uploadId: string; parts: UploadPart[] }> = [];
+  for (const [index, { file }] of files.entries()) {
+    const upload = created.files[index];
+    if (upload.status === 'completed') {
+      reportProgress(file, file.size);
+      continue;
+    }
+    const parts = await uploadFile(
+      api,
+      analysisId,
+      datasetId,
+      file,
+      upload,
+      options.resume,
+      options.signal,
+      (loaded) => reportProgress(file, loaded)
+    );
+    completed.push({ uploadId: upload.id, parts });
+  }
+  await batch.complete(
+    { idempotencyKey: options.idempotencyKey, datasetId, files: completed },
+    options.signal
+  );
   return datasetId;
 };
 
@@ -455,7 +518,11 @@ const requestWithRateLimit = async (
   }
 };
 
-const requestJson = async <T>(api: ApiClient, path: string, options: RequestInit): Promise<T> => {
+export const requestJson = async <T>(
+  api: ApiClient,
+  path: string,
+  options: RequestInit
+): Promise<T> => {
   const response = await requestWithRateLimit(api, path, options);
   if (!response.ok) {
     throw await responseError(response);

@@ -13,6 +13,7 @@ import {
 import { analysisKeys, useAnalysisApi } from '../analysis/api';
 import { matchesRestoredFiles } from './data-upload-model';
 import { createTaskProgressThrottle } from './task-progress-throttle';
+import { createUploadBatch, type UploadBatch } from '@/lib/upload-batch';
 import { useDataUploadMutations } from './useDataUploadMutations';
 import {
   hasUnresolvedUploadTasks,
@@ -161,27 +162,33 @@ export const useDataUploads = (analysisId: string) => {
   );
 
   const runTask = useCallback(
-    async (taskId: string): Promise<void> => {
-      const current = workflow.getSnapshot();
-      const task = current.tasksById[taskId];
-      if (
-        !task ||
-        task.status === 'complete' ||
-        controllers.current.has(taskId) ||
-        (task.datasetId && current.restoredAttachments[task.datasetId] === 'attaching') ||
-        finishInFlight.current ||
-        isUploadFinishing(current.phase)
-      ) {
-        return;
-      }
-      const controller = new AbortController();
-      controllers.current.set(taskId, controller);
+    async (taskId: string, uploadBatch?: UploadBatch): Promise<void> => {
+      // Every task of a batch takes part, even one that does not run, so the others never wait.
+      const batch = uploadBatch?.participant();
       try {
-        await uploadTask({ controller, task });
-      } catch {
-        // The mutation already records the failure or pause on the task.
+        const current = workflow.getSnapshot();
+        const task = current.tasksById[taskId];
+        if (
+          !task ||
+          task.status === 'complete' ||
+          controllers.current.has(taskId) ||
+          (task.datasetId && current.restoredAttachments[task.datasetId] === 'attaching') ||
+          finishInFlight.current ||
+          isUploadFinishing(current.phase)
+        ) {
+          return;
+        }
+        const controller = new AbortController();
+        controllers.current.set(taskId, controller);
+        try {
+          await uploadTask({ batch, controller, task });
+        } catch {
+          // The mutation already records the failure or pause on the task.
+        } finally {
+          controllers.current.delete(taskId);
+        }
       } finally {
-        controllers.current.delete(taskId);
+        batch?.leave();
       }
     },
     [uploadTask, workflow]
@@ -197,10 +204,11 @@ export const useDataUploads = (analysisId: string) => {
         return false;
       }
       dispatch({ type: 'tasks-added', tasks, clearSelection });
-      await Promise.all(tasks.map(({ key }) => runTask(key)));
+      const batch = createUploadBatch(api, analysisId, tasks.length);
+      await Promise.all(tasks.map(({ key }) => runTask(key, batch)));
       return finishInputs(navigation);
     },
-    [dispatch, finishInputs, runTask, workflow]
+    [analysisId, api, dispatch, finishInputs, runTask, workflow]
   );
 
   const startSelected = useCallback(async (): Promise<void> => {

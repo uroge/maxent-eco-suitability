@@ -399,6 +399,82 @@ describe('uploadDataset', () => {
   });
 });
 
+describe('uploadDataset in a batch', () => {
+  it('creates and completes through the batch and transfers each file', async () => {
+    const harness = createXhrHarness();
+    const api = createApi({ multipart: false, uploadUrl: null, partSizeBytes: null });
+    const batch = {
+      create: vi.fn(async () => ({
+        status: 'created' as const,
+        dataset: {
+          id: 'ds_0123456789abcdef0123456789abcdef',
+          analysisId: 'an_0123456789abcdef0123456789abcdef',
+          kind: 'occurrence' as const,
+          format: 'csv' as const,
+          status: 'collecting' as const,
+          createdAt: '2026-12-01T00:00:00.000Z',
+          expiresAt: '2026-12-01T01:00:00.000Z',
+        },
+        files: [
+          {
+            id: 'up_0123456789abcdef0123456789abcdef',
+            multipart: false,
+            status: 'pending' as const,
+            uploadUrl: 'https://storage.test/batched',
+            partSizeBytes: null,
+          },
+        ],
+      })),
+      complete: vi.fn(async () => ({ status: 'completed' as const }) as never),
+      leave: vi.fn(),
+    };
+    const onProgress = vi.fn();
+
+    await expect(upload(api, fakeFile('occurrences.csv', 10), { batch, onProgress })).resolves.toBe(
+      'ds_0123456789abcdef0123456789abcdef'
+    );
+
+    expect(api.request).not.toHaveBeenCalled();
+    expect(harness.requests.map((request) => request.url)).toEqual([
+      'https://storage.test/batched',
+    ]);
+    expect(batch.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        idempotencyKey: 'upload-key-123',
+        files: [expect.objectContaining({ originalName: 'occurrences.csv', size: 10 })],
+      }),
+      undefined
+    );
+    expect(batch.complete).toHaveBeenCalledWith(
+      {
+        idempotencyKey: 'upload-key-123',
+        datasetId: 'ds_0123456789abcdef0123456789abcdef',
+        files: [{ uploadId: 'up_0123456789abcdef0123456789abcdef', parts: [] }],
+      },
+      undefined
+    );
+    expect(onProgress).toHaveBeenLastCalledWith({ loadedBytes: 10, totalBytes: 10 });
+  });
+
+  it('continues an existing dataset with the single-dataset requests', async () => {
+    createXhrHarness();
+    const api = createApi({
+      multipart: false,
+      uploadUrl: 'https://storage.test/direct',
+      partSizeBytes: null,
+    });
+    const batch = { create: vi.fn(), complete: vi.fn(), leave: vi.fn() };
+
+    await upload(api, fakeFile('occurrences.csv', 10), {
+      batch,
+      datasetId: 'ds_0123456789abcdef0123456789abcdef',
+    });
+
+    expect(batch.create).not.toHaveBeenCalled();
+    expect(api.request).toHaveBeenCalled();
+  });
+});
+
 describe('createLimiter', () => {
   it('runs at most the limit at once and drops cancelled waiters', async () => {
     const limiter = createLimiter(2);

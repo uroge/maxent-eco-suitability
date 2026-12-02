@@ -305,6 +305,86 @@ export const uploadDatasetResponseSchema = z.object({
   dataset: uploadDatasetSchema,
 });
 
+/** Most datasets in one batched upload request. */
+export const uploadBatchLimit = 20;
+
+/**
+ * Each item carries the idempotency key its dataset would use with the single-dataset endpoints,
+ * so retrying a batch, or continuing a dataset with those endpoints, never duplicates it.
+ */
+export const uploadBatchCreateRequestSchema = z
+  .object({
+    datasets: z
+      .array(
+        createUploadDatasetRequestSchema
+          .extend({
+            idempotencyKey: idempotencyKeySchema,
+            files: z.array(createUploadFileRequestSchema).min(1).max(8),
+          })
+          .strict()
+      )
+      .min(1)
+      .max(uploadBatchLimit),
+  })
+  .strict();
+
+export type UploadBatchCreateRequest = z.infer<typeof uploadBatchCreateRequestSchema>;
+
+export const uploadBatchCompleteRequestSchema = z
+  .object({
+    datasets: z
+      .array(
+        z
+          .object({
+            idempotencyKey: idempotencyKeySchema,
+            datasetId: uploadDatasetIdSchema,
+            files: z.array(completeUploadRequestSchema.extend({ uploadId: uploadIdSchema })).max(8),
+          })
+          .strict()
+      )
+      .min(1)
+      .max(uploadBatchLimit),
+  })
+  .strict();
+
+export type UploadBatchCompleteRequest = z.infer<typeof uploadBatchCompleteRequestSchema>;
+
+const uploadBatchFailureSchema = z.object({
+  status: z.literal('failed'),
+  error: z.object({ code: z.string().min(1), message: z.string().min(1) }),
+});
+
+/** One result for each requested dataset, in request order. */
+export const uploadBatchCreateResponseSchema = z.object({
+  results: z
+    .array(
+      z.discriminatedUnion('status', [
+        z.object({
+          status: z.literal('created'),
+          dataset: uploadDatasetSchema,
+          files: z.array(uploadFileResponseSchema),
+        }),
+        uploadBatchFailureSchema,
+      ])
+    )
+    .max(uploadBatchLimit),
+});
+
+export type UploadBatchCreateResponse = z.infer<typeof uploadBatchCreateResponseSchema>;
+
+export const uploadBatchCompleteResponseSchema = z.object({
+  results: z
+    .array(
+      z.discriminatedUnion('status', [
+        z.object({ status: z.literal('completed'), dataset: uploadDatasetSchema }),
+        uploadBatchFailureSchema,
+      ])
+    )
+    .max(uploadBatchLimit),
+});
+
+export type UploadBatchCompleteResponse = z.infer<typeof uploadBatchCompleteResponseSchema>;
+
 export type UploadDatasetResponse = z.infer<typeof uploadDatasetResponseSchema>;
 
 export const activeUploadFileSchema = z

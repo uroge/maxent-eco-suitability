@@ -131,6 +131,10 @@ describe('useDataUploads', () => {
     });
 
     await waitFor(() => expect(mocks.uploadDataset).toHaveBeenCalledTimes(2));
+    // Uploads started together share one batch of create and complete requests.
+    for (const call of mocks.uploadDataset.mock.calls) {
+      expect(call[5].batch).toBeDefined();
+    }
     expect(result.current.state.occurrenceFiles).toEqual([]);
     expect(result.current.state.predictorFiles).toEqual([]);
     expect(result.current.derived.starting).toBe(true);

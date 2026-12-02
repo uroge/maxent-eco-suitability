@@ -23,6 +23,8 @@ export default defineConfig({
   testDir: './e2e',
   testMatch: ['**/contract.spec.ts', '**/upload-hashing.spec.ts'],
   globalSetup: stubbed ? undefined : './e2e/support/clerk-global-setup.ts',
+  // The specs share one stateful contract API, so they run one at a time.
+  workers: 1,
   timeout: 90_000,
   expect: { timeout: 15_000 },
   use: {
