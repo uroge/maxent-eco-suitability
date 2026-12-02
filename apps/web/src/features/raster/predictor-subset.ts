@@ -5,7 +5,11 @@ export type PredictorSubsetReason = SubsetFallbackReason | 'large-study-area';
 
 export type PredictorSubsetResult =
   | Extract<TiffSubsetResult, { status: 'subset' }>
-  | { status: 'original'; reason: PredictorSubsetReason };
+  | {
+      status: 'original';
+      reason: PredictorSubsetReason;
+      dimensions?: { width: number; height: number };
+    };
 
 /**
  * Subsets a predictor to `uploadArea` when the automatic study area would apply to the original.
@@ -19,14 +23,18 @@ export const predictorSubset = async (
 ): Promise<PredictorSubsetResult> => {
   const result = await subsetGeoTiff(file, uploadArea);
   if (result.status !== 'subset') {
-    return { status: 'original', reason: result.reason };
+    return { status: 'original', reason: result.reason, dimensions: result.dimensions };
   }
   const { share } = areaCoverage(automaticArea, result.originalBounds, {
     width: result.window.width,
     height: result.window.height,
   });
   if (share >= automaticAreaShare) {
-    return { status: 'original', reason: 'large-study-area' };
+    return {
+      status: 'original',
+      reason: 'large-study-area',
+      dimensions: { width: result.window.width, height: result.window.height },
+    };
   }
   return result;
 };

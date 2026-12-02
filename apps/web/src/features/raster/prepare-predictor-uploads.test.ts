@@ -50,13 +50,16 @@ describe('preparePredictorUploads', () => {
     expect(prepared!.file).not.toBe(predictor);
     expect(prepared!.file.name).toBe('bio1.tif');
     expect(prepared!.file.size).toBe(100);
-    expect(fileDerivation(prepared!.file)).toMatchObject({
+    expect(prepared!.dimensions).toEqual({ width: 64, height: 40 });
+    await expect(fileDerivation(prepared!.file)).resolves.toMatchObject({
       kind: 'geotiff-subset',
       original: { name: 'bio1.tif', size: 1000, sha256: 'c'.repeat(64) },
       window: subset.window,
       originalBounds: [5, 40, 21, 50],
     });
-    expect(fileDerivation(prepared!.file)!.coveredBufferKm).toBeGreaterThanOrEqual(150);
+    expect((await fileDerivation(prepared!.file))!.coveredBufferKm).toBeGreaterThanOrEqual(150);
+    // The original is hashed only when the upload needs the description.
+    expect(hashFile).toHaveBeenCalledTimes(1);
   });
 
   it('reads GeoJSON and Shapefile occurrences in the worker', async () => {
@@ -97,7 +100,7 @@ describe('preparePredictorUploads', () => {
       ).resolves.toEqual([{ original: predictor, file: predictor, reason: 'occurrence-format' }]);
     }
     await expect(preparePredictorUploads(undefined, [predictor])).resolves.toMatchObject([
-      { reason: 'occurrence-format' },
+      { reason: 'no-occurrences' },
     ]);
 
     requestFromPool.mockResolvedValue(null);

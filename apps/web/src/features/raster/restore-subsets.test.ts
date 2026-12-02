@@ -57,7 +57,7 @@ describe('restoreSubsetFiles', () => {
     const [file] = restored.files;
     expect(file!.name).toBe('bio1.tif');
     expect(Buffer.from(await file!.arrayBuffer())).toEqual(Buffer.from(await subset.arrayBuffer()));
-    expect(fileDerivation(file!)).toEqual(derivation);
+    await expect(fileDerivation(file!)).resolves.toEqual(derivation);
   });
 
   it('explains when other originals are selected', async () => {

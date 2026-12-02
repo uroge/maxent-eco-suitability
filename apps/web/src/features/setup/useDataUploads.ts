@@ -14,9 +14,9 @@ import { analysisKeys, useAnalysisApi } from '../analysis/api';
 import { matchesRestoredFiles } from './data-upload-model';
 import { createTaskProgressThrottle } from './task-progress-throttle';
 import { createUploadBatch, type UploadBatch } from '@/lib/upload-batch';
-import { preparePredictorUploads } from '../raster/prepare-predictor-uploads';
 import { restoreSubsetFiles } from '../raster/restore-subsets';
 import { useDataUploadMutations } from './useDataUploadMutations';
+import { useUploadPreparation } from './useUploadPreparation';
 import {
   hasUnresolvedUploadTasks,
   createUploadWorkflow,
@@ -75,6 +75,11 @@ export const useDataUploads = (analysisId: string) => {
     workflow.subscribe,
     workflow.getSnapshot,
     workflow.getSnapshot
+  );
+  const { preparation, prepared } = useUploadPreparation(
+    state.format,
+    state.occurrenceFiles,
+    state.predictorFiles
   );
   const { dispatch } = workflow;
   const progress = useMemo(
@@ -231,12 +236,7 @@ export const useDataUploads = (analysisId: string) => {
         );
       }
       // Predictors are replaced by the part around the occurrences when that saves upload.
-      const predictors = await preparePredictorUploads(
-        state.occurrenceFiles.length
-          ? { format: state.format, files: state.occurrenceFiles }
-          : undefined,
-        state.predictorFiles
-      );
+      const predictors = await prepared();
       for (const { file } of predictors) {
         tasks.push(createTask({ files: [file], format: predictorFormat(file), kind: 'predictor' }));
       }
@@ -248,7 +248,7 @@ export const useDataUploads = (analysisId: string) => {
     } finally {
       startInFlight.current = false;
     }
-  }, [finishInputs, runBatch, state.format, state.occurrenceFiles, state.predictorFiles]);
+  }, [finishInputs, prepared, runBatch, state.format, state.occurrenceFiles]);
 
   const startExample = useCallback(async (): Promise<void> => {
     if (exampleStarted.current) {
@@ -474,6 +474,6 @@ export const useDataUploads = (analysisId: string) => {
       starting: isUploadStarting(state.phase),
     },
     queries: { activeUploads, inputs },
-    state: { ...state, tasks },
+    state: { ...state, preparation, tasks },
   };
 };

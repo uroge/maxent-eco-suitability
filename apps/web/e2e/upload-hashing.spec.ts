@@ -37,9 +37,14 @@ test('hashes a 200 MB predictor without blocking the page', async ({ page }) => 
     await page.goto('/analyses/new');
     await expect(page.getByText('Choose predictor files')).toBeVisible();
 
-    const fileInputs = page.locator('input[type="file"]');
-    await fileInputs.first().setInputFiles(occurrences);
+    // Selections made before hydration are lost, so each one is confirmed on screen.
+    await expect(async () => {
+      await page.locator('input[type="file"][accept=".csv"]').setInputFiles(occurrences);
+      await expect(page.getByText('occurrences.csv')).toBeVisible({ timeout: 1000 });
+    }).toPass();
     await page.locator('input[type="file"][accept^=".tif"]').setInputFiles(predictor);
+    // The file is not a real GeoTIFF, so the summary explains that it is uploaded whole.
+    await expect(page.getByText(/could not be read as a GeoTIFF/)).toBeVisible();
     await page.waitForTimeout(1000);
     let stored = 0;
     page.on('response', (response) => {

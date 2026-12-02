@@ -39,7 +39,12 @@ export type TiffSubsetResult =
       originalBounds: GeographicBounds;
       bounds: GeographicBounds;
     }
-  | { status: 'original'; reason: SubsetFallbackReason; originalBounds?: GeographicBounds };
+  | {
+      status: 'original';
+      reason: SubsetFallbackReason;
+      originalBounds?: GeographicBounds;
+      dimensions?: { width: number; height: number };
+    };
 
 class MalformedTiff extends Error {}
 
@@ -472,9 +477,10 @@ const plan = async (
   if (!width || !height) {
     throw new MalformedTiff('The TIFF has no image size.');
   }
+  const dimensions = { width, height };
   const blocks = layout(reader, entries, width, height, file.size);
   if (blocks.offsets.length === 1) {
-    return { status: 'original', reason: 'single-strip' };
+    return { status: 'original', reason: 'single-strip', dimensions };
   }
 
   // Only rasters in longitude and latitude can be placed without reprojection.
@@ -491,7 +497,7 @@ const plan = async (
     keys.get(1024) !== geographicModel ||
     (keys.has(2054) && keys.get(2054) !== degreeUnits)
   ) {
-    return { status: 'original', reason: 'unplaceable' };
+    return { status: 'original', reason: 'unplaceable', dimensions };
   }
   const point = keys.get(1025) === pixelIsPoint ? 0.5 : 0;
   const left = tiepoint[3]! - (tiepoint[0]! + point) * scaleX;
@@ -505,7 +511,7 @@ const plan = async (
     bottom < -90.000001 ||
     right - left > 360.000001
   ) {
-    return { status: 'original', reason: 'unplaceable' };
+    return { status: 'original', reason: 'unplaceable', dimensions };
   }
   let firstRow: number;
   let lastRow: number;
@@ -521,7 +527,7 @@ const plan = async (
       window.row + window.rows > height ||
       window.column + window.columns > width
     ) {
-      return { status: 'original', reason: 'malformed', originalBounds };
+      return { status: 'original', reason: 'malformed', originalBounds, dimensions };
     }
     firstRow = window.row;
     lastRow = window.row + window.rows;
@@ -531,7 +537,7 @@ const plan = async (
     const { area } = target;
     const longitudes = longitudeIntervals(area, left, right);
     if (area[1] >= top || area[3] <= bottom || longitudes.length === 0) {
-      return { status: 'original', reason: 'no-overlap', originalBounds };
+      return { status: 'original', reason: 'no-overlap', originalBounds, dimensions };
     }
     firstRow = Math.max(0, Math.floor((top - area[3]) / scaleY));
     lastRow = Math.min(height, Math.ceil((top - area[1]) / scaleY));
@@ -554,7 +560,7 @@ const plan = async (
   const column = blockColumns[0] * blocks.blockWidth;
   const columns = Math.min(width, (blockColumns[1] + 1) * blocks.blockWidth) - column;
   if (rows === height && columns === width) {
-    return { status: 'original', reason: 'whole-area', originalBounds };
+    return { status: 'original', reason: 'whole-area', originalBounds, dimensions };
   }
 
   const selected: number[] = [];
@@ -626,7 +632,7 @@ const plan = async (
   const headerBytes = writeHeader(littleEndian, output, offsetsTag, blockCounts);
   const copied = blockCounts.reduce((total, count) => total + count, 0);
   if (headerBytes.length + copied > (1 - minimumSaving) * file.size) {
-    return { status: 'original', reason: 'small-saving', originalBounds };
+    return { status: 'original', reason: 'small-saving', originalBounds, dimensions };
   }
 
   // Adjacent blocks are copied as one slice; slices of a File are read only when needed.

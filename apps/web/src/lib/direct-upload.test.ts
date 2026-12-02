@@ -438,7 +438,7 @@ describe('uploadDataset in a batch', () => {
       originalBounds: [0, 0, 3, 9] as [number, number, number, number],
       coveredBufferKm: 150,
     };
-    setFileDerivation(file, derivation);
+    setFileDerivation(file, async () => derivation);
 
     await expect(upload(api, file, { batch, onProgress })).resolves.toBe(
       'ds_0123456789abcdef0123456789abcdef'

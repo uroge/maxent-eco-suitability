@@ -50,7 +50,7 @@ export const restoreSubsetFiles = async (
       type: original.type || 'image/tiff',
       lastModified: original.lastModified,
     });
-    setFileDerivation(file, derivation);
+    setFileDerivation(file, async () => derivation);
     restored.push(file);
   }
   return { files: restored };

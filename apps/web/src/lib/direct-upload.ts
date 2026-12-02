@@ -2,6 +2,7 @@
 
 import { sha256File } from '../features/raster/file-hash';
 import { requestFromPool } from '../features/raster/raster-worker-pool';
+import type { UploadFileDerivation } from '@ecosuitability/contracts';
 import { responseError } from './api-error';
 import type { UploadBatchParticipant } from './upload-batch';
 import { fileDerivation } from './upload-derivations';
@@ -186,7 +187,10 @@ export const uploadDataset = async (
 
   const uploads = await Promise.all(
     files.map(async ({ file, component }) => {
-      const digest = await hashFile(file, options.signal);
+      const [digest, derivation] = await Promise.all([
+        hashFile(file, options.signal),
+        fileDerivation(file),
+      ]);
       const createdFile = await requestJson<CreatedFile>(
         api,
         `/v1/analyses/${analysisId}/upload-datasets/${datasetId}/files`,
@@ -196,7 +200,7 @@ export const uploadDataset = async (
             'Content-Type': 'application/json',
             'Idempotency-Key': `${options.idempotencyKey}-file-${datasetId.slice(-8)}-${digest.slice(0, 12)}`,
           },
-          body: JSON.stringify(fileRequest(file, digest, component)),
+          body: JSON.stringify(fileRequest(file, digest, component, derivation)),
           signal: options.signal,
         }
       );
@@ -242,13 +246,18 @@ export const uploadDataset = async (
   return datasetId;
 };
 
-const fileRequest = (file: File, digest: string, component: DirectUploadFile['component']) => ({
+const fileRequest = (
+  file: File,
+  digest: string,
+  component: DirectUploadFile['component'],
+  derivation: UploadFileDerivation | undefined
+) => ({
   originalName: file.name,
   size: file.size,
   sha256: digest,
   contentType: file.type || undefined,
   component,
-  derivation: fileDerivation(file),
+  derivation,
 });
 
 const progressReporter = (files: DirectUploadFile[], options: UploadDatasetOptions) => {
@@ -274,7 +283,10 @@ const uploadBatchedDataset = async (
   options: UploadDatasetOptions,
   batch: UploadBatchParticipant
 ): Promise<string> => {
-  const digests = await Promise.all(files.map(({ file }) => hashFile(file, options.signal)));
+  const [digests, derivations] = await Promise.all([
+    Promise.all(files.map(({ file }) => hashFile(file, options.signal))),
+    Promise.all(files.map(({ file }) => fileDerivation(file))),
+  ]);
   const created = await batch.create(
     {
       idempotencyKey: options.idempotencyKey,
@@ -282,7 +294,7 @@ const uploadBatchedDataset = async (
       format,
       replaceDatasetId: options.replaceDatasetId,
       files: files.map(({ file, component }, index) =>
-        fileRequest(file, digests[index], component)
+        fileRequest(file, digests[index], component, derivations[index])
       ),
     },
     options.signal
