@@ -299,35 +299,28 @@ write_stack <- function(rasters, polygon, directory) {
   list(stack = terra::rast(path), validCells = valid_cells, layerCells = layer_cells)
 }
 
-# Turns the source rasters into the data that validation and the model share.
-prepare_stack <- function(sources, configuration, coordinates, crs, workspace, actions = list()) {
-  directory <- file.path(workspace, "prepared")
-  dir.create(directory, recursive = TRUE, showWarnings = FALSE, mode = "0700")
+# Decides the grid, study area, and actions from metadata and locations only, without reading any
+# predictor's cells. The input profile shows this plan, and preparation carries it out.
+plan_preparation <- function(sources, configuration, coordinates, crs, actions = list()) {
   dataset_ids <- vapply(sources, `[[`, character(1), "datasetId")
   template <- shared_template(sources)
   grid_crs <- terra::crs(template)
-  placed <- place_occurrences(coordinates, crs, grid_crs)
-  usable <- is.finite(placed[, 1L]) & is.finite(placed[, 2L])
-  if (!any(usable)) abort_validation("OCCURRENCE_CRS_INCOMPATIBLE")
-  area <- resolve_study_area(configuration, coordinates[usable, , drop = FALSE], crs, template)
+  # Before the occurrence columns are confirmed there are no locations, and no study area to plan.
+  if (is.null(coordinates)) {
+    placed <- NULL
+    area <- list(strategy = "predictor-intersection", bufferKm = NULL, polygon = NULL)
+    crs <- grid_crs
+  } else {
+    placed <- place_occurrences(coordinates, crs, grid_crs)
+    usable <- is.finite(placed[, 1L]) & is.finite(placed[, 2L])
+    if (!any(usable)) abort_validation("OCCURRENCE_CRS_INCOMPATIBLE")
+    area <- resolve_study_area(configuration, coordinates[usable, , drop = FALSE], crs, template)
+  }
   window <- study_area_window(template, area$polygon)
   if (is.null(window)) abort_validation("STUDY_AREA_EMPTY")
   factor <- coarsening_factor(window$columns, window$rows, length(sources))
   if (is.null(factor)) abort_validation("INPUT_RESOURCE_LIMIT_EXCEEDED")
   grid <- prepared_grid(template, window, factor)
-
-  rasters <- lapply(sources, `[[`, "raster")
-  unchanged <- vapply(sources, function(source) {
-    identical(dim(source$raster)[1:2], dim(grid)[1:2]) && is_aligned(source$raster, grid) &&
-      all(abs(corner_offset(source$raster, grid)) < 0.1)
-  }, logical(1))
-  if (any(!unchanged)) {
-    targets <- file.path(directory, sprintf("%s.tif", dataset_ids))
-    run_gdal(lapply(which(!unchanged), function(index) {
-      placement_job(sources[[index]], grid, targets[[index]])
-    }))
-    rasters[!unchanged] <- lapply(targets[!unchanged], terra::rast)
-  }
 
   actions <- c(actions, alignment_actions(sources, template))
   if (!same_crs(crs, grid_crs)) {
@@ -386,6 +379,43 @@ prepare_stack <- function(sources, configuration, coordinates, crs, workspace, a
       dataset_ids
     )))
   }
+  list(
+    template = template,
+    grid = grid,
+    gridCrs = grid_crs,
+    coordinates = placed,
+    area = area,
+    window = window,
+    factor = factor,
+    actions = actions
+  )
+}
+
+# Turns the source rasters into the data that validation and the model share.
+prepare_stack <- function(sources, configuration, coordinates, crs, workspace, actions = list()) {
+  directory <- file.path(workspace, "prepared")
+  dir.create(directory, recursive = TRUE, showWarnings = FALSE, mode = "0700")
+  dataset_ids <- vapply(sources, `[[`, character(1), "datasetId")
+  plan <- plan_preparation(sources, configuration, coordinates, crs, actions)
+  grid <- plan$grid
+  area <- plan$area
+  factor <- plan$factor
+  placed <- plan$coordinates
+  grid_crs <- plan$gridCrs
+  actions <- plan$actions
+  rasters <- lapply(sources, `[[`, "raster")
+  unchanged <- vapply(sources, function(source) {
+    identical(dim(source$raster)[1:2], dim(grid)[1:2]) && is_aligned(source$raster, grid) &&
+      all(abs(corner_offset(source$raster, grid)) < 0.1)
+  }, logical(1))
+  if (any(!unchanged)) {
+    targets <- file.path(directory, sprintf("%s.tif", dataset_ids))
+    run_gdal(lapply(which(!unchanged), function(index) {
+      placement_job(sources[[index]], grid, targets[[index]])
+    }))
+    rasters[!unchanged] <- lapply(targets[!unchanged], terra::rast)
+  }
+
   combined <- write_stack(rasters, area$polygon, directory)
   empty <- dataset_ids[combined$layerCells == 0]
   if (length(empty) > 0L) {

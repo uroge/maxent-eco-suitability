@@ -54,4 +54,11 @@ describe('preparation summary', () => {
     expect(screen.getByText(/175 km buffer/)).toBeTruthy();
     expect(screen.getByText(/coarsened 2 ×/)).toBeTruthy();
   });
+
+  it('labels a planned summary as an estimate', () => {
+    render(<PreparationSummary preparation={preparation} planned />);
+    expect(screen.getByText('Planned automatic changes')).toBeTruthy();
+    expect(screen.getByText('Nothing needs to change.')).toBeTruthy();
+    expect(screen.getByText(/estimate from the metadata of the files/)).toBeTruthy();
+  });
 });

@@ -844,45 +844,6 @@ export const occurrenceSourceProfileSchema = z
 
 export type OccurrenceSourceProfile = z.infer<typeof occurrenceSourceProfileSchema>;
 
-export const analysisInputProfileSchema = z
-  .object({
-    analysisId: analysisIdSchema,
-    inputRevision: z.number().int().nonnegative(),
-    inputFingerprint: canonicalFingerprintSchema,
-    policyVersion: z.string().min(1).max(32),
-    status: z.enum(['queued', 'running', 'passed', 'blocked', 'failed']),
-    progress: z.number().int().min(0).max(100),
-    checks: z.array(analysisValidationCheckSchema),
-    warnings: z.array(z.string().min(1).max(512)),
-    blockers: z.array(z.string().min(1).max(512)),
-    occurrence: z
-      .object({
-        columns: z.array(z.string().min(1).max(255)),
-        layers: z.array(z.string().min(1).max(255)),
-        longitudeCandidates: z.array(z.string().min(1).max(255)),
-        latitudeCandidates: z.array(z.string().min(1).max(255)),
-        speciesCandidates: z.array(z.string().min(1).max(255)),
-        recordCount: z.number().int().nonnegative().nullable(),
-        duplicateCoordinateCount: z.number().int().nonnegative().nullable(),
-        crs: z.string().min(1).max(4096).nullable(),
-        sources: z.array(occurrenceSourceProfileSchema).default([]),
-      })
-      .strict(),
-    rasters: z.array(rasterMetadataSchema),
-    spatialPreview: spatialPreviewSchema.nullable(),
-    createdAt: z.string().datetime(),
-    completedAt: z.string().datetime().nullable(),
-  })
-  .strict();
-
-export type AnalysisInputProfile = z.infer<typeof analysisInputProfileSchema>;
-
-export const analysisInputProfileResponseSchema = z.object({
-  profile: analysisInputProfileSchema,
-});
-
-export type AnalysisInputProfileResponse = z.infer<typeof analysisInputProfileResponseSchema>;
-
 // Version of the scientific input rules. Bump it whenever preflight or preparation can change.
 export const validationPolicyVersion = '2026-12-01';
 
@@ -927,6 +888,47 @@ export const dataPreparationSchema = z
   .strict();
 
 export type DataPreparation = z.infer<typeof dataPreparationSchema>;
+
+export const analysisInputProfileSchema = z
+  .object({
+    analysisId: analysisIdSchema,
+    inputRevision: z.number().int().nonnegative(),
+    inputFingerprint: canonicalFingerprintSchema,
+    policyVersion: z.string().min(1).max(32),
+    status: z.enum(['queued', 'running', 'passed', 'blocked', 'failed']),
+    progress: z.number().int().min(0).max(100),
+    checks: z.array(analysisValidationCheckSchema),
+    warnings: z.array(z.string().min(1).max(512)),
+    blockers: z.array(z.string().min(1).max(512)),
+    occurrence: z
+      .object({
+        columns: z.array(z.string().min(1).max(255)),
+        layers: z.array(z.string().min(1).max(255)),
+        longitudeCandidates: z.array(z.string().min(1).max(255)),
+        latitudeCandidates: z.array(z.string().min(1).max(255)),
+        speciesCandidates: z.array(z.string().min(1).max(255)),
+        recordCount: z.number().int().nonnegative().nullable(),
+        duplicateCoordinateCount: z.number().int().nonnegative().nullable(),
+        crs: z.string().min(1).max(4096).nullable(),
+        sources: z.array(occurrenceSourceProfileSchema).default([]),
+      })
+      .strict(),
+    rasters: z.array(rasterMetadataSchema),
+    spatialPreview: spatialPreviewSchema.nullable(),
+    // Estimated from metadata with the default settings. Preflight is authoritative.
+    preparation: dataPreparationSchema.optional(),
+    createdAt: z.string().datetime(),
+    completedAt: z.string().datetime().nullable(),
+  })
+  .strict();
+
+export type AnalysisInputProfile = z.infer<typeof analysisInputProfileSchema>;
+
+export const analysisInputProfileResponseSchema = z.object({
+  profile: analysisInputProfileSchema,
+});
+
+export type AnalysisInputProfileResponse = z.infer<typeof analysisInputProfileResponseSchema>;
 
 export const analysisPreflightSchema = z
   .object({

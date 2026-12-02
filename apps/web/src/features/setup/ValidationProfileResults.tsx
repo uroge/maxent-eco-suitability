@@ -16,6 +16,7 @@ import { analysisHelp } from '../analysis/analysis-help';
 import { CheckCircle2, CircleAlert } from 'lucide-react';
 import { QueryStateAlert } from '../analysis/QueryStateAlert';
 import { SpatialProfilePreview } from './SpatialProfilePreview';
+import { PreparationSummary } from '../analysis/PreparationSummary';
 
 const values = (items: string[]): string => (items.length ? items.join(', ') : 'None detected');
 
@@ -36,6 +37,11 @@ export const ValidationProfileResults: React.FC<{
       <Alert variant="information">
         <strong>Configuration required.</strong> {profile.blockers.join(' ')}
       </Alert>
+    ) : null}
+    {profile.preparation ? (
+      <Card className="p-5">
+        <PreparationSummary preparation={profile.preparation} planned />
+      </Card>
     ) : null}
     <div className="grid gap-6 lg:grid-cols-2">
       <Card className="p-5">

@@ -243,8 +243,16 @@ profile_inputs <- function(request, capabilities, workspace, emit, capability_pa
   raster_objects <- list()
   reference <- NULL
   unreadable <- list()
+  plan <- profile_plan(request, predictor_datasets, files, occurrence)
+  resolved_crs <- if (is.null(plan$sources)) list() else stats::setNames(
+    lapply(plan$sources, function(source) terra::crs(source$raster)),
+    vapply(plan$sources, `[[`, character(1), "datasetId")
+  )
   for (dataset in predictor_datasets) {
     profiled <- profile_raster(dataset, files[[dataset$dataset$id]][[1L]], reference)
+    if (!is.null(profiled) && !is.null(resolved_crs[[dataset$dataset$id]])) {
+      profiled$metadata$crs <- profile_crs(resolved_crs[[dataset$dataset$id]])
+    }
     if (is.null(profiled) || is.null(profiled$metadata$crs)) {
       unreadable[[length(unreadable) + 1L]] <- dataset$dataset$id
     } else {
@@ -301,8 +309,14 @@ profile_inputs <- function(request, capabilities, workspace, emit, capability_pa
     coverage_message <- sprintf("All %d profiled occurrence records have predictor coverage.", coverage$total)
   }
   checks[[length(checks) + 1L]] <- list(id = "rasters.occurrence.coverage", label = "Occurrence coverage", status = coverage_status, message = coverage_message)
+  if (!is.null(plan$failure)) {
+    blockers <- c(blockers, lapply(failure_blockers(request, plan$failure), `[[`, "message"))
+  }
+  if (isTRUE(plan$pending)) {
+    warnings[[length(warnings) + 1L]] <- "A missing coordinate reference system will be resolved from the occurrences after their columns are confirmed."
+  }
   emit_event(emit, "validating", 90L, "Input profiling completed.")
-  list(
+  result <- list(
     analysisId = request$analysisId,
     inputRevision = request$inputRevision,
     inputFingerprint = request$inputFingerprint,
@@ -318,6 +332,47 @@ profile_inputs <- function(request, capabilities, workspace, emit, capability_pa
     createdAt = request$createdAt,
     completedAt = format(Sys.time(), "%Y-%m-%dT%H:%M:%OS3Z", tz = "UTC")
   )
+  if (!is.null(plan$preparation)) result$preparation <- plan$preparation
+  result
+}
+
+# What preparation is expected to do with the default settings, from metadata and locations only.
+profile_plan <- function(request, predictor_datasets, files, occurrence) {
+  datasets <- stats::setNames(predictor_datasets, vapply(predictor_datasets, function(dataset) dataset$dataset$id, character(1)))
+  predictors <- lapply(predictor_datasets, function(dataset) list(datasetId = dataset$dataset$id, type = "continuous"))
+  tryCatch({
+    sources <- open_predictor_sources(datasets, files, predictors)
+    coordinates <- occurrence$coordinates
+    if (!is.null(coordinates) && nrow(coordinates) == 0L) coordinates <- NULL
+    occurrence_crs <- occurrence$crs %||% "EPSG:4326"
+    geographic <- if (!is.null(coordinates) && !is.na(sf::st_crs(occurrence_crs))) {
+      place_occurrences(coordinates, occurrence_crs, "EPSG:4326")
+    }
+    resolved <- tryCatch(resolve_crs(sources, geographic), validation_error = function(error) {
+      # A CRS can be assumed only from locations, which are known after the columns are confirmed.
+      if (is.null(coordinates)) structure(list(error = error), class = "pending") else stop(error)
+    })
+    if (inherits(resolved, "pending")) return(list(pending = TRUE))
+    crs <- NULL
+    actions <- resolved$actions
+    if (!is.null(coordinates)) {
+      located <- resolve_occurrence_crs(coordinates, occurrence$crs %||% NA_character_, resolved$sources, character())
+      crs <- located$crs
+      actions <- c(actions, located$actions)
+    }
+    plan <- plan_preparation(resolved$sources, list(studyArea = list(strategy = "automatic")), coordinates, crs, actions)
+    list(
+      sources = resolved$sources,
+      preparation = preparation_report(
+        plan$grid,
+        if (is.null(coordinates)) "predictor-intersection" else "automatic",
+        terra::ncell(plan$grid),
+        plan$actions,
+        buffer_km = plan$area$bufferKm,
+        factor = plan$factor
+      )
+    )
+  }, validation_error = function(error) list(failure = error))
 }
 
 profile_failure_result <- function(request, failure) {
