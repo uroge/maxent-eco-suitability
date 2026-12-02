@@ -196,7 +196,7 @@ the same pill-track styling because each section is its own page); the default r
 `variant="floating"` for translucent, blurred, long-shadow panels laid over maps
 or media, and `Button` has a matching `floating` variant for map controls.
 `SheetContent` takes `side="bottom"` for phone bottom sheets.
-`SegmentedControl` is a single-choice pill track built on Radix radio groups
+`TableCell` takes `numeric` to set figures in tabular Geist Mono. `SegmentedControl` is a single-choice pill track built on Radix radio groups
 (arrow keys move the choice); use it for short exclusive options such as the
 map's colour ramp. `EmptyState` accepts an `illustration` slot. `DialogTitle` takes
 `level="page"` for a Fraunces page-level title; the default is a heading-3

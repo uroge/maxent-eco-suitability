@@ -51,10 +51,6 @@
   --suitability-5: #0f3d3b;
   --map-hero-sky-start: #c4d8d2;
   --map-hero-sky-end: #e0edea;
-  --series-temperature: #d97706;
-  --series-precipitation: #2563a6;
-  --series-elevation: #7758b3;
-  --series-forest-cover: #287a68;
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -156,6 +152,10 @@
   --exploration-overlay: var(--ember);
   --exploration-area: var(--palette-ink);
   --exploration-area-halo: var(--palette-paper);
+  --series-temperature: #c2802e;
+  --series-precipitation: #2a64a0;
+  --series-elevation: #8a5cc0;
+  --series-forest-cover: #2f5a2c;
   --map-occurrence: var(--palette-ink);
   --map-occurrence-ring: var(--palette-paper);
   --map-background-point: var(--palette-bark);
@@ -224,6 +224,10 @@
   --exploration-overlay: var(--ember);
   --exploration-area: var(--palette-night-mist);
   --exploration-area-halo: var(--palette-night);
+  --series-temperature: #f2cd85;
+  --series-precipitation: #78a9db;
+  --series-elevation: #c8adf0;
+  --series-forest-cover: #5f9e50;
   --map-occurrence: var(--palette-night-mist);
   --map-occurrence-ring: var(--palette-night);
   --map-background-point: var(--palette-fog);

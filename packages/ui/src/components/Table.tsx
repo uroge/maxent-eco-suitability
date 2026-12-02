@@ -18,6 +18,13 @@ export const TableRow: React.FC<React.ComponentProps<'tr'>> = ({ className, ...p
 export const TableHead: React.FC<React.ComponentProps<'th'>> = ({ className, ...props }) => (
   <th className={cn('px-3 py-3 font-semibold', className)} {...props} />
 );
-export const TableCell: React.FC<React.ComponentProps<'td'>> = ({ className, ...props }) => (
-  <td className={cn('px-3 py-3', className)} {...props} />
+type TableCellProps = React.ComponentProps<'td'> & {
+  numeric?: boolean;
+};
+
+export const TableCell: React.FC<TableCellProps> = ({ className, numeric = false, ...props }) => (
+  <td
+    className={cn('px-3 py-3', numeric && 'font-mono text-data tabular-nums', className)}
+    {...props}
+  />
 );

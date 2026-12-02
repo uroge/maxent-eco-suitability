@@ -219,3 +219,37 @@ describe('map and chart tokens', () => {
     }
   });
 });
+
+describe('series tokens', () => {
+  const names = [
+    '--series-temperature',
+    '--series-precipitation',
+    '--series-elevation',
+    '--series-forest-cover',
+  ];
+
+  it.each(Object.entries(themes))(
+    'read on the %s surface and step apart in lightness',
+    (_, theme) => {
+      for (const name of names) {
+        expect(contrast(theme, name, '--surface')).toBeGreaterThanOrEqual(3);
+      }
+
+      const values = names
+        .map((name) => {
+          const [r, g, b] = parse(resolve(theme, name)).map((channel) => {
+            const value = channel / 255;
+
+            return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+          });
+
+          return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+        })
+        .sort((left, right) => left - right);
+
+      for (let index = 1; index < values.length; index += 1) {
+        expect(values[index]! - values[index - 1]!).toBeGreaterThan(0.035);
+      }
+    }
+  );
+});
