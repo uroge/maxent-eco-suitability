@@ -16,6 +16,22 @@ Tokens have three layers:
    `bg-surface`, `text-muted-foreground`, `border-border`, `bg-primary`, and
    `ring-focus`.
 
+The default palette (“Field Journal”) pairs a warm bone ground with forest ink
+and a deep canopy hero. It remains client-neutral: no deployment names appear in
+it, and client stylesheets may override every semantic role. Beyond the base
+roles, the semantic layer provides `eyebrow` (moss label text), `selected`
+(sprout selected-state fill), `lichen` / `lichen-hover` / `lichen-foreground`
+(the single bright accent, reserved for the one primary action on strong
+surfaces), and `ember` (map cutoff highlights). The light theme's `focus` uses a
+deeper lichen so the ring keeps 3:1 contrast on the bone ground. Status roles use
+their own hues — fern success, ochre warning, rust destructive, lake
+information — so they never read as brand chips. Radii are `rounded-md` and
+`rounded-lg` for controls (both 10px), `rounded-xl` for cards (16px),
+`rounded-2xl` for floating panels (24px), and `rounded-pill` for badges.
+`shadow-card` is near invisible; `shadow-overlay` is reserved for floating panels
+and dialogs. A token test checks WCAG AA contrast for the listed text pairs,
+3:1 for focus and ember, in both themes.
+
 Feature code must not introduce EcoSuitability-specific color values. Use
 `font-mono` only for technical values such as identifiers, coordinates, and
 filenames.

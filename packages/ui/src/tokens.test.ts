@@ -1,0 +1,153 @@
+// @vitest-environment node
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+type Rgba = [number, number, number, number];
+
+const stylesheet = readFileSync(new URL('./styles.css', import.meta.url), 'utf8');
+
+function declarations(selector: RegExp): Map<string, string> {
+  const match = new RegExp(`(?:^|\\n)${selector.source}\\s*\\{([^}]*)\\}`).exec(stylesheet);
+  if (!match) {
+    throw new Error(`Missing ${selector.source} block`);
+  }
+
+  const body = match[1]!;
+  const entries = [...body.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(
+    ([, name, value]) => [name!, value!.trim()] as const
+  );
+
+  return new Map(entries);
+}
+
+const primitives = declarations(/:root/);
+const themes = {
+  light: declarations(/:root,\s*\[data-theme='light'\]/),
+  dark: declarations(/\[data-theme='dark'\]/),
+};
+
+function resolve(theme: Map<string, string>, name: string): string {
+  const value = theme.get(name) ?? primitives.get(name);
+  if (!value) {
+    throw new Error(`Token ${name} is not defined`);
+  }
+
+  const reference = /^var\((--[\w-]+)\)$/.exec(value);
+
+  return reference ? resolve(theme, reference[1]!) : value;
+}
+
+function parse(color: string): Rgba {
+  const hex = /^#([0-9a-f]{6})$/i.exec(color);
+  if (hex) {
+    const value = Number.parseInt(hex[1]!, 16);
+
+    return [(value >> 16) & 255, (value >> 8) & 255, value & 255, 1];
+  }
+
+  const rgb = /^rgb\((\d+) (\d+) (\d+)(?: \/ ([\d.]+))?\)$/.exec(color);
+  if (rgb) {
+    return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3]), rgb[4] ? Number(rgb[4]) : 1];
+  }
+
+  throw new Error(`Unsupported color ${color}`);
+}
+
+function composite([r, g, b, a]: Rgba, [br, bg, bb]: Rgba): Rgba {
+  return [r * a + br * (1 - a), g * a + bg * (1 - a), b * a + bb * (1 - a), 1];
+}
+
+function luminance([r, g, b]: Rgba): number {
+  const [lr, lg, lb] = [r, g, b].map((channel) => {
+    const value = channel / 255;
+
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+
+  return 0.2126 * lr! + 0.7152 * lg! + 0.0722 * lb!;
+}
+
+function contrast(theme: Map<string, string>, foreground: string, background: string): number {
+  const back = parse(resolve(theme, background));
+  const front = composite(parse(resolve(theme, foreground)), back);
+  const [light, dark] = [luminance(front), luminance(back)].sort((a, b) => b - a);
+
+  return (light! + 0.05) / (dark! + 0.05);
+}
+
+const textPairs = [
+  ['--foreground', '--background'],
+  ['--foreground', '--surface'],
+  ['--foreground', '--surface-subtle'],
+  ['--foreground', '--muted'],
+  ['--muted-foreground', '--background'],
+  ['--muted-foreground', '--surface'],
+  ['--muted-foreground', '--surface-subtle'],
+  ['--muted-foreground', '--muted'],
+  ['--primary', '--background'],
+  ['--primary', '--surface'],
+  ['--primary-foreground', '--primary'],
+  ['--primary-foreground', '--primary-hover'],
+  ['--secondary-foreground', '--secondary'],
+  ['--accent-foreground', '--accent'],
+  ['--selected-foreground', '--selected'],
+  ['--inverse-foreground', '--hero'],
+  ['--lichen', '--hero'],
+  ['--eyebrow', '--background'],
+  ['--eyebrow', '--surface'],
+  ['--hero-foreground', '--hero'],
+  ['--inverse-muted', '--hero'],
+  ['--hero', '--inverse-surface'],
+  ['--lichen-foreground', '--lichen'],
+  ['--lichen-foreground', '--lichen-hover'],
+  ['--information-foreground', '--information'],
+  ['--success-foreground', '--success'],
+  ['--warning-foreground', '--warning'],
+  ['--destructive-foreground', '--destructive'],
+  ['--information', '--information-surface'],
+  ['--success', '--success-surface'],
+  ['--warning', '--warning-surface'],
+  ['--destructive', '--destructive-surface'],
+] as const;
+
+describe.each(Object.entries(themes))('%s theme tokens', (_, theme) => {
+  it.each(textPairs)('%s on %s meets WCAG AA for body text', (foreground, background) => {
+    expect(contrast(theme, foreground, background)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('keeps the focus ring visible against the page and surfaces', () => {
+    expect(contrast(theme, '--focus', '--background')).toBeGreaterThanOrEqual(3);
+    expect(contrast(theme, '--focus', '--surface')).toBeGreaterThanOrEqual(3);
+  });
+
+  it('keeps ember map highlights visible against surfaces', () => {
+    expect(contrast(theme, '--ember', '--surface')).toBeGreaterThanOrEqual(3);
+  });
+
+  it('defines the lichen accent, eyebrow and ember map roles', () => {
+    for (const name of [
+      '--lichen',
+      '--lichen-hover',
+      '--lichen-foreground',
+      '--eyebrow',
+      '--selected',
+      '--ember',
+    ]) {
+      expect(() => parse(resolve(theme, name))).not.toThrow();
+    }
+  });
+
+  it('gives success a different colour from the brand primary', () => {
+    expect(resolve(theme, '--success')).not.toBe(resolve(theme, '--primary'));
+    expect(contrast(theme, '--success', '--primary')).toBeGreaterThan(1.15);
+  });
+});
+
+describe('radius scale', () => {
+  it('provides control, card, panel and pill radii', () => {
+    expect(primitives.get('--radius-control')).toBe('0.625rem');
+    expect(primitives.get('--radius-card')).toBe('1rem');
+    expect(primitives.get('--radius-panel')).toBe('1.5rem');
+    expect(primitives.get('--radius-pill')).toBe('9999px');
+  });
+});
