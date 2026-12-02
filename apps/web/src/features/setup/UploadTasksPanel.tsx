@@ -16,9 +16,9 @@ export const UploadTasksPanel: React.FC<UploadTasksPanelProps> = ({ onPause, onR
   }
 
   return (
-    <Card className="mt-6 p-5">
-      <h2 className="font-semibold">Upload progress</h2>
-      <ul className="mt-3 space-y-4">
+    <Card className="p-6">
+      <h2 className="text-heading-3">Upload progress</h2>
+      <ul className="mt-4 space-y-5">
         {tasks.map((task) => (
           <UploadTaskRow key={task.key} onPause={onPause} onRetry={onRetry} task={task} />
         ))}
