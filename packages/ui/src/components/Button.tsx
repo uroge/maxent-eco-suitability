@@ -21,6 +21,8 @@ const buttonVariants = cva(
         accent:
           'bg-lichen font-semibold text-lichen-foreground hover:bg-lichen-hover active:brightness-95',
         ghost: 'bg-transparent text-foreground hover:bg-muted active:bg-accent',
+        floating:
+          'border border-border bg-surface/90 text-foreground shadow-overlay backdrop-blur-md hover:bg-surface active:bg-muted',
         destructive:
           'bg-destructive text-destructive-foreground hover:brightness-95 active:brightness-90',
       },

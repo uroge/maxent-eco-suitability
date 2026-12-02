@@ -1,6 +1,7 @@
 import type { MapInspection } from '@ecosuitability/contracts';
-import { InfoHelp } from '@ecosuitability/ui';
+import { Badge, InfoHelp } from '@ecosuitability/ui';
 import { analysisHelp } from '../analysis/analysis-help';
+import { suitabilityBand } from './suitability-band';
 
 type MapInspectorProps = { inspection: MapInspection | undefined };
 
@@ -9,9 +10,9 @@ export const MapInspector: React.FC<MapInspectorProps> = ({ inspection }) => {
 
   return (
     <div>
-      <h2 className="font-semibold">Point inspector</h2>
+      <h2 className="text-label uppercase text-muted-foreground">Selected point</h2>
       {inspection ? (
-        <dl className="mt-5 space-y-4 text-sm">
+        <dl className="mt-4 space-y-4 text-sm">
           <div>
             <dt className="text-muted-foreground">
               Coordinates{' '}
@@ -27,7 +28,16 @@ export const MapInspector: React.FC<MapInspectorProps> = ({ inspection }) => {
             <dt className="text-muted-foreground">
               Suitability <InfoHelp label="Suitability">{analysisHelp.suitability}</InfoHelp>
             </dt>
-            <dd className="font-mono text-xl">{inspection.suitability?.toFixed(4) ?? 'No data'}</dd>
+            <dd className="mt-1 flex flex-wrap items-baseline justify-between gap-2">
+              <span className="font-mono text-3xl font-medium tracking-tight">
+                {inspection.suitability?.toFixed(4) ?? 'No data'}
+              </span>
+              {inspection.suitability === null || inspection.suitability === undefined ? null : (
+                <Badge variant={suitabilityBand(inspection.suitability).tone}>
+                  {suitabilityBand(inspection.suitability).label}
+                </Badge>
+              )}
+            </dd>
           </div>
           <div>
             <dt className="text-muted-foreground">

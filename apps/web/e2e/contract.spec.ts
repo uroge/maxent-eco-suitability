@@ -45,7 +45,8 @@ test('completes the authenticated analysis workflow against the contract API', a
   await expect(page.getByText(/Worker failed to load/)).toHaveCount(0);
   await page.getByRole('link', { name: 'Explore map' }).click();
   await expect(page.getByRole('heading', { name: 'Map layers' })).toBeVisible();
-  await page.locator('.maplibregl-canvas').click({ position: { x: 200, y: 200 } });
+  // The layers panel floats over the map's left edge, so inspect the map centre.
+  await page.locator('.maplibregl-canvas').click();
   await expect(page.getByText('0.8200')).toBeVisible();
   await expect(page.getByText(/Worker failed to load/)).toHaveCount(0);
 

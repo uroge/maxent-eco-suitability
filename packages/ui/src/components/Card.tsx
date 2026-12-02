@@ -6,7 +6,7 @@ const cardVariants = cva('border border-border bg-surface', {
   variants: {
     variant: {
       default: 'rounded-xl shadow-card',
-      floating: 'rounded-2xl shadow-overlay',
+      floating: 'rounded-2xl bg-surface/90 shadow-overlay backdrop-blur-md',
     },
   },
   defaultVariants: { variant: 'default' },

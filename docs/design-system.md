@@ -191,7 +191,9 @@ Form controls (`Input`, `SelectTrigger`) are 44px with a strong border and a
 soft focus halo. `TabsList` takes `variant="segmented"` for pill-track section
 switchers (route-level switchers, such as the results sections, use links with
 the same pill-track styling because each section is its own page); the default remains the underline style. `Card` takes
-`variant="floating"` for 24px, long-shadow panels laid over maps or media.
+`variant="floating"` for translucent, blurred, long-shadow panels laid over maps
+or media, and `Button` has a matching `floating` variant for map controls.
+`SheetContent` takes `side="bottom"` for phone bottom sheets.
 `EmptyState` accepts an `illustration` slot. `DialogTitle` takes
 `level="page"` for a Fraunces page-level title; the default is a heading-3
 section title.

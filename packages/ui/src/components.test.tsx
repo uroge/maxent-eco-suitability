@@ -80,6 +80,7 @@ describe('shared UI primitives', () => {
       'disabled:bg-disabled',
     ],
     ['ghost', 'bg-transparent', 'hover:bg-muted', 'active:bg-accent', 'disabled:bg-disabled'],
+    ['floating', 'backdrop-blur-md', 'hover:bg-surface', 'active:bg-muted', 'disabled:bg-disabled'],
     [
       'destructive',
       'bg-destructive',
