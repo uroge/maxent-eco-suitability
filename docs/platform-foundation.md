@@ -28,6 +28,9 @@ rate-limit policies:
 - `GET /v1/analyses/:analysisId` returns an analysis owned by the authenticated
   Clerk user. A resource owned by someone else returns `404` to prevent
   enumeration.
+- `PATCH /v1/analyses/:analysisId` requires an `Idempotency-Key` and renames an
+  owned analysis (`displayName`, trimmed, 1–120 characters). It keeps the
+  record's lifetime and rejects expired analyses with `409`.
 - `POST /v1/analyses/:analysisId/queue` requires an `Idempotency-Key` and creates
   a durable execution request for a `ready` analysis. It atomically moves the
   record to `queued` and persists an outbox record before BullMQ insertion.

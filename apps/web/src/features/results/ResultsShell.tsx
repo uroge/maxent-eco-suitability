@@ -14,6 +14,8 @@ import {
   cn,
 } from '@ecosuitability/ui';
 import { Menu, X } from 'lucide-react';
+import { AnalysisIdChip } from '../analysis/AnalysisIdChip';
+import { AnalysisName } from '../analysis/AnalysisName';
 
 const sections = [
   ['', 'Overview'],
@@ -35,11 +37,9 @@ export const ResultsShell: React.FC<{
     <main className="flex h-full min-h-0 flex-col overflow-hidden bg-background">
       <div className="shrink-0 border-b border-border bg-surface">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-5 sm:px-8 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-              Analysis results
-            </p>
-            <p className="mt-1 font-mono text-xs text-muted-foreground">{analysisId}</p>
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
+            <AnalysisName analysisId={analysisId} />
+            <AnalysisIdChip analysisId={analysisId} />
           </div>
           <nav aria-label="Result sections" className="hidden overflow-x-auto sm:flex">
             {sections.map(([suffix, label]) => (

@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  Patch,
   Post,
   Put,
   Res,
@@ -24,6 +25,7 @@ import type {
   AnalysisDiagnosticsResponse,
   AnalysisResultOverviewResponse,
   CancelAnalysisRequest,
+  RenameAnalysisRequest,
 } from '@ecosuitability/contracts';
 import {
   analysisIdSchema,
@@ -33,6 +35,7 @@ import {
   updateAnalysisConfigurationRequestSchema,
   queueAnalysisRequestSchema,
   cancelAnalysisRequestSchema,
+  renameAnalysisRequestSchema,
 } from '@ecosuitability/contracts';
 import type { Response } from 'express';
 import { AuthenticationGuard } from '../platform/auth/authentication.guard';
@@ -84,6 +87,30 @@ export class AnalysisController {
   ): Promise<AnalysisResponse> {
     return {
       analysis: await this.analysisService.find(request.principal!, analysisId),
+    };
+  }
+
+  @Patch(':analysisId')
+  public async rename(
+    @Req() request: AuthenticatedRequest,
+    @Param('analysisId', new ZodValidationPipe(analysisIdSchema))
+    analysisId: string,
+    @Headers('idempotency-key') rawIdempotencyKey: string | undefined,
+    @Body(new ZodValidationPipe(renameAnalysisRequestSchema))
+    body: RenameAnalysisRequest,
+  ): Promise<AnalysisResponse> {
+    const key = idempotencyKeyPipe.transform(
+      rawIdempotencyKey,
+    ) as IdempotencyKey;
+    return {
+      analysis: await this.operations.execute(
+        request.principal!,
+        analysisId,
+        key,
+        'rename',
+        body,
+        () => this.analysisService.rename(request.principal!, analysisId, body),
+      ),
     };
   }
 

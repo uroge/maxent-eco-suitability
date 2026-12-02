@@ -11,6 +11,8 @@ import {
   cn,
 } from '@ecosuitability/ui';
 import { ChevronDown, X } from 'lucide-react';
+import { AnalysisIdChip } from '../analysis/AnalysisIdChip';
+import { AnalysisName } from '../analysis/AnalysisName';
 
 const steps = [
   ['data', 'Data'],
@@ -40,7 +42,10 @@ export const SetupShell: React.FC<SetupShellProps> = ({
     <main className="flex h-full min-h-0 flex-col overflow-hidden bg-background">
       <div className="shrink-0 border-b border-border bg-surface">
         <div className="mx-auto max-w-6xl px-5 py-5 sm:px-8">
-          <p className="font-mono text-xs text-muted-foreground">{analysisId}</p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <AnalysisName analysisId={analysisId} />
+            <AnalysisIdChip analysisId={analysisId} />
+          </div>
           <nav aria-label="Analysis setup" className="mt-4 hidden grid-cols-4 gap-3 sm:grid">
             {steps.map(([key, label], index) => {
               const className = cn(

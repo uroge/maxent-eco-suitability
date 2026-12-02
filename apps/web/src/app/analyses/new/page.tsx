@@ -18,7 +18,7 @@ export default async function NewAnalysisPage({
       'Content-Type': 'application/json',
       'Idempotency-Key': `draft-${intent}`,
     },
-    body: JSON.stringify({}),
+    body: JSON.stringify(example === '1' ? { displayName: 'Example — synthetic species' } : {}),
   });
   redirect(`/analyses/${result.analysis.id}/setup/data${example === '1' ? '?example=1' : ''}`);
 }

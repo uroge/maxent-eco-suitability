@@ -13,6 +13,7 @@ import { RedisService } from '../platform/redis/redis.service';
 import {
   CreateAnalysisScript,
   ClaimCleanupScript,
+  RenameAnalysisScript,
   TransitionAnalysisScript,
   ScheduleCleanupScript,
   ClaimOutboxScript,
@@ -138,6 +139,23 @@ export class AnalysisRepository {
       JSON.parse(payload) as StoredAnalysis,
     );
     return analysis.ownerId === ownerId ? analysis : undefined;
+  }
+
+  public async rename(
+    analysisId: string,
+    ownerId: string,
+    displayName: string,
+  ): Promise<StoredAnalysis | 'missing' | 'invalid'> {
+    const result = (await this.redis.getClient().eval(RenameAnalysisScript, {
+      keys: [this.analysisKey(analysisId)],
+      arguments: [ownerId, displayName, new Date().toISOString()],
+    })) as string[];
+
+    if (result[0] === 'missing' || result[0] === 'invalid') {
+      return result[0];
+    }
+
+    return JSON.parse(result[1]) as StoredAnalysis;
   }
 
   public async transition(

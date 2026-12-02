@@ -78,6 +78,24 @@ const createRepository = (analysis = createStoredAnalysis()) => {
 
       return current;
     }),
+    rename: vi.fn(
+      async (analysisId: string, ownerId: string, displayName: string) => {
+        if (analysisId !== current.id || ownerId !== current.ownerId) {
+          return 'missing' as const;
+        }
+
+        if (current.status === 'expired') {
+          return 'invalid' as const;
+        }
+
+        current = {
+          ...current,
+          displayName,
+          updatedAt: '2026-08-31T12:02:00.000Z',
+        };
+        return current;
+      },
+    ),
     transition: vi.fn(async (input) => {
       if (!input.expectedStatuses.includes(current.status)) {
         return 'invalid';
@@ -170,6 +188,53 @@ describe('AnalysisService', () => {
 
     await expect(
       service.create(principal, 'request-key-123', {}),
+    ).rejects.toMatchObject({ statusCode: 409, code: 'CONFLICT' });
+  });
+
+  it('renames an owned analysis and returns the public view', async () => {
+    const repository = createRepository();
+    const service = new AnalysisService(
+      repository as never,
+      { remove: vi.fn() } as never,
+    );
+
+    const renamed = await service.rename(principal, createStoredAnalysis().id, {
+      displayName: 'Lynx lynx — Carpathians',
+    });
+
+    expect(renamed.displayName).toBe('Lynx lynx — Carpathians');
+    expect(renamed).not.toHaveProperty('ownerId');
+  });
+
+  it('does not rename an analysis owned by another user', async () => {
+    const repository = createRepository();
+    const service = new AnalysisService(
+      repository as never,
+      { remove: vi.fn() } as never,
+    );
+
+    await expect(
+      service.rename(
+        { ...principal, userId: 'user_other' },
+        createStoredAnalysis().id,
+        {
+          displayName: 'Stolen',
+        },
+      ),
+    ).rejects.toMatchObject({ statusCode: 404, code: 'NOT_FOUND' });
+  });
+
+  it('does not rename an expired analysis', async () => {
+    const repository = createRepository(createStoredAnalysis('expired'));
+    const service = new AnalysisService(
+      repository as never,
+      { remove: vi.fn() } as never,
+    );
+
+    await expect(
+      service.rename(principal, createStoredAnalysis().id, {
+        displayName: 'Too late',
+      }),
     ).rejects.toMatchObject({ statusCode: 409, code: 'CONFLICT' });
   });
 

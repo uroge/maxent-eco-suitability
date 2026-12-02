@@ -3,6 +3,7 @@ import {
   analysisIdSchema,
   analysisStatusSchema,
   createAnalysisRequestSchema,
+  renameAnalysisRequestSchema,
   idempotencyKeySchema,
   analysisConfigurationSchema,
   analysisArtifactSpecifications,
@@ -553,5 +554,22 @@ describe('analysis contracts', () => {
         preparation: { ...preparation, actions: [{ code: 'x', message: '' }] },
       }).success
     ).toBe(false);
+  });
+});
+
+describe('renameAnalysisRequestSchema', () => {
+  it('trims the display name', () => {
+    expect(renameAnalysisRequestSchema.parse({ displayName: '  Lynx lynx  ' })).toEqual({
+      displayName: 'Lynx lynx',
+    });
+  });
+
+  it.each([
+    [{ displayName: '   ' }],
+    [{ displayName: 'x'.repeat(121) }],
+    [{ displayName: 'Lynx', extra: true }],
+    [{}],
+  ])('rejects %j', (body) => {
+    expect(renameAnalysisRequestSchema.safeParse(body).success).toBe(false);
   });
 });
