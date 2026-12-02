@@ -99,22 +99,47 @@ from that palette and from each other.
 
 ## Brand Identity
 
-`BrandMark` is the canonical contour-based glyph. Its nested lines represent a
-spatial suitability surface converging on a selected location. `BrandLockup`
-combines that glyph with the product name and an optional descriptor;
-`AnimatedBrandMark` uses exactly the same path geometry.
+`BrandMark` draws the Contour Leaf: a leaf outline whose inner veins are
+topographic contours (scaled 0.66 and 0.33 about the focal point) converging on
+a single lichen occurrence point, with a short stem. All variants come from one
+geometry source, and strokes scale with the mark — there are no hairline
+non-scaling strokes.
 
+| Variant   | Use at         | Drawn parts                                   |
+| --------- | -------------- | --------------------------------------------- |
+| `full`    | 48px+          | Stem, leaf, two contours, point               |
+| `compact` | 24–47px        | Stem, leaf, one heavier contour, larger point |
+| `favicon` | 32px and below | Leaf outline and an enlarged point            |
+
+`BrandLockup` pairs the mark with the Fraunces wordmark in three layouts:
+`horizontal` (with optional descriptor), `stacked` (mark above wordmark and an
+uppercase descriptor), and `app-bar` (compact mark and wordmark only). Use the
+default tone on normal surfaces and `inverse` on `hero` or other strong
+surfaces. `AnimatedBrandMark` animates exactly the same geometry.
+
+Never render the mark below 16px; use `favicon` from 16–32px, `compact` from
+24–47px in interface chrome, and `full` at 48px and above.
+
+Do:
+
+- Use the default tone (forest strokes) on bone, paper and stone surfaces, and
+  the inverse tone (mist strokes) on canopy and other strong surfaces.
+- Let the lockup sit on plain backgrounds; on imagery, place it on a canopy
+  tile.
+
+Don't:
+
+- Don't add a second accent: the occurrence point is the only lichen element. On light surfaces it carries
+  a thin ring in the stroke colour (`pointRing`).
 - Keep clear space around the mark equal to at least one quarter of its width.
-- Use the default tone on normal application surfaces and the inverse tone on
-  `hero` or similarly strong surfaces.
-- Never redraw, rotate, stretch, or combine the glyph with leaf, house, or
-  upload-arrow imagery.
-- The loading animation traces each contour once, resolves the focal point,
-  and then uses a subtle pulse. Reduced-motion mode displays the resolved mark
-  immediately.
+- Never redraw, rotate, stretch, recolour the contours individually, or add
+  other imagery to the mark.
+- The loading animation traces the stem, leaf and contours, then resolves the
+  point. Reduced-motion mode displays the resolved mark immediately.
 
-The generated favicon renders `BrandMark` directly with the neutral primary
-palette. Runtime client-brand CSS does not affect browser icon rendering.
+The favicon (32px), app icon (512px) and Apple touch icon (180px) render the
+mark on the canopy tile with fixed colours, because runtime client-brand CSS
+does not affect generated images.
 
 ## Buttons
 

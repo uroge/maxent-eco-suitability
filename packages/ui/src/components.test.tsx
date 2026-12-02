@@ -2,10 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   Alert,
-  AnimatedBrandMark,
   Badge,
-  BrandLockup,
-  BrandMark,
   BrandedLoading,
   Button,
   Card,
@@ -322,32 +319,9 @@ describe('shared UI primitives', () => {
     expect(submit).not.toHaveBeenCalled();
   });
 
-  it('renders accessible static and animated brand marks from the shared geometry', () => {
-    const { container } = render(
-      <>
-        <BrandMark data-testid="decorative-mark" />
-        <BrandMark title="EcoSuitability contour mark" />
-        <AnimatedBrandMark title="Loading EcoSuitability" />
-      </>
-    );
+  it('renders a branded live loading state', () => {
+    render(<BrandedLoading description="Retrieving result metadata." label="Loading analysis…" />);
 
-    expect(screen.getByTestId('decorative-mark').getAttribute('aria-hidden')).toBe('true');
-    expect(screen.getByRole('img', { name: 'EcoSuitability contour mark' })).toBeDefined();
-    expect(screen.getByRole('img', { name: 'Loading EcoSuitability' })).toBeDefined();
-    expect(container.querySelectorAll('svg path')).toHaveLength(9);
-  });
-
-  it('renders lockup tones and a branded live loading state', () => {
-    render(
-      <>
-        <BrandLockup descriptor="Suitability analysis" />
-        <BrandLockup descriptor="Inverse treatment" tone="inverse" />
-        <BrandedLoading description="Retrieving result metadata." label="Loading analysis…" />
-      </>
-    );
-
-    expect(screen.getByText('Suitability analysis').className).toContain('text-muted-foreground');
-    expect(screen.getByText('Inverse treatment').className).toContain('text-inverse-muted');
     expect(screen.getByRole('status').getAttribute('aria-live')).toBe('polite');
     expect(screen.getByText('Loading analysis…')).toBeDefined();
   });

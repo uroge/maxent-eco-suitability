@@ -397,11 +397,15 @@ textarea {
 }
 
 .brand-mark-animated__contour--2 {
-  animation-delay: 90ms;
+  animation-delay: 120ms;
 }
 
 .brand-mark-animated__contour--3 {
-  animation-delay: 180ms;
+  animation-delay: 240ms;
+}
+
+.brand-mark-animated__contour--4 {
+  animation-delay: 360ms;
 }
 
 .brand-mark-animated__point {

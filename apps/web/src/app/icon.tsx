@@ -1,29 +1,28 @@
 import { ImageResponse } from 'next/og';
-import { BrandMark } from '@ecosuitability/ui';
+import { BrandIconTile } from '@/components/BrandIconTile';
 
-export const size = {
-  height: 64,
-  width: 64,
+const icons = {
+  favicon: { markScale: 0.78, radius: 7, size: 32, variant: 'favicon' },
+  app: { markScale: 0.62, radius: 0, size: 512, variant: 'full' },
+} as const;
+
+type IconProps = {
+  id: Promise<string | number>;
 };
 
-export const contentType = 'image/png';
+export function generateImageMetadata() {
+  return Object.entries(icons).map(([id, { size }]) => ({
+    contentType: 'image/png',
+    id,
+    size: { height: size, width: size },
+  }));
+}
 
-export default function Icon() {
-  return new ImageResponse(
-    <div
-      style={{
-        alignItems: 'center',
-        background: '#1f6657',
-        borderRadius: 14,
-        color: '#ffffff',
-        display: 'flex',
-        height: '100%',
-        justifyContent: 'center',
-        width: '100%',
-      }}
-    >
-      <BrandMark height="46" width="46" />
-    </div>,
-    size
-  );
+export default async function Icon({ id }: IconProps) {
+  const icon = (await id) === 'app' ? icons.app : icons.favicon;
+
+  return new ImageResponse(<BrandIconTile {...icon} />, {
+    height: icon.size,
+    width: icon.size,
+  });
 }
