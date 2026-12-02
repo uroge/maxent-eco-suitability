@@ -1,7 +1,8 @@
-# `dataset_ids` names the inputs that caused the failure, so that the user can find them.
-abort_validation <- function(code, dataset_ids = character()) {
+# `dataset_ids` names the inputs that caused the failure, so that the user can find them. `detail`
+# replaces the general message for the code.
+abort_validation <- function(code, dataset_ids = character(), detail = NULL) {
   stop(structure(
-    list(message = code, call = NULL, code = code, datasetIds = dataset_ids),
+    list(message = code, call = NULL, code = code, datasetIds = dataset_ids, detail = detail),
     class = c("validation_error", "error", "condition")
   ))
 }
@@ -112,17 +113,44 @@ prepare_input_files <- function(manifest, capabilities, workspace, emit, capabil
   files_by_dataset
 }
 
-coordinate_records <- function(longitude, latitude, species, policy) {
+minimum_occurrences <- 10L
+
+assert_enough_occurrences <- function(count, dataset_id) {
+  if (count >= minimum_occurrences) return(invisible(NULL))
+  abort_validation("OCCURRENCE_MINIMUM_NOT_MET", dataset_id, sprintf(
+    "%s. At least %d are required.",
+    if (count == 1L) "1 usable location remains" else sprintf("%d usable locations remain", count),
+    minimum_occurrences
+  ))
+}
+
+valid_coordinates <- function(longitude, latitude) {
+  is.finite(longitude) & is.finite(latitude) &
+    longitude >= -180 & longitude <= 180 &
+    latitude >= -90 & latitude <= 90
+}
+
+coordinate_records <- function(longitude, latitude, species, policy, dataset_id = character()) {
   coordinates <- cbind(
     vapply(longitude, normalize_coordinate, numeric(1)),
     vapply(latitude, normalize_coordinate, numeric(1))
   )
-  valid <- is.finite(coordinates[, 1L]) &
-    is.finite(coordinates[, 2L]) &
-    coordinates[, 1L] >= -180 & coordinates[, 1L] <= 180 &
-    coordinates[, 2L] >= -90 & coordinates[, 2L] <= 90
+  valid <- valid_coordinates(coordinates[, 1L], coordinates[, 2L])
+  reversed <- valid_coordinates(coordinates[, 2L], coordinates[, 1L])
+  if (mean(valid) < 0.5 && mean(reversed) >= 0.95) {
+    abort_validation("OCCURRENCE_COORDINATES_SWAPPED", dataset_id, sprintf(
+      "Latitude and longitude look swapped. %d of %d latitudes are outside -90 to 90, and the swapped values are valid. Choose the other columns in Configuration.",
+      sum(!valid),
+      length(valid)
+    ))
+  }
   if (any(!valid) && identical(policy$coordinatePolicy, "reject-all")) {
-    abort_validation("OCCURRENCE_COORDINATES_INVALID")
+    abort_validation("OCCURRENCE_COORDINATES_INVALID", dataset_id, sprintf(
+      "%d of %d locations %s invalid coordinates.",
+      sum(!valid),
+      length(valid),
+      if (sum(!valid) == 1L) "has" else "have"
+    ))
   }
   list(
     coordinates = coordinates[valid, , drop = FALSE],
@@ -239,7 +267,7 @@ read_occurrences <- function(dataset, files, configuration) {
   if (any(nchar(unlist(table), type = "bytes") > 4096L, na.rm = TRUE)) abort_validation("INPUT_RESOURCE_LIMIT_EXCEEDED")
   species_values <- if (!is.null(species)) table[[species]] else NULL
   if (!is.null(species_values) && !(species %in% names)) abort_validation("OCCURRENCE_SCHEMA_INVALID")
-  coordinate_records(table[[longitude]], table[[latitude]], species_values, policy)
+  coordinate_records(table[[longitude]], table[[latitude]], species_values, policy, dataset$dataset$id)
 }
 
 extract_geotiff_archive <- function(path, workspace, index) {
@@ -297,6 +325,32 @@ open_predictor_sources <- function(datasets, files_by_dataset, predictors) {
   })
 }
 
+# Locations that lie outside the predictors but fit them with the axes exchanged. Locations inside
+# the predictors but without data are a coverage problem instead.
+assert_coordinate_order <- function(sources, coordinates, crs, dataset_id) {
+  if (!same_crs(crs, "EPSG:4326")) return(invisible(NULL))
+  smallest_share <- function(points, measure) {
+    min(vapply(sources, function(source) {
+      measure(source$raster, place_occurrences(points, "EPSG:4326", terra::crs(source$raster)))
+    }, numeric(1)))
+  }
+  within <- function(raster, points) {
+    extent <- as.vector(terra::ext(raster))
+    inside <- points[, 1L] >= extent[[1L]] & points[, 1L] <= extent[[2L]] &
+      points[, 2L] >= extent[[3L]] & points[, 2L] <= extent[[4L]]
+    mean(inside %in% TRUE)
+  }
+  if (smallest_share(coordinates, within) >= 0.2) return(invisible(NULL))
+  exchanged <- coordinates[, 2:1, drop = FALSE]
+  if (mean(valid_coordinates(exchanged[, 1L], exchanged[, 2L])) < 0.8) return(invisible(NULL))
+  reversed <- smallest_share(exchanged, hit_share)
+  if (reversed < 0.8) return(invisible(NULL))
+  abort_validation("OCCURRENCE_COORDINATES_SWAPPED", dataset_id, sprintf(
+    "Latitude and longitude look swapped. %d%% of the locations would lie on the predictors with the columns exchanged. Choose the other columns in Configuration.",
+    floor(100 * reversed)
+  ))
+}
+
 validate_predictors <- function(datasets, files_by_dataset, configuration, occurrence_crs, coordinates, workspace, occurrence_id = character()) {
   predictors <- configuration$predictors
   policy <- input_validation_policy(configuration)
@@ -305,6 +359,7 @@ validate_predictors <- function(datasets, files_by_dataset, configuration, occur
   geographic <- if (known) place_occurrences(coordinates, occurrence_crs, "EPSG:4326") else NULL
   predictor_crs <- resolve_crs(sources, geographic)
   locations <- resolve_occurrence_crs(coordinates, occurrence_crs, predictor_crs$sources, occurrence_id)
+  assert_coordinate_order(predictor_crs$sources, coordinates, locations$crs, occurrence_id)
   prepared <- prepare_stack(
     predictor_crs$sources,
     configuration,
@@ -316,14 +371,23 @@ validate_predictors <- function(datasets, files_by_dataset, configuration, occur
   occurrence_values <- extract_raster_values(prepared$stack, prepared$coordinates)
   coverage <- rowSums(is.finite(as.matrix(occurrence_values))) == length(predictors)
   if (any(!coverage) && identical(policy$coveragePolicy, "require-all")) {
-    abort_validation("PREDICTOR_COVERAGE_INSUFFICIENT")
+    abort_validation("PREDICTOR_COVERAGE_INSUFFICIENT", occurrence_id, sprintf(
+      "%d of %d locations %s no data in at least one predictor.",
+      sum(!coverage),
+      length(coverage),
+      if (sum(!coverage) == 1L) "has" else "have"
+    ))
   }
   coverage_percent <- if (length(coverage) == 0L) 0 else 100 * mean(coverage)
   if (
     identical(policy$coveragePolicy, "exclude-uncovered") &&
       coverage_percent < policy$minimumCoveragePercent
   ) {
-    abort_validation("OCCURRENCE_COVERAGE_THRESHOLD_NOT_MET")
+    abort_validation("OCCURRENCE_COVERAGE_THRESHOLD_NOT_MET", occurrence_id, sprintf(
+      "%s%% of the locations have data in every predictor. At least %s%% is required.",
+      format(round(coverage_percent, 1)),
+      format(policy$minimumCoveragePercent)
+    ))
   }
   if (!any(coverage)) abort_validation("PREDICTOR_COVERAGE_INSUFFICIENT")
   for (index in seq_along(predictors)) {
@@ -371,7 +435,7 @@ validate_run <- function(request, capabilities, workspace, emit, capability_path
   }
   unique_rows <- !duplicated(data.frame(x = records$coordinates[, 1L], y = records$coordinates[, 2L]))
   coordinates <- records$coordinates[unique_rows, , drop = FALSE]
-  if (nrow(coordinates) < 10L) abort_validation("OCCURRENCE_MINIMUM_NOT_MET")
+  assert_enough_occurrences(nrow(coordinates), occurrence[[1L]]$dataset$id)
   if (identical(configuration$validation$method, "train-test-split")) {
     evaluation <- floor(nrow(coordinates) * configuration$validation$testFraction)
     if (evaluation < 2L || nrow(coordinates) - evaluation < 2L) abort_validation("OCCURRENCE_PARTITION_INVALID")
@@ -383,7 +447,7 @@ validate_run <- function(request, capabilities, workspace, emit, capability_path
   prepared <- validate_predictors(datasets, files_by_dataset, configuration, records$crs, coordinates, workspace, occurrence[[1L]]$dataset$id)
   coverage <- prepared$coverage
   coordinates <- prepared$coordinates[coverage, , drop = FALSE]
-  if (nrow(coordinates) < 10L) abort_validation("OCCURRENCE_MINIMUM_NOT_MET")
+  assert_enough_occurrences(nrow(coordinates), occurrence[[1L]]$dataset$id)
   if (identical(configuration$validation$method, "train-test-split")) {
     evaluation <- floor(nrow(coordinates) * configuration$validation$testFraction)
     if (evaluation < 2L || nrow(coordinates) - evaluation < 2L) abort_validation("OCCURRENCE_PARTITION_INVALID")

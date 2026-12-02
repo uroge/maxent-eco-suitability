@@ -118,9 +118,9 @@ export const createDefaultConfiguration = (
     })),
     studyArea: { strategy: 'automatic' },
     inputValidation: {
-      coordinatePolicy: 'reject-all',
-      coveragePolicy: 'require-all',
-      minimumCoveragePercent: 100,
+      coordinatePolicy: 'exclude-invalid',
+      coveragePolicy: 'exclude-uncovered',
+      minimumCoveragePercent: 80,
     },
     background: {
       strategy: 'random',

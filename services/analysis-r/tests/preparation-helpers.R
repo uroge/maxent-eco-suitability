@@ -54,7 +54,9 @@ write_test_raster <- function(name, raster, datatype = "FLT4S") {
 }
 
 write_test_csv <- function(coordinates) {
-  path <- tempfile("occurrences-", tmpdir = test_workspace, fileext = ".csv")
+  directory <- tempfile("csv-", tmpdir = test_workspace)
+  dir.create(directory)
+  path <- file.path(directory, "occurrences.csv")
   utils::write.csv(
     data.frame(longitude = coordinates[, 1L], latitude = coordinates[, 2L]),
     path,

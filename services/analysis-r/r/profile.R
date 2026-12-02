@@ -1,5 +1,5 @@
 profile_candidate_columns <- function(columns, candidates) {
-  normalized <- tolower(gsub("[^a-z0-9]", "", columns))
+  normalized <- gsub("[^a-z0-9]", "", tolower(columns))
   columns[normalized %in% candidates]
 }
 
@@ -348,7 +348,7 @@ dataset_file_names <- function(manifest, dataset_ids) {
 
 named_failure_message <- function(request, failure) {
   names <- dataset_file_names(request$inputManifest, failure$datasetIds)
-  message <- validation_failure_message(failure$code)
+  message <- if (is.null(failure$detail)) validation_failure_message(failure$code) else failure$detail
   if (length(names) == 0L) return(message)
   substr(sprintf("%s: %s", paste(names, collapse = ", "), message), 1L, 512L)
 }
@@ -358,6 +358,7 @@ validation_failure_message <- function(code) {
     OCCURRENCE_SCHEMA_INVALID = "The configured occurrence columns or worksheet are invalid.",
     OCCURRENCE_GPKG_LAYER_AMBIGUOUS = "Select one occurrence GeoPackage layer.",
     OCCURRENCE_GPKG_LAYER_INVALID = "The configured GeoPackage layer is invalid.",
+    OCCURRENCE_COORDINATES_SWAPPED = "Latitude and longitude look swapped.",
     OCCURRENCE_COORDINATES_INVALID = "Occurrence coordinates do not satisfy the selected policy.",
     OCCURRENCE_MINIMUM_NOT_MET = "Too few valid unique occurrence records remain.",
     OCCURRENCE_PARTITION_INVALID = "The selected evaluation method cannot partition the available records.",

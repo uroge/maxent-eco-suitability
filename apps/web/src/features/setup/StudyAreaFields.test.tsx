@@ -152,6 +152,11 @@ describe('study area fields', () => {
       { configuration: null } as never
     );
     expect(configuration.studyArea).toEqual({ strategy: 'automatic' });
+    expect(configuration.inputValidation).toEqual({
+      coordinatePolicy: 'exclude-invalid',
+      coveragePolicy: 'exclude-uncovered',
+      minimumCoveragePercent: 80,
+    });
     expect(configuration.background?.pointCount).toBeLessThan(2000);
     expect(configuration.background?.pointCount).toBeGreaterThanOrEqual(1000);
   });
