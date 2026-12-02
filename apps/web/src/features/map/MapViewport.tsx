@@ -205,12 +205,12 @@ export const MapViewport: React.FC<MapViewportProps> = ({
           <LocateFixed size={16} />
         </Button>
       </div>
-      <div className="pointer-events-none absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-3 rounded bg-surface/90 px-2 py-1 text-[11px] text-muted-foreground shadow">
+      <div className="pointer-events-none absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-3 rounded bg-surface/90 px-2 py-1 text-xs text-muted-foreground shadow">
         <Crosshair className="mr-1 inline" size={12} />
         <span ref={coordinateOutputRef}>Select the map to inspect a pixel</span>
       </div>
       {basemap ? (
-        <div className="absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-3 max-w-[50%] rounded bg-surface/90 px-2 py-1 text-right text-[10px] text-muted-foreground">
+        <div className="absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-3 max-w-[50%] rounded bg-surface/90 px-2 py-1 text-right text-xs text-muted-foreground">
           {basemap.attribution}
         </div>
       ) : null}

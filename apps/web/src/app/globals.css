@@ -2,9 +2,19 @@
 @import '@ecosuitability/ui/styles.css';
 @source '../../../../packages/ui/src';
 
+@font-face {
+  font-family: 'Geist Fallback';
+  src: local('Arial');
+  ascent-override: 95.94%;
+  descent-override: 28.16%;
+  line-gap-override: 0%;
+  size-adjust: 104.76%;
+}
+
 html {
-  --font-inter: 'Inter Variable';
-  --font-jetbrains-mono: 'JetBrains Mono Variable';
+  --font-geist: 'Geist Variable', 'Geist Fallback';
+  --font-fraunces: 'Fraunces Variable';
+  --font-geist-mono: 'Geist Mono Variable';
   background: var(--background);
 }
 

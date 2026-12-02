@@ -55,9 +55,7 @@ export const DownloadArtifactRow: React.FC<DownloadArtifactRowProps> = ({
             to verify the contents match.
           </InfoHelp>
         </p>
-        <p className="mt-1 break-all font-mono text-[11px] text-muted-foreground">
-          {artifact.sha256}
-        </p>
+        <p className="mt-1 break-all font-mono text-data text-muted-foreground">{artifact.sha256}</p>
       </div>
       <div className="flex shrink-0 gap-2">
         <ClipboardButton value={artifact.sha256} />

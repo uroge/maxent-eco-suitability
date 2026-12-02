@@ -151,3 +151,29 @@ describe('radius scale', () => {
     expect(primitives.get('--radius-pill')).toBe('9999px');
   });
 });
+
+describe('type scale', () => {
+  const theme = declarations(/@theme inline/);
+
+  it.each([
+    ['display', '4.5rem', '4.75rem'],
+    ['heading-1', '2.75rem', '3.125rem'],
+    ['heading-2', '1.75rem', '2.125rem'],
+    ['heading-3', '1.125rem', '1.625rem'],
+    ['body', '1rem', '1.625rem'],
+    ['small', '0.875rem', '1.375rem'],
+    ['label', '0.75rem', '1rem'],
+    ['data', '0.8125rem', '1.25rem'],
+  ])('defines the %s step as %s on %s', (step, size, lineHeight) => {
+    expect(primitives.get(`--type-${step}`)).toBe(size);
+    expect(primitives.get(`--type-${step}-leading`)).toBe(lineHeight);
+    expect(theme.get(`--text-${step}`)).toBe(`var(--type-${step})`);
+    expect(theme.get(`--text-${step}--line-height`)).toBe(`var(--type-${step}-leading)`);
+  });
+
+  it('pairs Fraunces display, Geist interface and Geist Mono data families', () => {
+    expect(theme.get('--font-serif')).toBe('var(--font-fraunces)');
+    expect(theme.get('--font-sans')).toBe('var(--font-geist)');
+    expect(theme.get('--font-mono')).toBe('var(--font-geist-mono)');
+  });
+});

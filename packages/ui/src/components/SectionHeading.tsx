@@ -13,14 +13,10 @@ export const SectionHeading: React.FC<SectionHeadingProps> = ({
 }) => {
   return (
     <div>
-      {eyebrow ? (
-        <p className="mb-3 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-          {eyebrow}
-        </p>
-      ) : null}
+      {eyebrow ? <p className="mb-3 text-label uppercase text-eyebrow">{eyebrow}</p> : null}
       <h2
         className={cn(
-          'text-2xl font-semibold tracking-tight text-foreground sm:text-3xl',
+          'font-serif text-heading-2 font-normal text-foreground sm:text-heading-1',
           className
         )}
         {...props}

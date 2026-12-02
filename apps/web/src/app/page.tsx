@@ -63,12 +63,12 @@ export default function Home() {
         <div className="flex min-w-0 items-center bg-hero px-6 py-14 text-hero-foreground sm:px-10 lg:px-16 lg:py-16">
           <div className="max-w-[27.5rem]">
             <Badge variant="success">MaxEnt / maxnet · R · Open methodology</Badge>
-            <h1 className="mt-3 text-[2.125rem] font-bold leading-tight tracking-tight sm:text-[2.375rem]">
+            <h1 className="mt-3 font-serif text-heading-1 font-normal">
               From species observations
               <br />
               to habitat suitability maps
             </h1>
-            <p className="mt-5 text-[15px] leading-6 text-inverse-muted">
+            <p className="mt-5 text-body text-inverse-muted">
               Upload species occurrence records and environmental rasters. EcoSuitability validates
               your data, fits a MaxEnt model with R maxnet, and delivers georeferenced suitability
               maps with reproducibility metadata.
@@ -105,9 +105,7 @@ export default function Home() {
       </section>
 
       <section className="border-b border-border px-6 py-14 sm:px-10 lg:px-16">
-        <p className="mb-8 text-[13px] font-semibold uppercase tracking-widest text-muted-foreground">
-          How it works
-        </p>
+        <p className="mb-8 text-label uppercase text-muted-foreground">How it works</p>
         <div className="grid gap-8 lg:grid-cols-3">
           {workflow.map(({ description, icon: Icon, step, title }) => (
             <article className="flex min-w-0 gap-5" key={step}>
@@ -115,9 +113,7 @@ export default function Home() {
                 <Icon aria-hidden="true" size={24} />
               </span>
               <div className="min-w-0">
-                <p className="mb-1 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
-                  {step}
-                </p>
+                <p className="mb-1 text-label uppercase text-muted-foreground">{step}</p>
                 <h2 className="mb-2 text-base font-semibold text-foreground">{title}</h2>
                 <p className="text-sm leading-relaxed text-muted-foreground">{description}</p>
               </div>
@@ -132,9 +128,7 @@ export default function Home() {
       >
         {referenceSections.map(({ items, title }) => (
           <article className="px-6 py-10 sm:px-10 lg:px-12" key={title}>
-            <h2 className="text-[13px] font-semibold uppercase tracking-widest text-muted-foreground">
-              {title}
-            </h2>
+            <h2 className="text-label uppercase text-muted-foreground">{title}</h2>
             <ul className="mt-4 space-y-2.5">
               {items.map((item) => (
                 <li className="flex items-start gap-2.5 text-sm text-foreground" key={item}>

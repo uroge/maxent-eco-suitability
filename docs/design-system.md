@@ -36,6 +36,25 @@ Feature code must not introduce EcoSuitability-specific color values. Use
 `font-mono` only for technical values such as identifiers, coordinates, and
 filenames.
 
+## Typography
+
+Three families carry distinct jobs:
+
+- **Fraunces** (`font-serif`) is the editorial voice. Use it only for page
+  titles and editorial section headings, the landing and auth heroes, the wordmark, and species names (in
+  italic). Never use it for controls, labels, tables, or body copy.
+- **Geist** (`font-sans`) sets every interface string.
+- **Geist Mono** (`font-mono`) sets technical values: coordinates, metrics,
+  identifiers, checksums, and filenames.
+
+Use the named scale instead of arbitrary sizes: `text-display` (72/76),
+`text-heading-1` (44/50), `text-heading-2` (28/34), `text-heading-3` (18/26),
+`text-body` (16/26), `text-small` (14/22), `text-label` (12/16, semibold, wide
+tracking; pair with `uppercase` for eyebrows), and `text-data` (13/20, for mono
+values). Tailwind's `text-xs` and `text-sm` remain available for dense UI.
+Fonts are self-hosted with `font-display: swap`; Geist falls back to a
+size-adjusted local Arial face so the swap does not shift layout.
+
 ## Theme And Brand
 
 The root HTML element owns theme state:
