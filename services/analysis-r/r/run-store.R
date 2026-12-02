@@ -7,7 +7,7 @@ r_child_environment <- function() {
       "R_RUNTIME_CACHE_ROOT",
       file.path(Sys.getenv("R_RUNTIME_WORKSPACE_ROOT", "/workspaces"), "cache")
     ),
-    R_RUNTIME_INPUT_CACHE_BYTES = Sys.getenv("R_RUNTIME_INPUT_CACHE_BYTES", "6442450944")
+    R_RUNTIME_CACHE_BYTES = Sys.getenv("R_RUNTIME_CACHE_BYTES", "6442450944")
   )
 }
 

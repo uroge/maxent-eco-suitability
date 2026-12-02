@@ -145,9 +145,9 @@ check(identical(requests(), "layer02.tif"), "Only the damaged entry should have 
 check(same_bytes(repaired$paths$ds_layer02[[1L]], files[[2L]]), "The damaged entry was used.")
 
 # An entry evicted while a run uses it leaves that run's file intact.
-Sys.setenv(R_RUNTIME_INPUT_CACHE_BYTES = "1")
+Sys.setenv(R_RUNTIME_CACHE_BYTES = "1")
 sweep_input_cache(open_input_cache(repaired$workspace, analysis))
-Sys.unsetenv("R_RUNTIME_INPUT_CACHE_BYTES")
+Sys.unsetenv("R_RUNTIME_CACHE_BYTES")
 check(length(list.files(file.path(cache_root, analysis, "inputs"))) == 0L, "The size cap did not evict entries.")
 check(same_bytes(repaired$paths$ds_layer05[[1L]], files[[5L]]), "Eviction changed a file in use by a run.")
 
@@ -155,9 +155,9 @@ check(same_bytes(repaired$paths$ds_layer05[[1L]], files[[5L]]), "Eviction change
 invisible(run("profile"))
 entries <- file.path(cache_root, analysis, "inputs", vapply(files, function(file) file$declaredSha256, character(1)))
 Sys.setFileTime(entries[[1L]], Sys.time() - 3600)
-Sys.setenv(R_RUNTIME_INPUT_CACHE_BYTES = as.character(200000 * 5 + 5000))
+Sys.setenv(R_RUNTIME_CACHE_BYTES = as.character(200000 * 5 + 5000))
 sweep_input_cache(open_input_cache(repaired$workspace, analysis))
-Sys.unsetenv("R_RUNTIME_INPUT_CACHE_BYTES")
+Sys.unsetenv("R_RUNTIME_CACHE_BYTES")
 check(!file.exists(entries[[1L]]) && all(file.exists(entries[-1L])), "The least recently used entry was not evicted first.")
 
 # Analyses unused for 48 hours and interrupted downloads are removed; recent ones stay.

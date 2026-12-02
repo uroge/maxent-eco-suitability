@@ -403,7 +403,8 @@ open_predictor_sources <- function(datasets, files_by_dataset, predictors) {
       path = path,
       raster = raster,
       info = raster_info(path),
-      type = predictor$type
+      type = predictor$type,
+      sha256 = dataset$files[[1L]]$declaredSha256
     )
   })
   if (length(problems) > 0L) abort_problems(problems)
@@ -436,7 +437,7 @@ assert_coordinate_order <- function(sources, coordinates, crs, dataset_id) {
   ))
 }
 
-validate_predictors <- function(datasets, files_by_dataset, configuration, occurrence_crs, coordinates, workspace, occurrence_id = character()) {
+validate_predictors <- function(datasets, files_by_dataset, configuration, occurrence_crs, coordinates, workspace, occurrence_id = character(), stack_cache = NULL) {
   predictors <- configuration$predictors
   policy <- input_validation_policy(configuration)
   sources <- open_predictor_sources(datasets, files_by_dataset, predictors)
@@ -451,7 +452,8 @@ validate_predictors <- function(datasets, files_by_dataset, configuration, occur
     coordinates,
     locations$crs,
     workspace,
-    c(predictor_crs$actions, locations$actions)
+    c(predictor_crs$actions, locations$actions),
+    stack_cache
   )
   occurrence_values <- extract_raster_values(prepared$stack, prepared$coordinates)
   coverage <- rowSums(is.finite(as.matrix(occurrence_values))) == length(predictors)
@@ -529,7 +531,9 @@ validate_run <- function(request, capabilities, workspace, emit, capability_path
   }
   emit_event(emit, "validating", 60L, "Validating selected predictor rasters.")
   datasets <- stats::setNames(manifest$datasets, vapply(manifest$datasets, function(dataset) dataset$dataset$id, character(1)))
-  prepared <- validate_predictors(datasets, files_by_dataset, configuration, records$crs, coordinates, workspace, occurrence[[1L]]$dataset$id)
+  cache <- open_input_cache(workspace, request$analysisId)
+  stack_cache <- if (cache$shared) list(cache = cache, policyVersion = request$policyVersion) else NULL
+  prepared <- validate_predictors(datasets, files_by_dataset, configuration, records$crs, coordinates, workspace, occurrence[[1L]]$dataset$id, stack_cache)
   coverage <- prepared$coverage
   coordinates <- prepared$coordinates[coverage, , drop = FALSE]
   assert_enough_occurrences(nrow(coordinates), occurrence[[1L]]$dataset$id)

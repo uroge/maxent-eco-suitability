@@ -1,6 +1,7 @@
 # Runs the real validation entry point on local files instead of downloaded ones.
 
 source("r/validate.R")
+source("r/cache.R")
 source("r/profile.R")
 source("r/raster-assets.R")
 source("r/crs.R")

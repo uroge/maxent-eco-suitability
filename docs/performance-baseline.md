@@ -66,3 +66,11 @@ download four at a time. Measured with the 19 WorldClim rasters and the automati
 
 The benchmark's loopback server answers one request at a time, so these numbers do not show the
 gain from parallel downloads. Reused inputs are still checked against their SHA-256.
+
+## Prepared stack cache
+
+Execution reuses the stack that preflight prepared when the inputs, plan, locations, policy version
+and GDAL version are the same, and still repeats every check. With the 19 WorldClim rasters,
+execution's validation stage went from 5.3 to 3.0 seconds; what remains is reading the occurrence
+file, opening the sources, planning, and checking coverage. Cold and warm runs publish identical
+artifacts.

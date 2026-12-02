@@ -1,5 +1,6 @@
-# Verified inputs are kept per analysis, so profile, preflight and execution download each file
-# once. Layout: <root>/<analysisId>/inputs/<sha256>, with downloads in progress under tmp/.
+# Verified inputs and prepared stacks are kept per analysis, so profile, preflight and execution
+# download each file once and execution reuses preflight's stack. Layout under <root>/<analysisId>:
+# inputs/<sha256>, stacks/<key>/ and tmp/ for work in progress.
 #
 # Runs hard-link entries into their own workspace instead of reading the cache. Evicting or
 # expiring an entry only removes its cache name, so it can never change a file a run is using.
@@ -7,7 +8,7 @@
 
 input_cache_settings <- function() {
   list(
-    max_bytes = suppressWarnings(as.numeric(Sys.getenv("R_RUNTIME_INPUT_CACHE_BYTES", "6442450944"))),
+    max_bytes = suppressWarnings(as.numeric(Sys.getenv("R_RUNTIME_CACHE_BYTES", "6442450944"))),
     retention_seconds = 48 * 60 * 60,
     temporary_seconds = 60 * 60
   )
@@ -90,13 +91,20 @@ link_input <- function(source, target) {
   linked
 }
 
+# Inputs are files and prepared stacks are directories; both are evicted as a whole.
 cache_entries <- function(root) {
-  if (is.null(root) || !dir.exists(root)) {
-    return(data.frame(path = character(), size = numeric(), mtime = as.POSIXct(character())))
-  }
-  paths <- Sys.glob(file.path(root, "an_*", "inputs", "*"))
-  details <- file.info(paths)
-  data.frame(path = paths, size = details$size, mtime = details$mtime)[!is.na(details$size), , drop = FALSE]
+  paths <- if (is.null(root) || !dir.exists(root)) character() else c(
+    Sys.glob(file.path(root, "an_*", "inputs", "*")),
+    Sys.glob(file.path(root, "an_*", "stacks", "*"))
+  )
+  sizes <- vapply(paths, function(path) {
+    if (!dir.exists(path)) {
+      return(as.numeric(file.info(path)$size))
+    }
+    sum(file.info(list.files(path, full.names = TRUE, all.files = TRUE, no.. = TRUE))$size, na.rm = TRUE)
+  }, numeric(1))
+  entries <- data.frame(path = paths, size = unname(sizes), mtime = file.info(paths)$mtime)
+  entries[!is.na(entries$size) & !is.na(entries$mtime), , drop = FALSE]
 }
 
 # Removes analyses unused for the retention period and interrupted downloads, then evicts the least
@@ -111,14 +119,14 @@ sweep_input_cache <- function(cache, reserve = 0) {
     if (identical(directory, cache$directory)) {
       next
     }
-    modified <- file.info(c(directory, list.files(directory, recursive = TRUE, full.names = TRUE)))$mtime
+    modified <- file.info(c(directory, list.files(directory, recursive = TRUE, full.names = TRUE, include.dirs = TRUE)))$mtime
     if (difftime(now, max(modified, na.rm = TRUE), units = "secs") > settings$retention_seconds) {
       unlink(directory, recursive = TRUE, force = TRUE)
     }
   }
   temporary <- Sys.glob(file.path(cache$root, "an_*", "tmp", "*"))
   stale <- difftime(now, file.info(temporary)$mtime, units = "secs") > settings$temporary_seconds
-  unlink(temporary[!is.na(stale) & stale], force = TRUE)
+  unlink(temporary[!is.na(stale) & stale], recursive = TRUE, force = TRUE)
   if (!is.finite(settings$max_bytes)) {
     return(invisible(NULL))
   }
@@ -129,7 +137,7 @@ sweep_input_cache <- function(cache, reserve = 0) {
     if (excess <= 0) {
       break
     }
-    unlink(entries$path[[index]], force = TRUE)
+    unlink(entries$path[[index]], recursive = TRUE, force = TRUE)
     excess <- excess - entries$size[[index]]
   }
   invisible(NULL)
@@ -156,4 +164,102 @@ download_in_parallel <- function(urls, paths, connections = 4L) {
   }
   curl::multi_run(pool = pool)
   succeeded
+}
+
+# Increase when preparation changes what it writes for the same inputs.
+prepared_stack_format <- "prepared-stack-1"
+
+# Identifies a prepared stack by everything that decides its cells: each source's hash and type,
+# the GDAL commands that place it, the grid, the study area, the locations, the validation policy,
+# and the GDAL version. Returns NULL when an input has no declared hash.
+prepared_stack_key <- function(sources, jobs, unchanged, grid, area, coordinates, policy_version) {
+  hashes <- vapply(sources, function(source) {
+    if (is.null(source$sha256)) NA_character_ else tolower(source$sha256)
+  }, character(1))
+  if (anyNA(hashes) || is.null(policy_version)) {
+    return(NULL)
+  }
+  paths <- vapply(sources, `[[`, character(1), "path")
+  describe <- function(job) {
+    arguments <- job$arguments
+    source <- match(arguments, paths)
+    arguments[!is.na(source)] <- hashes[source[!is.na(source)]]
+    arguments[arguments == job$target] <- "<target>"
+    c(job$command, arguments)
+  }
+  digest::digest(list(
+    format = prepared_stack_format,
+    gdal = terra::gdal(),
+    policyVersion = policy_version,
+    sources = lapply(seq_along(sources), function(index) {
+      list(sources[[index]]$datasetId, hashes[[index]], sources[[index]]$type, unchanged[[index]])
+    }),
+    jobs = lapply(jobs, describe),
+    grid = list(
+      format(as.vector(terra::ext(grid)), digits = 17),
+      dim(grid)[1:2],
+      terra::crs(grid)
+    ),
+    polygon = if (is.null(area$polygon)) NULL else terra::geom(area$polygon),
+    coordinates = unname(as.matrix(coordinates))
+  ), algo = "sha256")
+}
+
+# Links a verified stack into `directory` and returns its metadata, or NULL when the entry is
+# missing, damaged, or does not hold exactly the expected files.
+restore_prepared_stack <- function(cache, key, directory, expected) {
+  entry <- file.path(cache$directory, "stacks", key)
+  manifest_path <- file.path(entry, "manifest.json")
+  if (!file.exists(manifest_path)) {
+    # Entries appear with their manifest in one rename, so a directory without one is damaged.
+    unlink(entry, recursive = TRUE, force = TRUE)
+    return(NULL)
+  }
+  metadata <- tryCatch(jsonlite::read_json(manifest_path, simplifyVector = FALSE), error = function(error) NULL)
+  names <- vapply(metadata$files, function(file) basename(file$name %||% ""), character(1))
+  valid <- !is.null(metadata) &&
+    setequal(names, expected) &&
+    length(names) == length(expected) &&
+    all(vapply(metadata$files, function(file) {
+      is_verified_file(file.path(entry, basename(file$name)), file$size, file$sha256)
+    }, logical(1)))
+  if (!valid) {
+    unlink(entry, recursive = TRUE, force = TRUE)
+    return(NULL)
+  }
+  linked <- all(vapply(names, function(name) link_input(file.path(entry, name), file.path(directory, name)), logical(1)))
+  if (!linked) {
+    return(NULL)
+  }
+  Sys.setFileTime(entry, Sys.time())
+  metadata
+}
+
+# Adds the prepared files in `directory` to the cache. Failing to cache never fails the run.
+store_prepared_stack <- function(cache, key, directory, files, metadata) {
+  staging <- tempfile("stack-", tmpdir = file.path(cache$directory, "tmp"))
+  stored <- tryCatch({
+    dir.create(staging, mode = "0700")
+    sources <- file.path(directory, files)
+    linked <- all(vapply(seq_along(files), function(index) {
+      isTRUE(suppressWarnings(file.link(sources[[index]], file.path(staging, files[[index]]))))
+    }, logical(1)))
+    if (linked) {
+      metadata$files <- lapply(files, function(name) {
+        path <- file.path(staging, name)
+        list(name = name, size = as.numeric(file.info(path)$size), sha256 = file_sha256(path))
+      })
+      jsonlite::write_json(metadata, file.path(staging, "manifest.json"), auto_unbox = TRUE, digits = NA)
+      Sys.chmod(file.path(staging, files), "0400", use_umask = FALSE)
+      dir.create(file.path(cache$directory, "stacks"), showWarnings = FALSE, mode = "0700")
+      file.rename(staging, file.path(cache$directory, "stacks", key))
+    } else {
+      FALSE
+    }
+  }, error = function(error) FALSE)
+  if (!isTRUE(stored)) {
+    unlink(staging, recursive = TRUE, force = TRUE)
+  }
+  sweep_input_cache(cache)
+  invisible(isTRUE(stored))
 }

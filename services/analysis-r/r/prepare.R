@@ -392,7 +392,9 @@ plan_preparation <- function(sources, configuration, coordinates, crs, actions =
 }
 
 # Turns the source rasters into the data that validation and the model share.
-prepare_stack <- function(sources, configuration, coordinates, crs, workspace, actions = list()) {
+# `stack_cache` holds the analysis's cache and policy version. With it, a stack prepared earlier for
+# exactly the same inputs and plan is reused instead of being built again.
+prepare_stack <- function(sources, configuration, coordinates, crs, workspace, actions = list(), stack_cache = NULL) {
   directory <- file.path(workspace, "prepared")
   dir.create(directory, recursive = TRUE, showWarnings = FALSE, mode = "0700")
   dataset_ids <- vapply(sources, `[[`, character(1), "datasetId")
@@ -408,15 +410,36 @@ prepare_stack <- function(sources, configuration, coordinates, crs, workspace, a
     identical(dim(source$raster)[1:2], dim(grid)[1:2]) && is_aligned(source$raster, grid) &&
       all(abs(corner_offset(source$raster, grid)) < 0.1)
   }, logical(1))
-  if (any(!unchanged)) {
-    targets <- file.path(directory, sprintf("%s.tif", dataset_ids))
-    run_gdal(lapply(which(!unchanged), function(index) {
-      placement_job(sources[[index]], grid, targets[[index]])
-    }))
+  targets <- file.path(directory, sprintf("%s.tif", dataset_ids))
+  jobs <- lapply(which(!unchanged), function(index) placement_job(sources[[index]], grid, targets[[index]]))
+  files <- c(basename(targets[!unchanged]), "stack.tif")
+  key <- if (is.null(stack_cache)) NULL else {
+    prepared_stack_key(sources, jobs, unchanged, grid, area, placed, stack_cache$policyVersion)
+  }
+  cached <- if (is.null(key)) NULL else restore_prepared_stack(stack_cache$cache, key, directory, files)
+  if (is.null(cached)) {
+    # A retried run may hold read-only files linked from the cache.
+    unlink(file.path(directory, c(files, "study-area.tif")), force = TRUE)
+    if (length(jobs) > 0L) {
+      run_gdal(jobs)
+    }
     rasters[!unchanged] <- lapply(targets[!unchanged], terra::rast)
+    combined <- write_stack(rasters, area$polygon, directory)
+    if (!is.null(key)) {
+      store_prepared_stack(stack_cache$cache, key, directory, files, list(
+        validCells = combined$validCells,
+        layerCells = as.list(combined$layerCells)
+      ))
+    }
+  } else {
+    rasters[!unchanged] <- lapply(targets[!unchanged], terra::rast)
+    combined <- list(
+      stack = terra::rast(file.path(directory, "stack.tif")),
+      validCells = cached$validCells,
+      layerCells = vapply(cached$layerCells, as.numeric, numeric(1))
+    )
   }
 
-  combined <- write_stack(rasters, area$polygon, directory)
   empty <- dataset_ids[combined$layerCells == 0]
   if (length(empty) > 0L) {
     abort_problems(lapply(empty, function(id) validation_problem("PREDICTOR_EMPTY", id)))
