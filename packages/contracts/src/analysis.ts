@@ -942,6 +942,24 @@ export const analysisPreflightSchema = z
     warnings: z.array(z.string().min(1).max(512)),
     blockers: z.array(z.string().min(1).max(512)),
     preparation: dataPreparationSchema.optional(),
+    predictorAdvice: z
+      .object({
+        pairs: z
+          .array(
+            z
+              .object({
+                datasetIds: z.tuple([uploadDatasetIdSchema, uploadDatasetIdSchema]),
+                correlation: z.number().min(-1).max(1),
+              })
+              .strict()
+          )
+          .max(200),
+        constantDatasetIds: z.array(uploadDatasetIdSchema).max(20),
+        suggestedDatasetIds: z.array(uploadDatasetIdSchema).min(1).max(20),
+        sampledCells: z.number().int().nonnegative(),
+      })
+      .strict()
+      .optional(),
     // The blockers again, with the datasets that cause them.
     problems: z
       .array(

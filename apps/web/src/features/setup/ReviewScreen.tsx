@@ -16,6 +16,7 @@ import { QueryStateAlert } from '../analysis/QueryStateAlert';
 import { analysisKeys, idempotencyKey, useAnalysisApi } from '../analysis/api';
 import { useAnalysis } from '../analysis/useAnalysis';
 import { SetupShell } from './SetupShell';
+import { PredictorAdvicePanel } from './PredictorAdvicePanel';
 import { PreflightPanel, ReviewSummaryPanels } from './ReviewPanels';
 
 export const ReviewScreen: React.FC<{ analysisId: string }> = ({ analysisId }) => {
@@ -25,6 +26,8 @@ export const ReviewScreen: React.FC<{ analysisId: string }> = ({ analysisId }) =
   const analysis = useAnalysis(analysisId);
   const [queueError, setQueueError] = useState<string>();
   const [queueing, setQueueing] = useState(false);
+  const [applying, setApplying] = useState(false);
+  const [adviceError, setAdviceError] = useState<string>();
   const preflightRetryKey = useRef(`preflight-retry-${crypto.randomUUID()}`);
   const inputs = useQuery({
     queryKey: analysisKeys.inputs(analysisId),
@@ -140,6 +143,50 @@ export const ReviewScreen: React.FC<{ analysisId: string }> = ({ analysisId }) =
     }
   };
 
+  // Saving a new configuration revision makes the current preflight stale, so a new one starts.
+  const applySuggestedPredictors = async (datasetIds: string[]): Promise<void> => {
+    const saved = configuration.data;
+    if (!saved?.configuration) {
+      return;
+    }
+    setApplying(true);
+    setAdviceError(undefined);
+    const terrain = saved.configuration.visualization.terrain;
+    const body = {
+      expectedRevision: saved.revision,
+      configuration: {
+        ...saved.configuration,
+        predictors: saved.configuration.predictors.filter((predictor) =>
+          datasetIds.includes(predictor.datasetId)
+        ),
+        visualization: {
+          terrain: terrain && datasetIds.includes(terrain.datasetId) ? terrain : null,
+        },
+      },
+    };
+    try {
+      const response = await api.request(`/v1/analyses/${analysisId}/configuration`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': idempotencyKey('configuration', analysisId, body),
+        },
+        body: JSON.stringify(body),
+      });
+      if (!response.ok) {
+        throw new Error('The configuration changed. Reload and try again.');
+      }
+      await queryClient.invalidateQueries({ queryKey: analysisKeys.configuration(analysisId) });
+      await queryClient.invalidateQueries({ queryKey: analysisKeys.preflight(analysisId) });
+    } catch (error) {
+      setAdviceError(
+        error instanceof Error ? error.message : 'The suggested predictors could not be saved.'
+      );
+    } finally {
+      setApplying(false);
+    }
+  };
+
   const dependencyError =
     analysis.isError ||
     inputs.isError ||
@@ -194,6 +241,15 @@ export const ReviewScreen: React.FC<{ analysisId: string }> = ({ analysisId }) =
         stale={stale}
         onRetry={() => void createPreflight(true).then(() => preflight.refetch())}
       />
+      {value?.predictorAdvice && !stale && configuration.data?.configuration ? (
+        <PredictorAdvicePanel
+          advice={value.predictorAdvice}
+          configuration={configuration.data.configuration}
+          applying={applying}
+          error={adviceError}
+          onApply={(datasetIds) => void applySuggestedPredictors(datasetIds)}
+        />
+      ) : null}
       <Alert className="mt-6" variant="information">
         Queueing starts the run with input revision {value?.inputRevision ?? '—'} and configuration
         revision {value?.configurationRevision ?? '—'}. You can edit your choices until you queue

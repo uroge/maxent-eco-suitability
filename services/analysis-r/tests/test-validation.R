@@ -5,6 +5,7 @@ source("r/crs.R")
 source("r/grid.R")
 source("r/study-area.R")
 source("r/prepare.R")
+source("r/advice.R")
 
 expect_code <- function(expression, code) {
   observed <- tryCatch(

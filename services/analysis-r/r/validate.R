@@ -500,6 +500,7 @@ validate_run <- function(request, capabilities, workspace, emit, capability_path
       buffer_km = prepared$area$bufferKm,
       factor = prepared$factor
     ),
+    predictorAdvice = predictor_advice(prepared$stack, configuration$predictors),
     coordinates = coordinates,
     occurrenceCrs = prepared$crs,
     rasters = prepared$rasters,

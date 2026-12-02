@@ -424,6 +424,7 @@ preflight_result <- function(request, validated = NULL, failure = NULL) {
     completedAt = format(Sys.time(), "%Y-%m-%dT%H:%M:%OS3Z", tz = "UTC")
   )
   if (!is.null(validated)) result$preparation <- validated$preparation
+  if (!is.null(validated$predictorAdvice)) result$predictorAdvice <- validated$predictorAdvice
   if (blocked) result$problems <- failure_blockers(request, failure)
   result
 }

@@ -615,6 +615,18 @@ export class AnalysisRepository {
                   })),
                 }
               : undefined,
+            predictorAdvice: preflight.predictorAdvice
+              ? {
+                  ...preflight.predictorAdvice,
+                  pairs: redisArray(preflight.predictorAdvice.pairs),
+                  constantDatasetIds: redisArray(
+                    preflight.predictorAdvice.constantDatasetIds,
+                  ),
+                  suggestedDatasetIds: redisArray(
+                    preflight.predictorAdvice.suggestedDatasetIds,
+                  ),
+                }
+              : undefined,
             problems: preflight.problems
               ? redisArray<{ message: string; datasetIds: string[] }>(
                   preflight.problems,
