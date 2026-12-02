@@ -1,6 +1,7 @@
 import { sha256File } from './file-hash';
 import { occurrencePoints } from './occurrence-points';
 import { predictorSubset } from './predictor-subset';
+import { subsetGeoTiffWindow } from './tiff-subset';
 import { loadRasterWasm } from './raster-wasm';
 import { decodeRasterWindow, type RasterWindow } from './raster-window';
 import { maxPreviewBytes, type RasterReply, type RasterRequest } from './raster-worker-protocol';
@@ -46,6 +47,9 @@ async function execute(message: RasterRequest): Promise<void> {
         break;
       case 'subset':
         reply(await predictorSubset(message.file, message.automaticArea, message.uploadArea));
+        break;
+      case 'subset-window':
+        reply(await subsetGeoTiffWindow(message.file, message.window));
         break;
       case 'preview': {
         if (message.file.size > maxPreviewBytes) {

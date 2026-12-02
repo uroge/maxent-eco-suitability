@@ -139,6 +139,7 @@ export class UploadService {
           multipart: Boolean(upload.multipartUploadId),
           partSizeBytes: upload.multipartUploadId ? partSizeBytes : null,
           status: upload.status,
+          ...(upload.derivation ? { derivation: upload.derivation } : {}),
         })),
       })),
     );

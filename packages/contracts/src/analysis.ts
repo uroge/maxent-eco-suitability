@@ -439,6 +439,8 @@ export const activeUploadFileSchema = z
     multipart: z.boolean(),
     partSizeBytes: z.number().int().positive().nullable(),
     status: uploadFileStatusSchema,
+    // Lets the browser rebuild the same subset from the original when the upload is resumed.
+    derivation: uploadFileDerivationSchema.optional(),
   })
   .strict();
 
@@ -1153,6 +1155,7 @@ export const scientificValidationFailureCodeSchema = z.enum([
   'PREDICTORS_DO_NOT_OVERLAP',
   'STUDY_AREA_EMPTY',
   'STUDY_AREA_UNSUPPORTED',
+  'PREDICTOR_SUBSET_TOO_SMALL',
   'BACKGROUND_CAPACITY_INSUFFICIENT',
   'MODEL_TRAINING_FAILED',
   'MODEL_EVALUATION_FAILED',

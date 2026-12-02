@@ -448,6 +448,7 @@ validation_failure_message <- function(code) {
     PREDICTORS_DO_NOT_OVERLAP = "The predictors do not share an area.",
     STUDY_AREA_EMPTY = "The study area contains no cells with data in every predictor.",
     STUDY_AREA_UNSUPPORTED = "The occurrences are too far apart for a buffer. Use the area shared by every predictor.",
+    PREDICTOR_SUBSET_TOO_SMALL = "Only the area around the occurrences was uploaded for this file, and it does not cover the study area or every occurrence. Add the original file again on the Data screen, or use the automatic study area.",
     INPUT_RESOURCE_LIMIT_EXCEEDED = "The input exceeds the supported size.",
     BACKGROUND_CAPACITY_INSUFFICIENT = "The requested background-point count exceeds the usable predictor cells. Reduce the background-point count."
   )

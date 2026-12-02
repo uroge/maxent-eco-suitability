@@ -24,6 +24,9 @@ export const AttachedDatasetsPanel: React.FC<AttachedDatasetsPanelProps> = ({
   if (!manifest?.datasets.length) {
     return null;
   }
+  const predictorSubsets = manifest.datasets.some(
+    ({ dataset, files }) => dataset.kind === 'predictor' && files.some((file) => file.derivation)
+  );
 
   return (
     <Card className="mb-6 p-5">
@@ -41,6 +44,12 @@ export const AttachedDatasetsPanel: React.FC<AttachedDatasetsPanelProps> = ({
               <p className="font-mono text-xs text-muted-foreground">
                 {files.map((file) => file.originalName).join(', ')}
               </p>
+              {dataset.kind === 'occurrence' && predictorSubsets ? (
+                <p className="mt-1 max-w-prose text-xs text-muted-foreground">
+                  The predictors were uploaded only around these occurrences. If a replacement lies
+                  elsewhere, preflight asks for the original predictor files.
+                </p>
+              ) : null}
             </div>
             <div className="flex flex-wrap gap-2">
               <label className="inline-flex min-h-10 cursor-pointer items-center rounded-lg border border-border px-3 text-sm">

@@ -15,6 +15,7 @@ import { matchesRestoredFiles } from './data-upload-model';
 import { createTaskProgressThrottle } from './task-progress-throttle';
 import { createUploadBatch, type UploadBatch } from '@/lib/upload-batch';
 import { preparePredictorUploads } from '../raster/prepare-predictor-uploads';
+import { restoreSubsetFiles } from '../raster/restore-subsets';
 import { useDataUploadMutations } from './useDataUploadMutations';
 import {
   hasUnresolvedUploadTasks,
@@ -68,6 +69,7 @@ export const useDataUploads = (analysisId: string) => {
   const exampleStarted = useRef(false);
   const finishInFlight = useRef(false);
   const startInFlight = useRef(false);
+  const restoring = useRef(new Set<string>());
   const [workflow] = useState(createUploadWorkflow);
   const state = useSyncExternalStore(
     workflow.subscribe,
@@ -316,25 +318,40 @@ export const useDataUploads = (analysisId: string) => {
         await finishInputs('push');
         return;
       }
-      if (!matchesRestoredFiles(upload, files)) {
-        dispatch({
-          type: 'workflow-failed',
-          message:
-            'Select the same local files (matching names and sizes) to resume. Checksums are verified before reuse.',
-        });
+      // A predictor subset is rebuilt from its original before the files are compared. Only one
+      // resume of a dataset runs at a time.
+      if (restoring.current.has(upload.id)) {
         return;
       }
-      const task = existingTask
-        ? { ...existingTask, files }
-        : createTask({
-            datasetId: upload.id,
-            files,
-            format: upload.format,
-            kind: upload.kind,
-            replaceDatasetId: upload.replaceDatasetId ?? undefined,
+      restoring.current.add(upload.id);
+      try {
+        const restored = await restoreSubsetFiles(upload, files);
+        if ('message' in restored) {
+          dispatch({ type: 'workflow-failed', message: restored.message });
+          return;
+        }
+        if (!matchesRestoredFiles(upload, restored.files)) {
+          dispatch({
+            type: 'workflow-failed',
+            message:
+              'Select the same local files (matching names and sizes) to resume. Checksums are verified before reuse.',
           });
-      dispatch({ type: 'restored-attachment-settled', datasetId: upload.id, outcome: 'resumed' });
-      await runBatch([task], 'push', false);
+          return;
+        }
+        const task = existingTask
+          ? { ...existingTask, files: restored.files }
+          : createTask({
+              datasetId: upload.id,
+              files: restored.files,
+              format: upload.format,
+              kind: upload.kind,
+              replaceDatasetId: upload.replaceDatasetId ?? undefined,
+            });
+        dispatch({ type: 'restored-attachment-settled', datasetId: upload.id, outcome: 'resumed' });
+        await runBatch([task], 'push', false);
+      } finally {
+        restoring.current.delete(upload.id);
+      }
     },
     [attachCompleted, dispatch, finishInputs, runBatch, workflow]
   );

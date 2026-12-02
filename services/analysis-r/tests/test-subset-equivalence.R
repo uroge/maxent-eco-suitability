@@ -45,4 +45,31 @@ assert_equal(without_messages(declared$report), without_messages(from_original$r
 ignored <- prepare(subset_path, list(originalBounds = list(0, -100, 60, 50)))
 assert_equal(ignored$extent, undeclared$extent, "Implausible bounds changed the study area.")
 
+# Preflight asks for the original when the subset does not reach as far as the analysis needs.
+declaration <- list(originalBounds = list(0, 20, 60, 50))
+blocked_code <- function(configuration, points_value = points) {
+  request <- test_request(write_test_csv(points_value), list(subset_path), overrides = configuration)
+  request$inputManifest$datasets[[2L]]$files[[1L]]$derivation <- declaration
+  tryCatch({
+    run_validation(request)
+    NULL
+  }, validation_error = function(error) error$code)
+}
+assert_equal(
+  blocked_code(list(studyArea = list(strategy = "predictor-intersection"))),
+  "PREDICTOR_SUBSET_TOO_SMALL",
+  "Using everything the subset holds was not blocked."
+)
+assert_equal(
+  blocked_code(list(studyArea = list(strategy = "occurrence-buffer", bufferKm = 600))),
+  "PREDICTOR_SUBSET_TOO_SMALL",
+  "A buffer beyond the subset was not blocked."
+)
+assert_equal(
+  blocked_code(automatic, rbind(points, c(45, 35))),
+  "PREDICTOR_SUBSET_TOO_SMALL",
+  "An occurrence outside the subset but inside the original was not blocked."
+)
+assert_true(is.null(blocked_code(automatic)), "The automatic area inside the subset was blocked.")
+
 cat("Subset equivalence tests passed.\n")

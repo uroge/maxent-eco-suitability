@@ -408,9 +408,12 @@ const layout = (
   return { blockWidth, blockHeight, across, tiled, offsets, counts };
 };
 
+// What to copy: the blocks around an area, or exactly the blocks of a recorded window.
+type Target = { area: GeographicBounds } | { window: SubsetWindow };
+
 const plan = async (
   file: Blob,
-  area: GeographicBounds,
+  target: Target,
   minimumSaving: number
 ): Promise<TiffSubsetResult> => {
   if (file.size < 16) {
@@ -504,18 +507,40 @@ const plan = async (
   ) {
     return { status: 'original', reason: 'unplaceable' };
   }
-  const longitudes = longitudeIntervals(area, left, right);
-  if (area[1] >= top || area[3] <= bottom || longitudes.length === 0) {
-    return { status: 'original', reason: 'no-overlap', originalBounds };
+  let firstRow: number;
+  let lastRow: number;
+  let firstColumn: number;
+  let lastColumn: number;
+  if ('window' in target) {
+    const { window } = target;
+    if (
+      window.width !== width ||
+      window.height !== height ||
+      window.rows < 1 ||
+      window.columns < 1 ||
+      window.row + window.rows > height ||
+      window.column + window.columns > width
+    ) {
+      return { status: 'original', reason: 'malformed', originalBounds };
+    }
+    firstRow = window.row;
+    lastRow = window.row + window.rows;
+    firstColumn = window.column;
+    lastColumn = window.column + window.columns;
+  } else {
+    const { area } = target;
+    const longitudes = longitudeIntervals(area, left, right);
+    if (area[1] >= top || area[3] <= bottom || longitudes.length === 0) {
+      return { status: 'original', reason: 'no-overlap', originalBounds };
+    }
+    firstRow = Math.max(0, Math.floor((top - area[3]) / scaleY));
+    lastRow = Math.min(height, Math.ceil((top - area[1]) / scaleY));
+    // An area split by the raster's edge keeps every column.
+    const [westOnRaster, eastOnRaster] =
+      blocks.tiled && longitudes.length === 1 ? longitudes[0]! : [left, right];
+    firstColumn = Math.max(0, Math.floor((westOnRaster - left) / scaleX));
+    lastColumn = Math.min(width, Math.ceil((eastOnRaster - left) / scaleX));
   }
-
-  const firstRow = Math.max(0, Math.floor((top - area[3]) / scaleY));
-  const lastRow = Math.min(height, Math.ceil((top - area[1]) / scaleY));
-  // An area split by the raster's edge keeps every column.
-  const [westOnRaster, eastOnRaster] =
-    blocks.tiled && longitudes.length === 1 ? longitudes[0]! : [left, right];
-  const firstColumn = Math.max(0, Math.floor((westOnRaster - left) / scaleX));
-  const lastColumn = Math.min(width, Math.ceil((eastOnRaster - left) / scaleX));
   const blockRows = [
     Math.floor(firstRow / blocks.blockHeight),
     Math.floor((lastRow - 1) / blocks.blockHeight),
@@ -640,6 +665,17 @@ const plan = async (
   };
 };
 
+const run = async (operation: () => Promise<TiffSubsetResult>): Promise<TiffSubsetResult> => {
+  try {
+    return await operation();
+  } catch (error) {
+    if (error instanceof MalformedTiff) {
+      return { status: 'original', reason: 'malformed' };
+    }
+    throw error;
+  }
+};
+
 /**
  * Plans and builds the subset of `file` that covers `area`, or says why the original should be
  * uploaded instead. `minimumSaving` is the share of the file that the subset must save.
@@ -648,13 +684,13 @@ export const subsetGeoTiff = async (
   file: Blob,
   area: GeographicBounds,
   minimumSaving = 0.3
-): Promise<TiffSubsetResult> => {
-  try {
-    return await plan(file, area, minimumSaving);
-  } catch (error) {
-    if (error instanceof MalformedTiff) {
-      return { status: 'original', reason: 'malformed' };
-    }
-    throw error;
-  }
-};
+): Promise<TiffSubsetResult> => run(() => plan(file, { area }, minimumSaving));
+
+/**
+ * Rebuilds the subset of a recorded window, for example to resume an upload after a reload. The
+ * same original and window always give the same bytes.
+ */
+export const subsetGeoTiffWindow = async (
+  file: Blob,
+  window: SubsetWindow
+): Promise<TiffSubsetResult> => run(() => plan(file, { window }, 0));

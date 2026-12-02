@@ -366,6 +366,59 @@ plan_preparation <- function(sources, configuration, coordinates, crs, actions =
 # Turns the source rasters into the data that validation and the model share.
 # `stack_cache` holds the analysis's cache and policy version. With it, a stack prepared earlier for
 # exactly the same inputs and plan is reused instead of being built again.
+# A predictor uploaded as a subset holds only the area around the occurrences at the time. When the
+# study area or an occurrence reaches past it into the original's area, the original would give a
+# different result, so preflight asks for the original instead of silently using less.
+assert_subsets_cover <- function(sources, grid, area, placed) {
+  if (!terra::is.lonlat(grid, perhaps = TRUE, warn = FALSE)) {
+    return(invisible(NULL))
+  }
+  margin <- 1e-9
+  # Without a polygon the whole shared area is used, so it is the area the originals would share.
+  needed <- if (is.null(area$polygon)) {
+    bounds <- lapply(sources, function(source) {
+      source$originalBounds %||% as.vector(terra::ext(source$raster))[c(1L, 3L, 2L, 4L)]
+    })
+    c(
+      max(vapply(bounds, `[[`, numeric(1), 1L)),
+      max(vapply(bounds, `[[`, numeric(1), 2L)),
+      min(vapply(bounds, `[[`, numeric(1), 3L)),
+      min(vapply(bounds, `[[`, numeric(1), 4L))
+    )
+  } else {
+    as.vector(terra::ext(area$polygon))[c(1L, 3L, 2L, 4L)]
+  }
+  points <- if (is.null(placed)) matrix(numeric(), ncol = 2L) else placed[is.finite(placed[, 1L]) & is.finite(placed[, 2L]), , drop = FALSE]
+  short <- Filter(function(source) {
+    original <- source$originalBounds
+    if (is.null(original)) {
+      return(FALSE)
+    }
+    uploaded <- as.vector(terra::ext(source$raster))[c(1L, 3L, 2L, 4L)]
+    continues <- c(
+      original[[1L]] < uploaded[[1L]] - margin,
+      original[[2L]] < uploaded[[2L]] - margin,
+      original[[3L]] > uploaded[[3L]] + margin,
+      original[[4L]] > uploaded[[4L]] + margin
+    )
+    beyond <- c(
+      needed[[1L]] < uploaded[[1L]] - margin,
+      needed[[2L]] < uploaded[[2L]] - margin,
+      needed[[3L]] > uploaded[[3L]] + margin,
+      needed[[4L]] > uploaded[[4L]] + margin
+    )
+    inside_original <- points[, 1L] >= original[[1L]] & points[, 1L] <= original[[3L]] &
+      points[, 2L] >= original[[2L]] & points[, 2L] <= original[[4L]]
+    outside_upload <- points[, 1L] < uploaded[[1L]] | points[, 1L] > uploaded[[3L]] |
+      points[, 2L] < uploaded[[2L]] | points[, 2L] > uploaded[[4L]]
+    any(continues & beyond) || any(inside_original & outside_upload)
+  }, sources)
+  if (length(short) > 0L) {
+    abort_problems(lapply(short, function(source) validation_problem("PREDICTOR_SUBSET_TOO_SMALL", source$datasetId)))
+  }
+  invisible(NULL)
+}
+
 prepare_stack <- function(sources, configuration, coordinates, crs, workspace, actions = list(), stack_cache = NULL) {
   directory <- file.path(workspace, "prepared")
   dir.create(directory, recursive = TRUE, showWarnings = FALSE, mode = "0700")
@@ -377,6 +430,7 @@ prepare_stack <- function(sources, configuration, coordinates, crs, workspace, a
   placed <- plan$coordinates
   grid_crs <- plan$gridCrs
   actions <- plan$actions
+  assert_subsets_cover(sources, grid, area, placed)
   rasters <- lapply(sources, `[[`, "raster")
   unchanged <- vapply(sources, function(source) {
     identical(dim(source$raster)[1:2], dim(grid)[1:2]) && is_aligned(source$raster, grid) &&

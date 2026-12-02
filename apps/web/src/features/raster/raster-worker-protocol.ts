@@ -1,5 +1,6 @@
 import type { OccurrenceArea } from '@ecosuitability/geo-utils';
 import type { PredictorSubsetResult } from './predictor-subset';
+import type { SubsetWindow, TiffSubsetResult } from './tiff-subset';
 
 export type RasterSummary = {
   valid: number;
@@ -40,6 +41,7 @@ export type RasterOperations = {
     input: { file: Blob; automaticArea: OccurrenceArea; uploadArea: OccurrenceArea['bounds'] };
     output: PredictorSubsetResult;
   };
+  'subset-window': { input: { file: Blob; window: SubsetWindow }; output: TiffSubsetResult };
 };
 
 export type RasterRequest = {
