@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import Link from 'next/link';
+import { Play } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -15,9 +16,11 @@ import { ApiClientError } from '@/lib/api-error';
 import { QueryStateAlert } from '../analysis/QueryStateAlert';
 import { analysisKeys, idempotencyKey, useAnalysisApi } from '../analysis/api';
 import { useAnalysis } from '../analysis/useAnalysis';
+import { SetupRail } from './SetupRail';
 import { SetupShell } from './SetupShell';
+import { SetupSplitLayout } from './SetupSplitLayout';
 import { PredictorAdvicePanel } from './PredictorAdvicePanel';
-import { PreflightPanel, ReviewSummaryPanels } from './ReviewPanels';
+import { PreflightPanel, ReviewSummaryPanels, isPreflightPending } from './ReviewPanels';
 
 export const ReviewScreen: React.FC<{ analysisId: string }> = ({ analysisId }) => {
   const api = useAnalysisApi();
@@ -220,53 +223,89 @@ export const ReviewScreen: React.FC<{ analysisId: string }> = ({ analysisId }) =
           }}
         />
       ) : null}
-      {queueError ? (
-        <Alert className="mb-6" variant="destructive">
-          {queueError}{' '}
-          <Link className="underline" href={`/analyses/${analysisId}/setup/configuration`}>
-            Edit configuration
-          </Link>
-        </Alert>
-      ) : null}
-      <ReviewSummaryPanels
-        analysisId={analysisId}
-        inputRevision={currentInputRevision}
-        inputs={inputs.data}
-        profile={profile.data}
-        configuration={configuration.data}
-      />
-      <PreflightPanel
-        analysisId={analysisId}
-        preflight={value}
-        stale={stale}
-        onRetry={() => void createPreflight(true).then(() => preflight.refetch())}
-      />
-      {value?.predictorAdvice && !stale && configuration.data?.configuration ? (
-        <PredictorAdvicePanel
-          advice={value.predictorAdvice}
-          configuration={configuration.data.configuration}
-          applying={applying}
-          error={adviceError}
-          onApply={(datasetIds) => void applySuggestedPredictors(datasetIds)}
+      <SetupSplitLayout
+        rail={
+          <>
+            <SetupRail
+              action={(blocked) => (
+                <Button
+                  disabled={blocked}
+                  loading={queueing}
+                  onClick={() => void queue()}
+                  size="lg"
+                >
+                  {queueing ? 'Opening execution…' : 'Queue analysis'}
+                  {queueing ? null : <Play aria-hidden="true" size={16} />}
+                </Button>
+              )}
+              checks={[
+                {
+                  blockedReason: 'Preflight is checking your files and settings.',
+                  done: !isPreflightPending(value),
+                  label: 'Preflight finished',
+                },
+                {
+                  blockedReason: 'Preflight could not finish. Retry it from the preflight panel.',
+                  done: value?.status !== 'failed',
+                  label: 'Preflight ran without errors',
+                },
+                {
+                  blockedReason: 'A new preflight is being requested for your latest changes.',
+                  done: !stale,
+                  label: 'Preflight matches your latest changes',
+                },
+                {
+                  blockedReason: 'Resolve the blocking issues listed in the preflight.',
+                  done: value?.status === 'passed',
+                  label: 'No blocking issues',
+                },
+              ]}
+              readyNote="Queueing starts the run on the analysis worker."
+              title="Ready to run"
+            />
+            <Button asChild variant="ghost">
+              <Link href={`/analyses/${analysisId}/setup/configuration`}>Back</Link>
+            </Button>
+            <p className="px-1 text-xs leading-5 text-muted-foreground">
+              Queueing freezes input revision{' '}
+              <span className="font-mono">{value?.inputRevision ?? '—'}</span> and configuration
+              revision <span className="font-mono">{value?.configurationRevision ?? '—'}</span>. You
+              can edit your choices until then.
+            </p>
+          </>
+        }
+      >
+        {queueError ? (
+          <Alert title="The run was not queued" variant="destructive">
+            {queueError}{' '}
+            <Link className="underline" href={`/analyses/${analysisId}/setup/configuration`}>
+              Edit configuration
+            </Link>
+          </Alert>
+        ) : null}
+        <ReviewSummaryPanels
+          analysisId={analysisId}
+          inputRevision={currentInputRevision}
+          inputs={inputs.data}
+          profile={profile.data}
+          configuration={configuration.data}
         />
-      ) : null}
-      <Alert className="mt-6" variant="information">
-        Queueing starts the run with input revision {value?.inputRevision ?? '—'} and configuration
-        revision {value?.configurationRevision ?? '—'}. You can edit your choices until you queue
-        the run.
-      </Alert>
-      <div className="mt-8 flex justify-between gap-3">
-        <Button asChild variant="secondary">
-          <Link href={`/analyses/${analysisId}/setup/configuration`}>Back</Link>
-        </Button>
-        <Button
-          loading={queueing}
-          disabled={value?.status !== 'passed' || stale}
-          onClick={() => void queue()}
-        >
-          {queueing ? 'Opening execution…' : 'Queue analysis'}
-        </Button>
-      </div>
+        <PreflightPanel
+          analysisId={analysisId}
+          preflight={value}
+          stale={stale}
+          onRetry={() => void createPreflight(true).then(() => preflight.refetch())}
+        />
+        {value?.predictorAdvice && !stale && configuration.data?.configuration ? (
+          <PredictorAdvicePanel
+            advice={value.predictorAdvice}
+            configuration={configuration.data.configuration}
+            applying={applying}
+            error={adviceError}
+            onApply={(datasetIds) => void applySuggestedPredictors(datasetIds)}
+          />
+        ) : null}
+      </SetupSplitLayout>
     </SetupShell>
   );
 };
