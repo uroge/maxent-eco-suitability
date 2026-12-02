@@ -18,7 +18,7 @@ test('completes the authenticated analysis workflow against the contract API', a
   }
 
   await page.goto('/analyses/new?example=1');
-  await expect(page.getByRole('heading', { name: 'Validate source data' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Check your data' })).toBeVisible();
   await expect(page.getByText('Raster alignment')).toBeVisible();
   await expect(
     page.getByRole('img', { name: 'Occurrence and predictor spatial profile' })

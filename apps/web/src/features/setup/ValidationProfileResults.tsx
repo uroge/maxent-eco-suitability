@@ -2,7 +2,6 @@ import type { AnalysisInputProfile } from '@ecosuitability/contracts';
 import {
   InfoHelp,
   Alert,
-  Badge,
   Card,
   EmptyState,
   Table,
@@ -13,10 +12,11 @@ import {
   TableRow,
 } from '@ecosuitability/ui';
 import { analysisHelp } from '../analysis/analysis-help';
-import { CheckCircle2, CircleAlert } from 'lucide-react';
 import { QueryStateAlert } from '../analysis/QueryStateAlert';
 import { SpatialProfilePreview } from './SpatialProfilePreview';
 import { PreparationSummary } from '../analysis/PreparationSummary';
+import { ValidationFindings } from './ValidationFindings';
+import { ValidationSummary } from './ValidationSummary';
 
 const values = (items: string[]): string => (items.length ? items.join(', ') : 'None detected');
 
@@ -28,24 +28,30 @@ export const ValidationProfileResults: React.FC<{
     {profile.status === 'failed' ? (
       <QueryStateAlert title="Profiling failed" onRetry={onRetry} />
     ) : null}
+    <ValidationSummary
+      checks={profile.checks}
+      duplicates={profile.occurrence.duplicateCoordinateCount ?? null}
+      predictorCount={profile.rasters.length}
+      records={profile.occurrence.recordCount ?? null}
+    />
+    {profile.blockers.length ? (
+      <Alert title="Configuration required" variant="information">
+        {profile.blockers.join(' ')}
+      </Alert>
+    ) : null}
     {profile.warnings.map((warning) => (
-      <Alert variant="warning" key={warning}>
+      <Alert title="Check before continuing" variant="warning" key={warning}>
         {warning}
       </Alert>
     ))}
-    {profile.blockers.length ? (
-      <Alert variant="information">
-        <strong>Configuration required.</strong> {profile.blockers.join(' ')}
-      </Alert>
-    ) : null}
     {profile.preparation ? (
-      <Card className="p-5">
+      <Card className="p-6">
         <PreparationSummary preparation={profile.preparation} planned />
       </Card>
     ) : null}
-    <div className="grid gap-6 lg:grid-cols-2">
-      <Card className="p-5">
-        <h2 className="font-semibold">Occurrence source</h2>
+    <div className="grid gap-6 xl:grid-cols-2">
+      <Card className="p-6">
+        <h2 className="text-heading-3">Occurrence source</h2>
         <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-muted-foreground">
@@ -110,8 +116,8 @@ export const ValidationProfileResults: React.FC<{
           </div>
         </dl>
       </Card>
-      <Card className="p-5">
-        <h2 className="font-semibold">Spatial preview</h2>
+      <Card className="p-6">
+        <h2 className="text-heading-3">Spatial preview</h2>
         <div className="mt-4">
           <SpatialProfilePreview profile={profile} />
         </div>
@@ -119,8 +125,8 @@ export const ValidationProfileResults: React.FC<{
     </div>
     {profile.occurrence.sources.length ? (
       <Card className="overflow-hidden">
-        <div className="p-5">
-          <h2 className="font-semibold">Occurrence source options</h2>
+        <div className="px-6 py-5">
+          <h2 className="text-heading-3">Occurrence source options</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             These are the worksheets or map layers you can choose in Configuration.
           </p>
@@ -163,8 +169,8 @@ export const ValidationProfileResults: React.FC<{
     ) : null}
     {profile.rasters.length ? (
       <Card className="overflow-hidden">
-        <div className="p-5">
-          <h2 className="font-semibold">
+        <div className="px-6 py-5">
+          <h2 className="text-heading-3">
             Raster metadata{' '}
             <InfoHelp label="Raster metadata">
               Properties of the uploaded environmental map grids.
@@ -231,39 +237,6 @@ export const ValidationProfileResults: React.FC<{
     ) : (
       <EmptyState title="No raster metadata" description="No predictor raster could be profiled." />
     )}
-    <Card className="overflow-hidden">
-      <div className="flex items-center justify-between border-b border-border p-5">
-        <h2 className="font-semibold">Input checks</h2>
-        <Badge variant={profile.status === 'passed' ? 'success' : 'warning'}>
-          {profile.status}
-        </Badge>
-      </div>
-      <div className="overflow-x-auto">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Check</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Details</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {profile.checks.map((check) => (
-              <TableRow key={check.id}>
-                <TableCell className="font-medium">{check.label}</TableCell>
-                <TableCell>
-                  {check.status === 'passed' ? (
-                    <CheckCircle2 className="text-success" size={18} />
-                  ) : (
-                    <CircleAlert className="text-warning" size={18} />
-                  )}
-                </TableCell>
-                <TableCell className="text-muted-foreground">{check.message}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-    </Card>
+    <ValidationFindings checks={profile.checks} status={profile.status} />
   </div>
 );
