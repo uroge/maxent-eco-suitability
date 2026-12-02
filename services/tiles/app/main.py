@@ -13,10 +13,12 @@ from rio_tiler.errors import PointOutsideBounds, TileOutsideBounds
 from rio_tiler.io import COGReader
 from rio_tiler.utils import render
 
+from .colors import THRESHOLD_COLORMAP, suitability_colormap
 from .suitability import display_tile, statistical_window
 
 OBJECT_KEY = re.compile(r"^analyses/an_[a-z0-9]{32}/(?:results|map-assets)/[A-Za-z0-9._/-]+$")
 MAX_TILE_BYTES = 2 * 1024 * 1024
+SUITABILITY_COLORMAP = suitability_colormap()
 
 
 def transparent_tile() -> bytes:
@@ -96,7 +98,7 @@ def tile(
             image.data.astype(numpy.uint8),
             mask=image.mask,
             img_format="PNG",
-            colormap={0: (245, 245, 245, 255), 1: (33, 145, 140, 255)},
+            colormap=THRESHOLD_COLORMAP,
         )
     else:
         if style == "predictor" and (
@@ -109,7 +111,7 @@ def tile(
             rescaled.data,
             mask=rescaled.mask,
             img_format="PNG",
-            colormap=cmap.get("viridis"),
+            colormap=SUITABILITY_COLORMAP if style == "suitability" else cmap.get("viridis"),
         )
     if len(content) > MAX_TILE_BYTES:
         raise HTTPException(status_code=502, detail="Tile response exceeds limit")

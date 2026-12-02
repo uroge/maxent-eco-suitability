@@ -30,7 +30,7 @@ export const ComponentName: React.FC<ComponentNameProps> = () => {
 ## Styling And Accessibility
 
 - Use semantic Tailwind utilities and tokens from `@ecosuitability/ui/styles.css`; never introduce feature-level raw color values.
-- Preserve the visualization token names for map and chart colors.
+- Preserve the visualization token names for map and chart colors (`--suitability-*`, `--series-*`, `--chart-*`, `--map-*`, `--exploration-*`). The suitability stops are mirrored in `@ecosuitability/contracts` and the tile service; a contracts test keeps the three copies equal.
 - Use CVA for reusable variants and `cn` for class composition when the component layer is introduced.
 - Use Radix Primitives for interaction, focus management, keyboard support, overlays, and ARIA behavior when interactive components are introduced. Do not use Radix Themes.
 - `asChild` is a current supported Radix composition API. A component used with it must spread received props and accept `ref`.

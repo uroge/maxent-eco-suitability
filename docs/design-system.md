@@ -92,6 +92,15 @@ may add a separate stylesheet with selectors such as
 its image build. That stylesheet belongs to the deployment, not this repository
 or a TypeScript registry. Verify contrast before release.
 
+Suitability uses the six-stop Terrain ramp (`--suitability-0` to
+`--suitability-5`: sand, meadow, forest), which darkens monotonically so it
+reads in greyscale. The same stops live in `suitabilityRamps` in
+`@ecosuitability/contracts` (used for API legends) and in the tile service's
+colour map; change all three together. Charts use `--chart-primary`,
+`--chart-secondary`, `--chart-grid` and `--chart-axis` rather than ramp stops,
+and occurrence points use `--map-occurrence` with a `--map-occurrence-ring`
+outline so they stay visible on every stop.
+
 `--exploration-overlay` colors the cells that meet the exploratory cutoff and
 `--exploration-area` colors a drawn area. Both accept any CSS color. A client
 that overrides them, or the suitability palette, must keep both distinguishable

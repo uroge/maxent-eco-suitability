@@ -177,3 +177,38 @@ describe('type scale', () => {
     expect(theme.get('--font-mono')).toBe('var(--font-geist-mono)');
   });
 });
+
+describe('map and chart tokens', () => {
+  it('paints suitability with the six-stop Terrain ramp', () => {
+    expect(
+      [
+        '--suitability-0',
+        '--suitability-1',
+        '--suitability-2',
+        '--suitability-3',
+        '--suitability-4',
+        '--suitability-5',
+      ].map((name) => primitives.get(name))
+    ).toEqual(['#efe9d6', '#d6cf8c', '#97b86a', '#4e9361', '#1d6650', '#0f3d3b']);
+  });
+
+  it.each(Object.entries(themes))(
+    'keeps occurrence points visible on every ramp stop in the %s theme',
+    (_, theme) => {
+      const point = resolve(theme, '--map-occurrence');
+      const ring = resolve(theme, '--map-occurrence-ring');
+      expect(point).not.toBe(ring);
+      for (const stop of ['--suitability-0', '--suitability-5']) {
+        const pointContrast = contrast(theme, '--map-occurrence', stop);
+        const ringContrast = contrast(theme, '--map-occurrence-ring', stop);
+        expect(Math.max(pointContrast, ringContrast)).toBeGreaterThanOrEqual(3);
+      }
+    }
+  );
+
+  it.each(Object.entries(themes))('defines chart colours in the %s theme', (_, theme) => {
+    for (const name of ['--chart-primary', '--chart-secondary', '--chart-grid', '--chart-axis']) {
+      expect(() => parse(resolve(theme, name))).not.toThrow();
+    }
+  });
+});

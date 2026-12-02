@@ -327,3 +327,18 @@ def test_terrain_rgb_encodes_elevation(monkeypatch, raster_fixtures) -> None:
             red, green, blue = image.read((1, 2, 3))[:, 128, 128]
     elevation = ((int(red) * 256 * 256 + int(green) * 256 + int(blue)) / 10) - 10000
     assert elevation == pytest.approx(250.0, abs=0.1)
+
+
+def test_suitability_colormap_spans_the_terrain_ramp() -> None:
+    colors = importlib.import_module("app.colors")
+    colormap = colors.suitability_colormap()
+    assert len(colormap) == 256
+    assert colormap[0] == (0xEF, 0xE9, 0xD6, 255)
+    assert colormap[255] == (0x0F, 0x3D, 0x3B, 255)
+
+
+def test_threshold_colormap_washes_unsuitable_cells_without_hiding_the_basemap() -> None:
+    colors = importlib.import_module("app.colors")
+    assert colors.THRESHOLD_COLORMAP[0][:3] == (0xEF, 0xE9, 0xD6)
+    assert 0 < colors.THRESHOLD_COLORMAP[0][3] < 255
+    assert colors.THRESHOLD_COLORMAP[1] == (0x1D, 0x66, 0x50, 255)

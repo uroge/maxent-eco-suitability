@@ -10,6 +10,8 @@ import type {
 import {
   geographicBoundsSchema,
   suitabilityWindowFormat,
+  suitabilityRampColor,
+  type SuitabilityRamp,
 } from '@ecosuitability/contracts';
 import { geodesicDistanceMetres } from '@ecosuitability/geo-utils';
 import type { ApiEnvironment } from '../env';
@@ -28,6 +30,9 @@ const transparentPng = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYGD4DwABBAEAHnOcQAAAAABJRU5ErkJggg==',
   'base64',
 );
+
+// Suitability tiles are rendered with this ramp; legends must use the same one.
+const suitabilityRamp: SuitabilityRamp = 'terrain';
 
 @Injectable()
 export class MapService {
@@ -53,9 +58,21 @@ export class MapService {
                 kind: 'suitability' as const,
                 dataType: 'raster' as const,
                 legend: [
-                  { label: 'Low', value: 0, color: '#440154' },
-                  { label: 'Medium', value: 0.5, color: '#21918c' },
-                  { label: 'High', value: 1, color: '#fde725' },
+                  {
+                    label: 'Low',
+                    value: 0,
+                    color: suitabilityRampColor(suitabilityRamp, 0),
+                  },
+                  {
+                    label: 'Medium',
+                    value: 0.5,
+                    color: suitabilityRampColor(suitabilityRamp, 0.5),
+                  },
+                  {
+                    label: 'High',
+                    value: 1,
+                    color: suitabilityRampColor(suitabilityRamp, 1),
+                  },
                 ],
               },
             ];
@@ -68,8 +85,16 @@ export class MapService {
                 kind: 'threshold' as const,
                 dataType: 'raster' as const,
                 legend: [
-                  { label: 'Below threshold', value: 0, color: '#f5f5f5' },
-                  { label: 'Suitable', value: 1, color: '#21918c' },
+                  {
+                    label: 'Below threshold',
+                    value: 0,
+                    color: suitabilityRampColor(suitabilityRamp, 0),
+                  },
+                  {
+                    label: 'Suitable',
+                    value: 1,
+                    color: suitabilityRampColor(suitabilityRamp, 0.8),
+                  },
                 ],
               },
             ];

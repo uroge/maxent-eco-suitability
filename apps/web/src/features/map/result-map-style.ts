@@ -6,14 +6,16 @@ const visualizationColors = (): {
   background: string;
   foreground: string;
   occurrence: string;
+  occurrenceRing: string;
   backgroundPoint: string;
 } => {
   const styles = getComputedStyle(document.documentElement);
   return {
     background: styles.getPropertyValue('--surface-subtle').trim(),
     foreground: styles.getPropertyValue('--foreground').trim(),
-    occurrence: styles.getPropertyValue('--suitability-4').trim(),
-    backgroundPoint: styles.getPropertyValue('--suitability-1').trim(),
+    occurrence: styles.getPropertyValue('--map-occurrence').trim(),
+    occurrenceRing: styles.getPropertyValue('--map-occurrence-ring').trim(),
+    backgroundPoint: styles.getPropertyValue('--map-background-point').trim(),
   };
 };
 
@@ -65,7 +67,7 @@ export const createResultMapStyle = (
         paint: {
           'circle-radius': 4,
           'circle-color': layer.kind === 'occurrences' ? colors.occurrence : colors.backgroundPoint,
-          'circle-stroke-color': colors.foreground,
+          'circle-stroke-color': colors.occurrenceRing,
           'circle-stroke-width': 1,
         },
       });
@@ -145,7 +147,7 @@ export const installResultMapLayers = (
             'circle-radius': 4,
             'circle-color':
               layer.kind === 'occurrences' ? colors.occurrence : colors.backgroundPoint,
-            'circle-stroke-color': colors.foreground,
+            'circle-stroke-color': colors.occurrenceRing,
             'circle-stroke-width': 1,
           },
         });

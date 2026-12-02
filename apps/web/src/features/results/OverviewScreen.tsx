@@ -168,7 +168,7 @@ export const OverviewScreen: React.FC<{ analysisId: string }> = ({ analysisId })
                     <XAxis type="number" unit="%" />
                     <YAxis dataKey="variable" type="category" width={100} />
                     <Tooltip />
-                    <Bar dataKey="percent" fill="var(--suitability-2)" radius={[0, 4, 4, 0]} />
+                    <Bar dataKey="percent" fill="var(--chart-primary)" radius={[0, 4, 4, 0]} />
                   </BarChart>
                 </ResultChart>
               </div>

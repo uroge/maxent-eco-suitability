@@ -68,7 +68,7 @@ export const StudyAreaPreview: React.FC<StudyAreaPreviewProps> = ({ model }) => 
           <circle
             cx={x}
             cy={y}
-            fill="var(--suitability-4)"
+            fill="var(--map-occurrence)"
             key={index}
             r="2.5"
             stroke="var(--foreground)"

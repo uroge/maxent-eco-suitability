@@ -82,7 +82,7 @@ export const EvaluationDiagnostics: React.FC<{
               <Area
                 type="linear"
                 dataKey="truePositiveRate"
-                stroke="var(--suitability-2)"
+                stroke="var(--chart-primary)"
                 fill="var(--accent)"
               />
             </AreaChart>
@@ -255,7 +255,7 @@ export const ImportanceDiagnostics: React.FC<{
           <XAxis dataKey="variable" />
           <YAxis unit="%" />
           <Tooltip />
-          <Bar dataKey="percent" fill="var(--suitability-2)" />
+          <Bar dataKey="percent" fill="var(--chart-primary)" />
         </BarChart>
       </ResultChart>
     </div>
@@ -329,7 +329,7 @@ export const ResponseDiagnostics: React.FC<{
             <XAxis dataKey="value" />
             <YAxis domain={[0, 1]} />
             <Tooltip />
-            <Line dataKey="suitability" stroke="var(--suitability-2)" dot={false} />
+            <Line dataKey="suitability" stroke="var(--chart-primary)" dot={false} />
           </LineChart>
         </ResultChart>
       </div>

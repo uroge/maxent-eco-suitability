@@ -144,7 +144,14 @@ export const SpatialProfilePreview: React.FC<SpatialProfilePreviewProps> = ({ pr
                 stroke="var(--foreground)"
                 strokeOpacity="0.5"
               />
-              <circle cx={x} cy={y} fill="var(--suitability-4)" r="2.5" />
+              <circle
+                cx={x}
+                cy={y}
+                fill="var(--map-occurrence)"
+                r="2.5"
+                stroke="var(--map-occurrence-ring)"
+                strokeWidth="1"
+              />
             </g>
           );
         })}
