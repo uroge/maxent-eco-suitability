@@ -163,9 +163,21 @@ scan_study_area <- function(stack, predictors, count, seed) {
     }
 
     valid_cells <- valid_cells + nrow(block_values)
+    priorities <- stats::runif(nrow(block_values))
+    # Once the reservoir is full, only cells that rank below its largest priority can enter it. A
+    # tie loses to the reservoir in the stable sort, so the selection is the same as sorting all.
+    if (length(reservoir_priorities) == count) {
+      possible <- priorities < reservoir_priorities[[count]]
+      if (!any(possible)) {
+        next
+      }
+      block_cells <- block_cells[possible]
+      block_values <- block_values[possible, , drop = FALSE]
+      priorities <- priorities[possible]
+    }
     candidates_cells <- c(reservoir_cells, block_cells)
     candidates_values <- rbind(reservoir_values, block_values)
-    candidates_priorities <- c(reservoir_priorities, stats::runif(nrow(block_values)))
+    candidates_priorities <- c(reservoir_priorities, priorities)
     keep_count <- min(count, length(candidates_cells))
     keep <- order(candidates_priorities, method = "radix")[seq_len(keep_count)]
     reservoir_cells <- candidates_cells[keep]
@@ -210,21 +222,44 @@ fit_model <- function(presence, background, configuration, study_area) {
     values,
     classes = feature_codes(configuration$model$featureClasses)
   )
-  model <- tryCatch(
-    maxnet::maxnet(
-      labels,
-      values,
-      f = formula,
-      regmult = configuration$model$regularizationMultiplier,
-      addsamplestobackground = FALSE,
-      type.logistic = "modified.Newton"
-    ),
-    error = function(error) NULL
-  )
+  fit <- function(solver) {
+    tryCatch(
+      maxnet::maxnet(
+        labels,
+        values,
+        f = formula,
+        regmult = configuration$model$regularizationMultiplier,
+        addsamplestobackground = FALSE,
+        type.logistic = solver
+      ),
+      error = function(error) NULL
+    )
+  }
+  model <- fit("modified.Newton")
+  # The modified Newton solver fails on some correlated or well separated data that glmnet's
+  # standard Newton solver fits. Models that already fit keep their solver and results.
+  if (is.null(model)) {
+    model <- fit("Newton")
+    if (!is.null(model)) {
+      attr(model, "solver") <- "Newton"
+    }
+  }
   if (is.null(model)) {
     abort_model("MODEL_TRAINING_FAILED")
   }
   model
+}
+
+solver_fallback_action <- function(models) {
+  used <- vapply(models, function(model) identical(attr(model, "solver"), "Newton"), logical(1))
+  if (!any(used)) {
+    return(list())
+  }
+  list(preparation_action("model-solver-fallback", sprintf(
+    "%d of %d models were fitted with glmnet's standard Newton solver because the modified Newton solver failed.",
+    sum(used),
+    length(used)
+  )))
 }
 
 predict_values <- function(model, values, study_area, failure_code = "MODEL_EVALUATION_FAILED") {
@@ -407,6 +442,11 @@ execute_model <- function(validated, workspace, emit, candidate_completed_at = N
     study_area
   )
   final_model <- fit_model(presence, background, configuration, study_area)
+  preparation <- validated$preparation
+  fallback <- solver_fallback_action(c(lapply(evaluation$evaluations, `[[`, "model"), list(final_model)))
+  if (!is.null(preparation) && length(fallback) > 0L) {
+    preparation$actions <- c(preparation$actions, fallback)
+  }
 
   emit_event(emit, "evaluating", 78L, "Calculating evaluation metrics and permutation importance.")
   importance_by_fold <- lapply(seq_along(evaluation$evaluations), function(index) {
@@ -554,7 +594,7 @@ execute_model <- function(validated, workspace, emit, candidate_completed_at = N
       configurationFingerprint = validated$configurationFingerprint,
       inputFingerprint = validated$inputFingerprint,
       validation = validated$summary,
-      preparation = validated$preparation,
+      preparation = preparation,
       inputValidation = input_validation_policy(configuration),
       evaluationMethod = configuration$validation$method,
       threshold = evaluation$threshold$threshold,

@@ -74,3 +74,23 @@ and GDAL version are the same, and still repeats every check. With the 19 WorldC
 execution's validation stage went from 5.3 to 3.0 seconds; what remains is reading the occurrence
 file, opening the sources, planning, and checking coverage. Cold and warm runs publish identical
 artifacts.
+
+## Sampling, projection and raster output
+
+Measured with `regional-fine`, six predictors and linear features, two runs each:
+
+| Change                                               | Stage      | Before: seconds | After: seconds | Run peak MB, before → after |
+| ---------------------------------------------------- | ---------- | --------------: | -------------: | --------------------------: |
+| Background candidates filtered before copying        | sampling   |       1.05–1.54 |      1.21–1.31 |                 1674 → 1640 |
+| One pass for counts and extremes, COGs two at a time | projecting |       9.72–9.99 |      7.80–8.47 |                 1673 → 1606 |
+
+Sampling selects exactly the same cells and values as before; a test compares it with the previous
+algorithm over many blocks. Its time is dominated by reading the stack, so filtering mostly saves
+memory copies. COG bytes and receipts are unchanged.
+
+Two-core projection with `terra::predict(cores = 2)` took 32.1 seconds instead of 8.5, because each
+worker process has to start R and receive the model. It was rejected.
+
+When glmnet's modified Newton solver fails, the model is refitted with its standard Newton solver
+and the execution summary reports it. Models that already fit are unchanged. With this, the 19
+WorldClim rasters complete execution in 36 seconds with a peak of 1.4 GB.

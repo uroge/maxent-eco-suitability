@@ -81,40 +81,6 @@ coarsening_factor <- function(columns, rows, layers) {
   NULL
 }
 
-gdal_environment <- function() {
-  c("current", GDAL_CACHEMAX = "128", GDAL_NUM_THREADS = "1", GDAL_PAM_ENABLED = "NO")
-}
-
-# Runs GDAL commands two at a time, which matches the runtime's CPU limit.
-run_gdal <- function(jobs, failure_code = "PREDICTOR_FILE_UNREADABLE") {
-  pending <- seq_along(jobs)
-  running <- list()
-  on.exit(for (job in running) job$process$kill(), add = TRUE)
-  while (length(pending) > 0L || length(running) > 0L) {
-    while (length(pending) > 0L && length(running) < 2L) {
-      job <- jobs[[pending[[1L]]]]
-      pending <- pending[-1L]
-      process <- processx::process$new(
-        job$command,
-        job$arguments,
-        stdout = NULL,
-        stderr = NULL,
-        env = gdal_environment(),
-        cleanup_tree = TRUE
-      )
-      running[[length(running) + 1L]] <- list(process = process, job = job)
-    }
-    running[[1L]]$process$wait(20)
-    finished <- vapply(running, function(item) !item$process$is_alive(), logical(1))
-    for (item in running[finished]) {
-      if (!identical(item$process$get_exit_status(), 0L) || !file.exists(item$job$target)) {
-        abort_validation(failure_code, item$job$datasetId)
-      }
-    }
-    running <- running[!finished]
-  }
-}
-
 # Copies exact cells, so values, data types, and NoData stay as they are in the source.
 crop_job <- function(source, target, window) {
   list(

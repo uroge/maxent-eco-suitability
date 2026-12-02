@@ -1,5 +1,6 @@
 source("r/validate.R")
 source("r/raster-assets.R")
+source("r/prepare.R")
 source("r/model.R")
 
 assert_equal <- function(actual, expected, message) {
@@ -205,6 +206,34 @@ if (
     !identical(summary$inputFingerprint, validated$inputFingerprint)
 ) {
   stop("Execution summary provenance is incomplete.", call. = FALSE)
+}
+
+# When the modified Newton solver fails, glmnet's standard Newton solver fits the model and the
+# fallback is reported. Models that fit keep the modified solver.
+set.seed(1L)
+fallback_presence <- data.frame(a = stats::rnorm(30L, 1), b = stats::rnorm(30L, 1))
+fallback_background <- data.frame(a = stats::rnorm(500L), b = stats::rnorm(500L))
+fallback_area <- list(categorical = c(FALSE, FALSE), categories = list(numeric(), numeric()))
+fallback_configuration <- list(model = list(featureClasses = list("linear"), regularizationMultiplier = 1))
+regular <- fit_model(fallback_presence, fallback_background, fallback_configuration, fallback_area)
+if (!is.null(attr(regular, "solver")) || length(solver_fallback_action(list(regular))) != 0L) {
+  stop("A model that fits with the modified Newton solver was refitted.", call. = FALSE)
+}
+maxnet_namespace <- asNamespace("maxnet")
+original_maxnet <- maxnet_namespace$maxnet
+unlockBinding("maxnet", maxnet_namespace)
+assign("maxnet", function(..., type.logistic) {
+  if (identical(type.logistic, "modified.Newton")) {
+    stop("The solver did not converge.")
+  }
+  original_maxnet(..., type.logistic = type.logistic)
+}, envir = maxnet_namespace)
+fallback <- fit_model(fallback_presence, fallback_background, fallback_configuration, fallback_area)
+assign("maxnet", original_maxnet, envir = maxnet_namespace)
+lockBinding("maxnet", maxnet_namespace)
+action <- solver_fallback_action(list(regular, fallback))
+if (!identical(attr(fallback, "solver"), "Newton") || length(action) != 1L || !identical(action[[1L]]$code, "model-solver-fallback") || !grepl("^1 of 2 models", action[[1L]]$message)) {
+  stop("The solver fallback was not used or not reported.", call. = FALSE)
 }
 
 cat("Scientific model tests passed.\n")
