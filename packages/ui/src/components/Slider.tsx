@@ -17,7 +17,7 @@ export const Slider: React.FC<SliderProps> = ({ className, ref, thumbLabel, ...p
     </Primitive.Track>
     <Primitive.Thumb
       aria-label={thumbLabel}
-      className="block size-5 rounded-full border-2 border-primary bg-surface outline-none focus-visible:ring-2 focus-visible:ring-focus"
+      className="block size-5 rounded-full border-2 border-primary bg-surface shadow-card outline-none transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-background"
     />
   </Primitive.Root>
 );

@@ -1,13 +1,19 @@
+import { cva, type VariantProps } from 'class-variance-authority';
 import type React from 'react';
 import { cn } from '../lib/cn';
 
-type CardProps = React.ComponentPropsWithoutRef<'section'>;
+const cardVariants = cva('border border-border bg-surface', {
+  variants: {
+    variant: {
+      default: 'rounded-xl shadow-card',
+      floating: 'rounded-2xl shadow-overlay',
+    },
+  },
+  defaultVariants: { variant: 'default' },
+});
 
-export const Card: React.FC<CardProps> = ({ className, ...props }) => {
-  return (
-    <section
-      className={cn('rounded-lg border border-border bg-surface shadow-card', className)}
-      {...props}
-    />
-  );
+type CardProps = React.ComponentPropsWithoutRef<'section'> & VariantProps<typeof cardVariants>;
+
+export const Card: React.FC<CardProps> = ({ className, variant, ...props }) => {
+  return <section className={cn(cardVariants({ variant }), className)} {...props} />;
 };

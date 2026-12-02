@@ -14,7 +14,7 @@ export const RadioGroupItem: React.FC<React.ComponentProps<typeof Primitive.Item
   <Primitive.Item
     ref={ref}
     className={cn(
-      'flex size-5 items-center justify-center rounded-full border border-border-strong bg-surface outline-none focus-visible:ring-2 focus-visible:ring-focus data-[state=checked]:border-primary disabled:bg-disabled',
+      'flex size-5 items-center justify-center rounded-full border border-border-strong bg-surface outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-background data-[state=checked]:border-primary disabled:bg-disabled',
       className
     )}
     {...props}

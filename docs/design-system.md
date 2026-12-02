@@ -27,7 +27,8 @@ deeper lichen so the ring keeps 3:1 contrast on the bone ground. Status roles us
 their own hues — fern success, ochre warning, rust destructive, lake
 information — so they never read as brand chips. Radii are `rounded-md` and
 `rounded-lg` for controls (both 10px), `rounded-xl` for cards (16px),
-`rounded-2xl` for floating panels (24px), and `rounded-pill` for badges.
+`rounded-2xl` for floating panels and dialogs (24px), `rounded-sm` for
+checkboxes, and `rounded-pill` for badges.
 `shadow-card` is near invisible; `shadow-overlay` is reserved for floating panels
 and dialogs. A token test checks WCAG AA contrast for the listed text pairs,
 3:1 for focus and ember, in both themes.
@@ -135,6 +136,14 @@ colors. Choose the appropriate variant instead.
 `Alert` accepts an optional `title` and always shows its tone icon; `Badge`
 accepts `dot` for a decorative status dot; `Progress` accepts `active` to show
 an animated stripe while work is in flight (reduced motion stops it).
+
+Form controls (`Input`, `SelectTrigger`) are 44px with a strong border and a
+soft focus halo. `TabsList` takes `variant="segmented"` for pill-track section
+switchers; the default remains the underline style. `Card` takes
+`variant="floating"` for 24px, long-shadow panels laid over maps or media.
+`EmptyState` accepts an `illustration` slot. `DialogTitle` takes
+`level="page"` for a Fraunces page-level title; the default is a heading-3
+section title.
 
 Audit every variant in light and dark themes in its normal, hover, active,
 focus-visible, and disabled states. Icon-only actions must use `IconButton` or

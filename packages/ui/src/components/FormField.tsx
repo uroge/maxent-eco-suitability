@@ -35,7 +35,7 @@ export const FormField: React.FC<FormFieldProps> = ({
 
   return (
     <div className={cn('space-y-2', className)} {...props}>
-      <div className="flex items-center text-sm font-medium text-foreground">
+      <div className="flex items-center text-sm font-semibold text-foreground">
         {group ? (
           <span id={labelId}>{label}</span>
         ) : (
@@ -47,7 +47,7 @@ export const FormField: React.FC<FormFieldProps> = ({
       </div>
       {typeof children === 'function' ? children({ labelId, describedBy }) : children}
       {error ? (
-        <p className="text-sm text-destructive" id={errorId}>
+        <p className="text-sm font-medium text-destructive" id={errorId}>
           {error}
         </p>
       ) : null}

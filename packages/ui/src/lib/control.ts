@@ -1,0 +1,2 @@
+export const controlChrome =
+  'min-h-11 w-full rounded-lg border border-border-strong bg-surface px-3.5 text-sm text-foreground outline-none transition hover:border-muted-foreground/50 focus-visible:border-focus focus-visible:ring-3 focus-visible:ring-focus/30 disabled:bg-disabled disabled:text-disabled-foreground aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20';

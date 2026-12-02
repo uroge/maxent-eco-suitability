@@ -16,7 +16,7 @@ export const TooltipContent: React.FC<React.ComponentProps<typeof Primitive.Cont
     <Primitive.Content
       sideOffset={sideOffset}
       className={cn(
-        'z-overlay rounded-md bg-foreground px-2 py-1 text-xs text-background shadow-overlay',
+        'z-overlay rounded-lg bg-foreground px-2.5 py-1.5 text-xs font-medium text-background shadow-overlay',
         className
       )}
       {...props}

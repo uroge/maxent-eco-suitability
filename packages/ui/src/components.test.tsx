@@ -9,11 +9,16 @@ import {
   BrandedLoading,
   Button,
   Card,
+  EmptyState,
   FormField,
   IconButton,
   InfoHelp,
   Input,
   Progress,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
 } from './index';
 
 afterEach(cleanup);
@@ -182,6 +187,59 @@ describe('shared UI primitives', () => {
     const progress = screen.getByRole('progressbar', { name: 'Uploading predictor' });
     expect(progress.getAttribute('aria-valuenow')).toBe('100');
     expect(progress.getAttribute('data-state')).toBe('active');
+  });
+
+  it('renders 44px inputs that expose their invalid state', () => {
+    render(<Input aria-label="Species name" invalid />);
+
+    const input = screen.getByRole('textbox', { name: 'Species name' });
+    expect(input.className).toContain('min-h-11');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('renders segmented tabs whose active trigger is raised', () => {
+    render(
+      <Tabs defaultValue="map">
+        <TabsList aria-label="Result sections" variant="segmented">
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="map">Map</TabsTrigger>
+        </TabsList>
+        <TabsContent value="overview">Overview panel</TabsContent>
+        <TabsContent value="map">Map panel</TabsContent>
+      </Tabs>
+    );
+
+    expect(screen.getByRole('tablist', { name: 'Result sections' }).className).toContain(
+      'bg-muted'
+    );
+    const active = screen.getByRole('tab', { name: 'Map' });
+    expect(active.getAttribute('aria-selected')).toBe('true');
+    expect(active.className).toContain('data-[state=active]:bg-surface');
+  });
+
+  it('offers a floating card variant with the panel radius and long shadow', () => {
+    render(
+      <Card aria-label="Layers" variant="floating">
+        Layers
+      </Card>
+    );
+
+    const card = screen.getByRole('region', { name: 'Layers' });
+    expect(card.className).toContain('rounded-2xl');
+    expect(card.className).toContain('shadow-overlay');
+  });
+
+  it('renders an empty state with an optional illustration', () => {
+    render(
+      <EmptyState
+        description="Start an analysis to see results here."
+        illustration={<svg aria-hidden="true" data-testid="leaf" />}
+        title="No results yet"
+      />
+    );
+
+    expect(screen.getByRole('heading', { name: 'No results yet' })).toBeDefined();
+    expect(screen.getByTestId('leaf')).toBeDefined();
   });
 
   it('opens info help on focus and dismisses it with Escape', () => {
