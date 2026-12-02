@@ -32,6 +32,7 @@ export function createRasterWorker() {
 
   return {
     close,
+    closed: () => failure !== undefined,
     request<Operation extends keyof RasterOperations>(
       operation: Operation,
       input: RasterOperations[Operation]['input'],

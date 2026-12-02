@@ -1,0 +1,58 @@
+import { randomBytes } from 'node:crypto';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, test } from '@playwright/test';
+
+type LongTask = { start: number; duration: number };
+
+// Records every main-thread task over 50 ms, so the test can check those that run while a large
+// file is hashed and uploaded.
+const recordLongTasks = () => {
+  const tasks: LongTask[] = [];
+  Object.assign(window, { longTasks: tasks });
+  new PerformanceObserver((list) => {
+    for (const entry of list.getEntries()) {
+      tasks.push({ start: entry.startTime, duration: entry.duration });
+    }
+  }).observe({ type: 'longtask', buffered: true });
+};
+
+test('hashes and uploads a 200 MB predictor without blocking the page', async ({ page }) => {
+  test.skip(process.env.E2E_CLERK_STUB !== '1', 'Runs against the stubbed contract API.');
+  const directory = await mkdtemp(join(tmpdir(), 'upload-hashing-'));
+  try {
+    const predictor = join(directory, 'large-predictor.tif');
+    const occurrences = join(directory, 'occurrences.csv');
+    await writeFile(predictor, randomBytes(200 * 1024 * 1024));
+    await writeFile(occurrences, 'longitude,latitude\n10.1,45.1\n10.2,45.2\n');
+    await page.addInitScript(recordLongTasks);
+    await page.goto('/analyses/new');
+    await expect(page.getByText('Choose predictor files')).toBeVisible();
+
+    const fileInputs = page.locator('input[type="file"]');
+    await fileInputs.first().setInputFiles(occurrences);
+    await page.locator('input[type="file"][accept^=".tif"]').setInputFiles(predictor);
+    await page.waitForTimeout(1000);
+    const startedAt = await page.evaluate(() => performance.now());
+    let stored = 0;
+    page.on('response', (response) => {
+      if (response.url().includes('/storage/') && response.request().method() === 'PUT') {
+        stored += 1;
+      }
+    });
+    await page.getByRole('button', { name: 'Upload and continue to Validation' }).click();
+    await expect.poll(() => stored, { timeout: 120_000 }).toBe(2);
+    const tasks = await page.evaluate(
+      (after) =>
+        (window as unknown as { longTasks: LongTask[] }).longTasks.filter(
+          (task) => task.start >= after
+        ),
+      startedAt
+    );
+
+    expect(tasks.filter((task) => task.duration > 50)).toEqual([]);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

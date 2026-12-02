@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { closeRasterWorkerPool } from '../features/raster/raster-worker-pool';
 import type { ApiClient } from './direct-upload';
-import { uploadDataset } from './direct-upload';
+import { createLimiter, hashFile, retryAfterMilliseconds, uploadDataset } from './direct-upload';
 
 type XhrResponse = {
   status: number;
   etag?: string;
+  retryAfter?: string;
   pending?: boolean;
 };
 
@@ -46,6 +48,9 @@ const createXhrHarness = (responses: XhrResponse[] = []) => {
     public setRequestHeader(): void {}
 
     public getResponseHeader(name: string): string | null {
+      if (name.toLowerCase() === 'retry-after') {
+        return this.response.retryAfter ?? null;
+      }
       return name.toLowerCase() === 'etag' ? (this.response.etag ?? null) : null;
     }
 
@@ -148,7 +153,21 @@ const upload = (
     ...options,
   });
 
+// Hashing finishes outside fake timers, so timers advance until the operation settles.
+const advanceUntilSettled = async <T>(operation: Promise<T>): Promise<T> => {
+  let settled = false;
+  const observed = operation.finally(() => {
+    settled = true;
+  });
+  observed.catch(() => undefined);
+  for (let step = 0; step < 200 && !settled; step += 1) {
+    await vi.advanceTimersByTimeAsync(100);
+  }
+  return observed;
+};
+
 afterEach(() => {
+  closeRasterWorkerPool();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -217,9 +236,7 @@ describe('uploadDataset', () => {
     });
     createXhrHarness([{ status: 403 }, { status: 200, etag: '"refreshed"' }]);
 
-    const operation = upload(api, fakeFile('occurrences.csv', 10));
-    await vi.advanceTimersByTimeAsync(1000);
-    await operation;
+    await advanceUntilSettled(upload(api, fakeFile('occurrences.csv', 10)));
 
     expect(api.request).toHaveBeenCalledWith(
       expect.stringMatching(/\/url$/),
@@ -238,10 +255,9 @@ describe('uploadDataset', () => {
       }),
       fakeFile('occurrences.csv', 10)
     );
-    const rejection = expect(operation).rejects.toThrow('Storage upload failed with status 403.');
-
-    await vi.runAllTimersAsync();
-    await rejection;
+    await expect(advanceUntilSettled(operation)).rejects.toThrow(
+      'Storage upload failed with status 403.'
+    );
   });
 
   it('pauses the storage request while retaining the server session', async () => {
@@ -305,5 +321,169 @@ describe('uploadDataset', () => {
     harness.requests.forEach((request) => request.complete());
 
     await operation;
+  });
+  it('shares four transfer slots across concurrent dataset uploads', async () => {
+    const harness = createXhrHarness(
+      Array.from({ length: 8 }, () => ({ status: 200, pending: true, etag: '"part"' }))
+    );
+    const api = createApi({ multipart: true, uploadUrl: null, partSizeBytes: 16 * 1024 * 1024 });
+    const first = upload(api, fakeFile('first.tif', 64 * 1024 * 1024));
+    const second = upload(api, fakeFile('second.tif', 64 * 1024 * 1024));
+
+    await vi.waitFor(() => expect(harness.requests).toHaveLength(4));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(harness.requests).toHaveLength(4);
+    while (harness.requests.some((request) => request.complete)) {
+      const pending = harness.requests.splice(0);
+      pending.forEach((request) => request.complete());
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(harness.maximumActive).toBeLessThanOrEqual(4);
+      if (pending.length === 0) {
+        break;
+      }
+    }
+
+    await Promise.all([first, second]);
+    expect(harness.maximumActive).toBe(4);
+  });
+
+  it('waits for Retry-After when storage is rate limited', async () => {
+    vi.useFakeTimers();
+    createXhrHarness([
+      { status: 429, retryAfter: '2' },
+      { status: 200, etag: '"ok"' },
+    ]);
+    const api = createApi({
+      multipart: false,
+      uploadUrl: 'https://storage.test/direct',
+      partSizeBytes: null,
+    });
+
+    await advanceUntilSettled(upload(api, fakeFile('occurrences.csv', 10)));
+
+    expect(api.request).not.toHaveBeenCalledWith(
+      expect.stringMatching(/\/url$/),
+      expect.anything()
+    );
+  });
+
+  it('retries a rate-limited API request after Retry-After, within a bound', async () => {
+    vi.useFakeTimers();
+    createXhrHarness();
+    const api = createApi({
+      multipart: false,
+      uploadUrl: 'https://storage.test/direct',
+      partSizeBytes: null,
+    });
+    const answer = api.request.getMockImplementation()!;
+    let limited = 0;
+    api.request.mockImplementation(async (path: string, options?: RequestInit) => {
+      if (path.endsWith('/files') && limited < 2) {
+        limited += 1;
+        return new Response(null, { status: 429, headers: { 'Retry-After': '1' } });
+      }
+      return answer(path, options);
+    });
+
+    await advanceUntilSettled(upload(api, fakeFile('occurrences.csv', 10)));
+    expect(limited).toBe(2);
+
+    api.request.mockClear();
+    api.request.mockImplementation(async () =>
+      Response.json({ code: 'RATE_LIMITED' }, { status: 429, headers: { 'Retry-After': '1' } })
+    );
+    await expect(
+      advanceUntilSettled(upload(api, fakeFile('occurrences.csv', 10)))
+    ).rejects.toThrow();
+    expect(api.request).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe('createLimiter', () => {
+  it('runs at most the limit at once and drops cancelled waiters', async () => {
+    const limiter = createLimiter(2);
+    let active = 0;
+    let maximum = 0;
+    const releases: Array<() => void> = [];
+    const task = () =>
+      new Promise<void>((resolve) => {
+        active += 1;
+        maximum = Math.max(maximum, active);
+        releases.push(() => {
+          active -= 1;
+          resolve();
+        });
+      });
+    const controller = new AbortController();
+    const started = vi.fn();
+    const runs = [limiter.run(task), limiter.run(task), limiter.run(task)];
+    const cancelled = limiter.run(async () => started(), controller.signal);
+    controller.abort();
+
+    await expect(cancelled).rejects.toThrow('cancelled');
+    while (releases.length > 0) {
+      releases.shift()!();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    await Promise.all(runs);
+    expect(maximum).toBe(2);
+    expect(started).not.toHaveBeenCalled();
+  });
+});
+
+describe('retryAfterMilliseconds', () => {
+  it('reads seconds and dates and bounds the wait', () => {
+    expect(retryAfterMilliseconds('3')).toBe(3000);
+    expect(retryAfterMilliseconds('600')).toBe(30_000);
+    expect(retryAfterMilliseconds(new Date(10_000).toUTCString(), 4000)).toBe(6000);
+    expect(retryAfterMilliseconds('soon')).toBeUndefined();
+    expect(retryAfterMilliseconds(null)).toBeUndefined();
+  });
+});
+
+describe('hashFile', () => {
+  const abcHash = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
+
+  it('hashes on the main thread when no worker can run', async () => {
+    await expect(hashFile(new File(['abc'], 'abc.txt'))).resolves.toBe(abcHash);
+  });
+
+  it('uses a pooled worker when one is available', async () => {
+    class HashingWorker {
+      public onmessage?: (event: { data: unknown }) => void;
+      public onerror?: () => void;
+      public onmessageerror?: () => void;
+      public terminate = vi.fn();
+      public postMessage(message: { id: number; operation: string }): void {
+        queueMicrotask(() => this.onmessage?.({ data: { id: message.id, result: 'from-worker' } }));
+      }
+    }
+    vi.stubGlobal('Worker', HashingWorker);
+
+    await expect(hashFile(new File(['abc'], 'abc.txt'))).resolves.toBe('from-worker');
+  });
+
+  it('falls back to the main thread when the worker fails', async () => {
+    class FailingWorker {
+      public onmessage?: (event: { data: unknown }) => void;
+      public onerror?: () => void;
+      public onmessageerror?: () => void;
+      public terminate = vi.fn();
+      public postMessage(): void {
+        queueMicrotask(() => this.onerror?.());
+      }
+    }
+    vi.stubGlobal('Worker', FailingWorker);
+
+    await expect(hashFile(new File(['abc'], 'abc.txt'))).resolves.toBe(abcHash);
+  });
+
+  it('stops when cancelled', async () => {
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(hashFile(new File(['abc'], 'abc.txt'), controller.signal)).rejects.toThrow(
+      'cancelled'
+    );
   });
 });

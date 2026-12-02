@@ -21,7 +21,7 @@ for (const name of stubbed ? [] : required) {
 
 export default defineConfig({
   testDir: './e2e',
-  testMatch: '**/contract.spec.ts',
+  testMatch: ['**/contract.spec.ts', '**/upload-hashing.spec.ts'],
   globalSetup: stubbed ? undefined : './e2e/support/clerk-global-setup.ts',
   timeout: 90_000,
   expect: { timeout: 15_000 },

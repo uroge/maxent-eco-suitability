@@ -28,6 +28,7 @@ export type RasterOperations = {
     output: RasterSummary;
   };
   preview: { input: { file: File }; output: RasterPreview | null };
+  hash: { input: { file: Blob }; output: string };
 };
 
 export type RasterRequest = {

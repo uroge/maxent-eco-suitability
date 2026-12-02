@@ -1,3 +1,4 @@
+import { sha256File } from './file-hash';
 import { loadRasterWasm } from './raster-wasm';
 import { decodeRasterWindow, type RasterWindow } from './raster-window';
 import { maxPreviewBytes, type RasterReply, type RasterRequest } from './raster-worker-protocol';
@@ -34,6 +35,9 @@ async function execute(message: RasterRequest): Promise<void> {
       case 'forget':
         windows.delete(message.key);
         reply(null);
+        break;
+      case 'hash':
+        reply(await sha256File(message.file));
         break;
       case 'preview': {
         if (message.file.size > maxPreviewBytes) {

@@ -1,6 +1,7 @@
 'use client';
 
-import { sha256 } from '@noble/hashes/sha2.js';
+import { sha256File } from '../features/raster/file-hash';
+import { requestFromPool } from '../features/raster/raster-worker-pool';
 import { responseError } from './api-error';
 
 export type ApiClient = {
@@ -53,19 +54,102 @@ const maxConcurrentUploads = 4;
 
 const maxAttempts = 3;
 
-export const hashFile = async (file: File): Promise<string> => {
-  const hash = sha256.create();
+const maxRateLimitRetries = 3;
 
-  for (let offset = 0; offset < file.size; offset += defaultPartSizeBytes) {
-    hash.update(
-      new Uint8Array(await file.slice(offset, offset + defaultPartSizeBytes).arrayBuffer())
-    );
-  }
+const maxRetryAfterMilliseconds = 30_000;
 
-  return Array.from(hash.digest())
-    .map((value) => value.toString(16).padStart(2, '0'))
-    .join('');
+const abortError = (): DOMException => new DOMException('The upload was cancelled.', 'AbortError');
+
+/** Bounds how many tasks run at once across every caller; cancelled waiters leave the queue. */
+export const createLimiter = (limit: number) => {
+  let active = 0;
+  const waiting: Array<() => void> = [];
+
+  const release = (): void => {
+    active -= 1;
+    waiting.shift()?.();
+  };
+
+  const acquire = async (signal: AbortSignal | undefined): Promise<void> => {
+    if (signal?.aborted) {
+      throw abortError();
+    }
+    if (active < limit) {
+      active += 1;
+      return;
+    }
+    await new Promise<void>((resolve, reject) => {
+      const start = (): void => {
+        signal?.removeEventListener('abort', cancel);
+        active += 1;
+        resolve();
+      };
+      const cancel = (): void => {
+        const index = waiting.indexOf(start);
+        if (index >= 0) {
+          waiting.splice(index, 1);
+        }
+        reject(abortError());
+      };
+      waiting.push(start);
+      signal?.addEventListener('abort', cancel, { once: true });
+    });
+  };
+
+  return {
+    run: async <T>(task: () => Promise<T>, signal?: AbortSignal): Promise<T> => {
+      await acquire(signal);
+      try {
+        return await task();
+      } finally {
+        release();
+      }
+    },
+  };
 };
+
+// Every file and part of every dataset shares these transfer slots.
+const transfers = createLimiter(maxConcurrentUploads);
+
+/**
+ * Hashes in a pooled worker so the page stays responsive. If no worker can run, it hashes on the
+ * main thread in small chunks with a yield between them.
+ */
+export const hashFile = async (file: File, signal?: AbortSignal): Promise<string> => {
+  try {
+    return await requestFromPool('hash', { file }, signal);
+  } catch {
+    if (signal?.aborted) {
+      throw abortError();
+    }
+    return sha256File(file, { chunkBytes: 1024 * 1024, yieldBetweenChunks: true, signal });
+  }
+};
+
+/** Milliseconds a Retry-After value asks to wait, bounded, or undefined when it is absent. */
+export const retryAfterMilliseconds = (
+  value: string | null,
+  now = Date.now()
+): number | undefined => {
+  if (!value) {
+    return undefined;
+  }
+  const seconds = Number(value);
+  const milliseconds = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(value) - now;
+  if (!Number.isFinite(milliseconds)) {
+    return undefined;
+  }
+  return Math.min(maxRetryAfterMilliseconds, Math.max(0, milliseconds));
+};
+
+class StorageUploadError extends Error {
+  public constructor(
+    message: string,
+    public readonly retryAfter?: number
+  ) {
+    super(message);
+  }
+}
 
 export const uploadDataset = async (
   api: ApiClient,
@@ -101,7 +185,7 @@ export const uploadDataset = async (
 
   const uploads = await Promise.all(
     files.map(async ({ file, component }) => {
-      const digest = await hashFile(file);
+      const digest = await hashFile(file, options.signal);
       const createdFile = await requestJson<CreatedFile>(
         api,
         `/v1/analyses/${analysisId}/upload-datasets/${datasetId}/files`,
@@ -281,7 +365,10 @@ const putWithRetry = async (
   let activeUrl = url;
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
-      return await putWithXhr(activeUrl, body, contentType, signal, onProgress);
+      return await transfers.run(
+        () => putWithXhr(activeUrl, body, contentType, signal, onProgress),
+        signal
+      );
     } catch (error) {
       if (signal?.aborted) {
         throw new DOMException('The upload was cancelled.', 'AbortError');
@@ -292,11 +379,12 @@ const putWithRetry = async (
         break;
       }
 
-      if (attempt === 1 && refreshUrl) {
+      const retryAfter = error instanceof StorageUploadError ? error.retryAfter : undefined;
+      if (attempt === 1 && refreshUrl && retryAfter === undefined) {
         activeUrl = await refreshUrl();
       }
 
-      await delay(2 ** (attempt - 1) * 250 + Math.random() * 250, signal);
+      await delay(retryAfter ?? 2 ** (attempt - 1) * 250 + Math.random() * 250, signal);
     }
   }
 
@@ -334,15 +422,41 @@ const putWithXhr = async (
         }
         return;
       }
-      reject(new Error(`Storage upload failed with status ${request.status}.`));
+      reject(
+        new StorageUploadError(
+          `Storage upload failed with status ${request.status}.`,
+          request.status === 429 || request.status === 503
+            ? retryAfterMilliseconds(request.getResponseHeader('Retry-After'))
+            : undefined
+        )
+      );
     };
     request.onerror = () => reject(new Error('Storage upload failed.'));
     request.onabort = () => reject(new DOMException('The upload was cancelled.', 'AbortError'));
     request.send(body);
   });
 
+// A rate-limited request is retried after the time the API asks for. Requests that change state
+// carry idempotency keys, so repeating them is safe.
+const requestWithRateLimit = async (
+  api: ApiClient,
+  path: string,
+  options: RequestInit
+): Promise<Response> => {
+  for (let retry = 0; ; retry += 1) {
+    const response = await api.request(path, options);
+    if (response.status !== 429 || retry === maxRateLimitRetries) {
+      return response;
+    }
+    await delay(
+      retryAfterMilliseconds(response.headers.get('Retry-After')) ?? 1000 * 2 ** retry,
+      options.signal ?? undefined
+    );
+  }
+};
+
 const requestJson = async <T>(api: ApiClient, path: string, options: RequestInit): Promise<T> => {
-  const response = await api.request(path, options);
+  const response = await requestWithRateLimit(api, path, options);
   if (!response.ok) {
     throw await responseError(response);
   }
@@ -355,7 +469,7 @@ const requestNoContent = async (
   path: string,
   options: RequestInit
 ): Promise<void> => {
-  const response = await api.request(path, options);
+  const response = await requestWithRateLimit(api, path, options);
   if (!response.ok) {
     throw await responseError(response);
   }
@@ -384,7 +498,7 @@ const delay = async (milliseconds: number, signal: AbortSignal | undefined): Pro
       'abort',
       () => {
         clearTimeout(timeout);
-        reject(new DOMException('The upload was cancelled.', 'AbortError'));
+        reject(abortError());
       },
       { once: true }
     );
