@@ -206,6 +206,13 @@ describe('map and chart tokens', () => {
     }
   );
 
+  it('exposes chart colours as Tailwind colour utilities', () => {
+    const theme = declarations(/@theme inline/);
+
+    expect(theme.get('--color-chart-primary')).toBe('var(--chart-primary)');
+    expect(theme.get('--color-chart-grid')).toBe('var(--chart-grid)');
+  });
+
   it.each(Object.entries(themes))('defines chart colours in the %s theme', (_, theme) => {
     for (const name of ['--chart-primary', '--chart-secondary', '--chart-grid', '--chart-axis']) {
       expect(() => parse(resolve(theme, name))).not.toThrow();

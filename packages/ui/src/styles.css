@@ -259,6 +259,10 @@
   --color-lichen-hover: var(--lichen-hover);
   --color-lichen-foreground: var(--lichen-foreground);
   --color-ember: var(--ember);
+  --color-chart-primary: var(--chart-primary);
+  --color-chart-secondary: var(--chart-secondary);
+  --color-chart-grid: var(--chart-grid);
+  --color-chart-axis: var(--chart-axis);
   --color-hero: var(--hero);
   --color-hero-foreground: var(--hero-foreground);
   --color-inverse-foreground: var(--inverse-foreground);
