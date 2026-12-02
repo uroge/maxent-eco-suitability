@@ -364,28 +364,49 @@ textarea {
   }
 }
 
-@keyframes brand-point-resolve {
-  from {
+@keyframes brand-point-drop {
+  0% {
     opacity: 0;
-    transform: scale(0.25);
+    transform: translateY(-18%) scale(0.3);
+  }
+
+  65% {
+    opacity: 1;
+    transform: translateY(0) scale(1.2);
+  }
+
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes brand-point-ripple {
+  from {
+    opacity: 0.8;
+    transform: scale(1);
   }
 
   to {
-    opacity: 1;
-    transform: scale(1);
+    opacity: 0;
+    transform: scale(6);
   }
 }
 
 @keyframes brand-point-breathe {
   0%,
   100% {
-    opacity: 0.82;
-    transform: scale(0.92);
+    transform: scale(1);
   }
 
   50% {
-    opacity: 1;
-    transform: scale(1.08);
+    transform: scale(1.22);
+  }
+}
+
+@keyframes brand-trace-loop {
+  to {
+    stroke-dashoffset: -1;
   }
 }
 
@@ -393,28 +414,66 @@ textarea {
   opacity: 0;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  animation: brand-contour-trace 720ms var(--ease-standard) forwards;
+  animation: brand-contour-trace 1s var(--ease-standard) forwards;
+}
+
+.brand-mark-animated__contour--1 {
+  animation-duration: 450ms;
 }
 
 .brand-mark-animated__contour--2 {
-  animation-delay: 120ms;
+  animation-delay: 150ms;
 }
 
 .brand-mark-animated__contour--3 {
-  animation-delay: 240ms;
+  animation-delay: 380ms;
 }
 
 .brand-mark-animated__contour--4 {
-  animation-delay: 360ms;
+  animation-delay: 550ms;
+}
+
+.brand-mark-animated__point,
+.brand-mark-animated__ring,
+.brand-trace__point,
+.brand-pulse__point {
+  transform-box: fill-box;
+  transform-origin: center;
 }
 
 .brand-mark-animated__point {
   opacity: 0;
-  transform-box: fill-box;
-  transform-origin: center;
   animation:
-    brand-point-resolve 320ms var(--ease-standard) 520ms forwards,
-    brand-point-breathe 2.4s var(--ease-standard) 900ms infinite;
+    brand-point-drop 600ms cubic-bezier(0.2, 0.8, 0.2, 1) 1.55s forwards,
+    brand-point-breathe 3s ease-in-out 2.6s infinite;
+}
+
+.brand-mark-animated__ring {
+  opacity: 0;
+  animation: brand-point-ripple 1.8s cubic-bezier(0.2, 0.6, 0.2, 1) 1.95s 2;
+}
+
+.brand-mark-animated__ring--2 {
+  animation-delay: 2.45s;
+}
+
+.brand-trace__path {
+  stroke-dasharray: 0.28 0.72;
+  animation: brand-trace-loop 2.4s linear infinite;
+}
+
+.brand-trace__path--2 {
+  animation-direction: reverse;
+  animation-duration: 3.2s;
+}
+
+.brand-trace__path--3 {
+  animation-duration: 1.9s;
+}
+
+.brand-trace__point,
+.brand-pulse__point {
+  animation: brand-point-breathe 1.6s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -428,9 +487,19 @@ textarea {
   }
 
   .brand-mark-animated__contour,
-  .brand-mark-animated__point {
+  .brand-mark-animated__point,
+  .brand-trace__path,
+  .brand-trace__point,
+  .brand-pulse__point {
+    animation: none;
     opacity: 1;
+    stroke-dasharray: none;
     stroke-dashoffset: 0;
     transform: none;
+  }
+
+  .brand-mark-animated__ring {
+    animation: none;
+    opacity: 0;
   }
 }

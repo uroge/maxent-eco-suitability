@@ -134,8 +134,19 @@ Don't:
 - Keep clear space around the mark equal to at least one quarter of its width.
 - Never redraw, rotate, stretch, recolour the contours individually, or add
   other imagery to the mark.
-- The loading animation traces the stem, leaf and contours, then resolves the
-  point. Reduced-motion mode displays the resolved mark immediately.
+
+## Motion Tiers
+
+Every loader is the same mark, scaled to how long the wait is:
+
+| Tier         | Wait       | Component                       | Behaviour                                                                        |
+| ------------ | ---------- | ------------------------------- | -------------------------------------------------------------------------------- |
+| Inline pulse | under 0.5s | `InlinePulse`, `Button loading` | Favicon geometry; the point breathes                                             |
+| Panel trace  | 0.5–10s    | `BrandedLoading`                | Contours loop as moving dashes around a faint leaf track                         |
+| Full mark    | over 10s   | `AnimatedBrandMark`             | Stem and contours trace in, the point drops with two ripple rings, then breathes |
+
+Reduced-motion mode shows the resolved mark immediately for every tier and
+hides the ripple rings.
 
 The favicon (32px), app icon (512px) and Apple touch icon (180px) render the
 mark on the canopy tile with fixed colours, because runtime client-brand CSS

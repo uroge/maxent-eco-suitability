@@ -4,8 +4,7 @@ import { useRef } from 'react';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { analysisInputProfileResponseSchema } from '@ecosuitability/contracts';
-import { Alert, Button, Card, Progress } from '@ecosuitability/ui';
-import { LoaderCircle } from 'lucide-react';
+import { Alert, Button, Card, InlinePulse, Progress } from '@ecosuitability/ui';
 import { QueryStateAlert } from '../analysis/QueryStateAlert';
 import { responseError } from '@/lib/api-error';
 import { analysisKeys, idempotencyKey, useAnalysisApi } from '../analysis/api';
@@ -123,7 +122,7 @@ const ProfileProgress: React.FC<React.PropsWithChildren<{ title: string; progres
 }) => (
   <Card className="p-8">
     <div className="flex items-center gap-3">
-      <LoaderCircle className="animate-spin text-primary" />
+      <InlinePulse className="size-6 text-primary" />
       <div>
         <h2 className="font-semibold">{title}</h2>
         <p className="text-sm text-muted-foreground">{children}</p>

@@ -1,6 +1,6 @@
 import type { AnalysisArtifact } from '@ecosuitability/contracts';
-import { Button, Card, ClipboardButton, InfoHelp } from '@ecosuitability/ui';
-import { Archive, Download, Loader2 } from 'lucide-react';
+import { Button, Card, ClipboardButton, InfoHelp, InlinePulse } from '@ecosuitability/ui';
+import { Archive, Download } from 'lucide-react';
 
 const descriptions: Record<AnalysisArtifact['kind'], string> = {
   'execution-summary': 'Input checks, run details, and settings used to reproduce the analysis.',
@@ -66,11 +66,7 @@ export const DownloadArtifactRow: React.FC<DownloadArtifactRowProps> = ({
           variant={bundle ? 'primary' : 'secondary'}
           onClick={() => onDownload(artifact)}
         >
-          {downloading ? (
-            <Loader2 className="animate-spin" aria-hidden="true" size={15} />
-          ) : (
-            <Download aria-hidden="true" size={15} />
-          )}
+          {downloading ? <InlinePulse /> : <Download aria-hidden="true" size={15} />}
           {bundle ? 'Download all' : 'Download'}
         </Button>
       </div>

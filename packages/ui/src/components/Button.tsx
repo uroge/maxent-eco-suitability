@@ -4,6 +4,7 @@ import { Slot, Slottable } from '@radix-ui/react-slot';
 import { cva, type VariantProps } from 'class-variance-authority';
 import type React from 'react';
 import { cn } from '../lib/cn';
+import { InlinePulse } from './InlinePulse';
 
 const buttonVariants = cva(
   'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-[background-color,border-color,color,box-shadow,transform] duration-(--duration-fast) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:bg-disabled disabled:text-disabled-foreground',
@@ -54,12 +55,7 @@ export const Button: React.FC<ButtonProps> = ({
   const unavailable = disabled || loading;
   const content = (
     <>
-      {loading ? (
-        <span
-          aria-hidden="true"
-          className="size-3 animate-spin rounded-full border-2 border-current border-t-transparent"
-        />
-      ) : null}
+      {loading ? <InlinePulse /> : null}
       {children}
     </>
   );
@@ -82,12 +78,7 @@ export const Button: React.FC<ButtonProps> = ({
         tabIndex={unavailable ? -1 : undefined}
         {...props}
       >
-        {loading ? (
-          <span
-            aria-hidden="true"
-            className="size-3 animate-spin rounded-full border-2 border-current border-t-transparent"
-          />
-        ) : null}
+        {loading ? <InlinePulse /> : null}
         <Slottable>{children}</Slottable>
       </Slot>
     );

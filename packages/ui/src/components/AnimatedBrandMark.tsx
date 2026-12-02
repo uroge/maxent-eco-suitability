@@ -43,6 +43,16 @@ export const AnimatedBrandMark: React.FC<AnimatedBrandMarkProps> = ({
           />
         ))}
       </g>
+      {[1, 2].map((ring) => (
+        <circle
+          {...point}
+          className={`brand-mark-animated__ring brand-mark-animated__ring--${ring}`}
+          fill="none"
+          key={ring}
+          stroke={accentColor}
+          strokeWidth={0.6}
+        />
+      ))}
       <circle {...point} className="brand-mark-animated__point" fill={accentColor} />
     </svg>
   );
