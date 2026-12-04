@@ -49,7 +49,7 @@ export const ThemeControl: React.FC<ThemeControlProps> = ({ className }) => {
             aria-checked={selected}
             aria-label={label}
             className={cn(
-              'inline-flex size-10 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus',
+              'inline-flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus',
               selected && 'bg-surface text-foreground shadow-card'
             )}
             key={value}

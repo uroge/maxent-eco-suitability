@@ -23,7 +23,7 @@ export const AuthShell: React.FC<AuthShellProps> = ({ children }) => {
           className="w-fit rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lichen focus-visible:ring-offset-4 focus-visible:ring-offset-hero"
           href="/"
         >
-          <BrandLockup descriptor="Species & environmental suitability analysis" tone="inverse" />
+          <BrandLockup tone="inverse" />
         </Link>
         <div className="max-w-xl pb-6">
           <p className="text-label uppercase text-lichen">Reproducible spatial modelling</p>

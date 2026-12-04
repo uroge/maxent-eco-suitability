@@ -80,7 +80,7 @@ export const MapLayerPanel: React.FC<MapLayerPanelProps> = ({
             <select
               id={basemapId}
               aria-describedby={describedBy}
-              className="min-h-10 w-full rounded-lg border border-border bg-surface px-3"
+              className="min-h-11 w-full rounded-lg border border-border bg-surface px-3"
               value={selectedBasemap}
               onChange={(event) => onBasemapChange(event.target.value)}
             >
@@ -97,7 +97,7 @@ export const MapLayerPanel: React.FC<MapLayerPanelProps> = ({
         {capabilities?.layers.map((layer) => (
           <div key={layer.id}>
             <div className="flex items-center">
-              <label className="flex min-h-10 items-center gap-3 text-sm">
+              <label className="flex min-h-11 items-center gap-3 text-sm">
                 <Checkbox
                   checked={activeLayers.has(layer.id)}
                   onCheckedChange={(checked) => onLayerChange(layer.id, checked === true)}

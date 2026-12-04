@@ -13,7 +13,7 @@ export const AnalysisIdChip: React.FC<AnalysisIdChipProps> = ({ analysisId }) =>
   return (
     <button
       aria-label={`Copy analysis ID ${analysisId}`}
-      className="inline-flex min-h-10 max-w-48 items-center gap-1.5 rounded-lg border border-border px-2.5 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+      className="inline-flex min-h-11 max-w-48 items-center gap-1.5 rounded-lg border border-border px-2.5 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
       onClick={() => {
         navigator.clipboard.writeText(analysisId).then(
           () => {

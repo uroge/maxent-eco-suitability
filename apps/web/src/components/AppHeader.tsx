@@ -25,7 +25,7 @@ export const AppHeader: React.FC = () => (
         <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
           {links.map(({ href, label }) => (
             <Link
-              className="inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+              className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               href={href}
               key={href}
             >

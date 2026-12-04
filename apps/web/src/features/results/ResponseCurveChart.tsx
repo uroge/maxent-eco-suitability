@@ -1,5 +1,6 @@
 'use client';
 
+import { usePrefersReducedMotion } from '@/lib/use-prefers-reduced-motion';
 import {
   Area,
   AreaChart,
@@ -32,6 +33,7 @@ export const responsePeak = (curve: ResponseCurve): { value: number; suitability
 };
 
 export const ResponseCurveChart: React.FC<ResponseCurveChartProps> = ({ curve }) => {
+  const reducedMotion = usePrefersReducedMotion();
   const data = curve.values.map((value, index) => ({
     suitability: curve.suitability[index],
     value,
@@ -55,7 +57,12 @@ export const ResponseCurveChart: React.FC<ResponseCurveChartProps> = ({ curve })
                 formatter={(score) => [Number(score).toFixed(3), 'Suitability']}
                 labelFormatter={(value) => `Category ${String(value)}`}
               />
-              <Bar dataKey="suitability" fill="var(--chart-primary)" radius={[4, 4, 0, 0]} />
+              <Bar
+                dataKey="suitability"
+                fill="var(--chart-primary)"
+                isAnimationActive={!reducedMotion}
+                radius={[4, 4, 0, 0]}
+              />
             </BarChart>
           ) : (
             <AreaChart data={data} margin={{ bottom: 0, left: -12, right: 8, top: 8 }}>
@@ -77,6 +84,7 @@ export const ResponseCurveChart: React.FC<ResponseCurveChartProps> = ({ curve })
                 dataKey="suitability"
                 fill="var(--chart-primary)"
                 fillOpacity={0.12}
+                isAnimationActive={!reducedMotion}
                 stroke="var(--chart-primary)"
                 strokeWidth={2.4}
                 type="monotone"

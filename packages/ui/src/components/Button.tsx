@@ -27,7 +27,7 @@ const buttonVariants = cva(
           'bg-destructive text-destructive-foreground hover:brightness-95 active:brightness-90',
       },
       size: {
-        sm: 'min-h-10 px-3 text-sm',
+        sm: 'min-h-11 px-3 text-sm',
         md: 'min-h-11 px-4 text-sm',
         lg: 'min-h-13 px-6 text-base',
       },

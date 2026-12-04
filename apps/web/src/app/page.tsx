@@ -169,7 +169,7 @@ export default function Home() {
                   <div className="flex items-start justify-between">
                     <span
                       aria-hidden="true"
-                      className="font-serif text-display font-light leading-none text-border-strong"
+                      className="font-serif text-display font-light leading-none text-muted-foreground"
                     >
                       {step}
                     </span>

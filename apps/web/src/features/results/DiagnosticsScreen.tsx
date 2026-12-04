@@ -45,7 +45,7 @@ export const DiagnosticsScreen: React.FC<DiagnosticsScreenProps> = ({ analysisId
             href={`/analyses/${analysisId}/diagnostics?tab=${item}`}
             aria-current={item === tab ? 'page' : undefined}
             className={cn(
-              'flex min-h-10 items-center rounded-lg px-4 text-sm font-medium capitalize text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus',
+              'flex min-h-11 items-center rounded-lg px-4 text-sm font-medium capitalize text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus',
               item === tab && 'bg-surface font-semibold text-foreground shadow-card'
             )}
           >

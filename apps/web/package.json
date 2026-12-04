@@ -13,7 +13,9 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run --config vitest.config.mts",
     "test:e2e:contract": "playwright test --config playwright.contract.config.ts",
-    "test:e2e:contract:stub": "E2E_CLERK_STUB=1 playwright test --config playwright.contract.config.ts"
+    "test:e2e:contract:stub": "E2E_CLERK_STUB=1 playwright test --config playwright.contract.config.ts",
+    "test:e2e:visual": "playwright test --config playwright.visual.config.ts",
+    "test:e2e:visual:update": "playwright test --config playwright.visual.config.ts --update-snapshots"
   },
   "dependencies": {
     "@clerk/nextjs": "7.6.5",
@@ -45,6 +47,7 @@
     "zod": "4.4.3"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@clerk/testing": "2.2.53",
     "@ecosuitability/config": "workspace:*",
     "@tailwindcss/postcss": "^4",

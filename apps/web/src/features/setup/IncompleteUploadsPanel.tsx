@@ -42,7 +42,7 @@ export const IncompleteUploadsPanel: React.FC<IncompleteUploadsPanelProps> = ({
                   'Awaiting file selection'}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <label className="inline-flex min-h-10 cursor-pointer items-center rounded-lg border border-border px-3 text-sm">
+                <label className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-border px-3 text-sm">
                   <RefreshCw className="mr-2" size={15} />
                   Reselect and resume
                   <input

@@ -179,7 +179,7 @@ export const MapViewport: React.FC<MapViewportProps> = ({
         {exploration}
       </div>
       {/* Sits below MapLibre's own zoom and compass control in the top-right corner. */}
-      <div className="absolute right-2.5 top-28 z-10 flex flex-col items-end gap-3">
+      <div className="absolute right-2.5 top-40 z-10 flex flex-col items-end gap-3">
         <Card className="flex flex-col overflow-hidden rounded-xl" variant="floating">
           <IconButton label="Fit analysis extent" onClick={() => onReset(false)}>
             <Focus aria-hidden="true" size={17} />

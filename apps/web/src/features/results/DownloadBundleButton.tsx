@@ -25,6 +25,7 @@ export const DownloadBundleButton: React.FC<DownloadBundleButtonProps> = ({ anal
             void download(bundle);
           }
         }}
+        className="min-w-11"
         size="sm"
         title={error ?? (expired ? 'The results have expired.' : undefined)}
       >

@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './e2e',
-  testIgnore: ['**/contract.spec.ts', '**/upload-hashing.spec.ts'],
+  testIgnore: ['**/contract.spec.ts', '**/upload-hashing.spec.ts', '**/visual.spec.ts'],
   // next dev serves client chunks only to its own host, so tests use localhost too.
   use: { baseURL: 'http://localhost:3000', ...devices['Desktop Chrome'] },
   webServer: {

@@ -1,5 +1,6 @@
 'use client';
 
+import { usePrefersReducedMotion } from '@/lib/use-prefers-reduced-motion';
 import { useState } from 'react';
 import type { AnalysisDiagnostics } from '@ecosuitability/contracts';
 import {
@@ -32,6 +33,7 @@ type EvaluationDiagnosticsProps = {
 };
 
 export const EvaluationDiagnostics: React.FC<EvaluationDiagnosticsProps> = ({ metrics }) => {
+  const reducedMotion = usePrefersReducedMotion();
   const auc = aucInterpretation(metrics.auc.mean);
   const rocSummary = `Pooled ROC curve with a mean AUC of ${metrics.auc.mean.toFixed(3)} across ${metrics.evaluationRuns.length} evaluation runs.`;
 
@@ -102,6 +104,7 @@ export const EvaluationDiagnostics: React.FC<EvaluationDiagnosticsProps> = ({ me
                   dataKey="truePositiveRate"
                   fill="var(--chart-primary)"
                   fillOpacity={0.12}
+                  isAnimationActive={!reducedMotion}
                   stroke="var(--chart-primary)"
                   strokeWidth={2.4}
                   type="linear"

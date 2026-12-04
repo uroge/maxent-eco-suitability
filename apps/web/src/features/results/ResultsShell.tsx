@@ -62,7 +62,7 @@ export const ResultsShell: React.FC<ResultsShellProps> = ({ analysisId, children
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <Link
               aria-label="EcoSuitability home"
-              className="flex min-h-10 shrink-0 items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              className="flex min-h-11 shrink-0 items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               href="/"
             >
               <BrandLockup className="[&>span]:hidden xl:[&>span]:block" layout="app-bar" />
@@ -85,7 +85,7 @@ export const ResultsShell: React.FC<ResultsShellProps> = ({ analysisId, children
               <Link
                 aria-current={current === key ? 'page' : undefined}
                 className={cn(
-                  'flex min-h-10 flex-1 items-center justify-center rounded-lg px-3.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus md:flex-none',
+                  'flex min-h-11 flex-1 items-center justify-center rounded-lg px-3.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus md:flex-none',
                   current === key && 'bg-surface font-semibold text-foreground shadow-card'
                 )}
                 href={`${basePath}${suffix}`}

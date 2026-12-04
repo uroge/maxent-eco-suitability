@@ -8,12 +8,12 @@ export const AccountControl: React.FC = () => {
   const { isLoaded, isSignedIn } = useAuth();
 
   if (!isLoaded) {
-    return <span aria-hidden="true" className="size-10 rounded-pill bg-muted" />;
+    return <span aria-hidden="true" className="size-11 rounded-pill bg-muted" />;
   }
 
   if (isSignedIn) {
     return (
-      <span className="inline-flex size-10 items-center justify-center">
+      <span className="inline-flex size-11 items-center justify-center">
         <UserButton />
       </span>
     );

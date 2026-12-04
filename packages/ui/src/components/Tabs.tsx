@@ -13,7 +13,7 @@ const TabsVariantContext = createContext<TabsVariant>('underline');
 const listVariants = cva('', {
   variants: {
     variant: {
-      underline: 'flex min-h-10 gap-1 border-b border-border',
+      underline: 'flex min-h-11 gap-1 border-b border-border',
       segmented: 'inline-flex gap-1 rounded-xl bg-muted p-1',
     },
   },
@@ -25,9 +25,9 @@ const triggerVariants = cva(
     variants: {
       variant: {
         underline:
-          'min-h-10 border-b-2 border-transparent px-3 data-[state=active]:border-primary data-[state=active]:text-foreground',
+          'min-h-11 border-b-2 border-transparent px-3 data-[state=active]:border-primary data-[state=active]:text-foreground',
         segmented:
-          'min-h-10 rounded-lg px-3.5 font-medium data-[state=active]:bg-surface data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:shadow-card',
+          'min-h-11 rounded-lg px-3.5 font-medium data-[state=active]:bg-surface data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:shadow-card',
       },
     },
   }

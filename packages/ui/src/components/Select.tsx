@@ -59,7 +59,7 @@ export const SelectItem: React.FC<React.ComponentProps<typeof Primitive.Item>> =
   <Primitive.Item
     ref={ref}
     className={cn(
-      'relative flex min-h-10 cursor-default items-center rounded-md py-2 pl-8 pr-3 text-sm outline-none data-[highlighted]:bg-selected data-[highlighted]:text-selected-foreground data-[disabled]:text-disabled-foreground',
+      'relative flex min-h-11 cursor-default items-center rounded-md py-2 pl-8 pr-3 text-sm outline-none data-[highlighted]:bg-selected data-[highlighted]:text-selected-foreground data-[disabled]:text-disabled-foreground',
       className
     )}
     {...props}

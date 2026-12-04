@@ -99,7 +99,7 @@ export const AnalysisName: React.FC<AnalysisNameProps> = ({ analysisId, classNam
     <div className={cn('flex min-w-0 flex-col', className)}>
       {draft === null ? (
         <button
-          className="group -mx-2 inline-flex min-h-10 min-w-0 items-center gap-2 rounded-lg px-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          className="group -mx-2 inline-flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           disabled={saving}
           onClick={() => setDraft(shownName ?? '')}
           type="button"
@@ -124,7 +124,7 @@ export const AnalysisName: React.FC<AnalysisNameProps> = ({ analysisId, classNam
           aria-invalid={error ? true : undefined}
           aria-label="Analysis name"
           autoFocus
-          className="min-h-10 w-full max-w-sm rounded-lg border border-focus bg-surface px-2 font-serif text-lg font-medium tracking-tight outline-none ring-3 ring-focus/30"
+          className="min-h-11 w-full max-w-sm rounded-lg border border-focus bg-surface px-2 font-serif text-lg font-medium tracking-tight outline-none ring-3 ring-focus/30"
           maxLength={120}
           onBlur={(event) => void commit(event.target.value)}
           onChange={(event) => setDraft(event.target.value)}

@@ -33,7 +33,7 @@ export const SegmentedControl = <Value extends string>({
   >
     {options.map((option) => (
       <Primitive.Item
-        className="min-h-10 rounded-md px-3 text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-focus data-[state=checked]:bg-surface data-[state=checked]:font-semibold data-[state=checked]:text-foreground data-[state=checked]:shadow-card"
+        className="min-h-11 rounded-md px-3 text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-focus data-[state=checked]:bg-surface data-[state=checked]:font-semibold data-[state=checked]:text-foreground data-[state=checked]:shadow-card"
         key={option.value}
         value={option.value}
       >
