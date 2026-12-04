@@ -1,15 +1,16 @@
 import Link from 'next/link';
-import { Button, EmptyState } from '@ecosuitability/ui';
+import { Button } from '@ecosuitability/ui';
+import { StatePanel } from '@/components/StatePanel';
 
 export const AnalysisUnavailable: React.FC = () => (
-  <main className="mx-auto w-full max-w-3xl px-6 py-16">
-    <EmptyState
-      title="Analysis unavailable"
-      description="This analysis is missing, expired, or belongs to another account. For privacy, those cases are presented identically."
-    >
+  <StatePanel
+    actions={
       <Button asChild>
         <Link href="/analyses/new">Start a new analysis</Link>
       </Button>
-    </EmptyState>
-  </main>
+    }
+    description="It may be missing, have expired, or belong to another account. For privacy, those cases look the same. Results are kept for 48 hours."
+    eyebrow="Analysis unavailable"
+    title="This analysis is no longer available"
+  />
 );

@@ -1,17 +1,21 @@
 'use client';
 
-import { Alert, Button } from '@ecosuitability/ui';
+import { Button } from '@ecosuitability/ui';
+import { StatePanel } from '@/components/StatePanel';
 
-export default function NewAnalysisError({ reset }: { reset: () => void }) {
+type NewAnalysisErrorProps = {
+  reset: () => void;
+};
+
+export default function NewAnalysisError({ reset }: NewAnalysisErrorProps) {
   return (
-    <main className="mx-auto w-full max-w-2xl px-6 py-16">
-      <Alert variant="destructive">
-        <h1 className="font-semibold">Unable to create the draft</h1>
-        <p className="mt-1">The API is temporarily unavailable. No analysis was queued.</p>
-        <Button className="mt-4" onClick={reset}>
-          Try again
-        </Button>
-      </Alert>
+    <main className="h-full overflow-y-auto">
+      <StatePanel
+        actions={<Button onClick={reset}>Try again</Button>}
+        description="The analysis service is temporarily unavailable. No analysis was queued, so nothing needs cleaning up."
+        eyebrow="Service unavailable"
+        title="We couldn’t create a draft"
+      />
     </main>
   );
 }

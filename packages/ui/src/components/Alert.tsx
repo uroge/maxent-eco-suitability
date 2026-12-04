@@ -31,7 +31,11 @@ export const Alert: React.FC<AlertProps> = ({ children, className, title, varian
   const { Icon, className: iconClassName } = icons[variant ?? 'information'];
 
   return (
-    <div className={cn(variants({ variant }), className)} role="status" {...props}>
+    <div
+      className={cn(variants({ variant }), className)}
+      role={variant === 'destructive' ? 'alert' : 'status'}
+      {...props}
+    >
       <Icon aria-hidden="true" className={cn('mt-0.5 size-4 shrink-0', iconClassName)} />
       <div className="min-w-0 flex-1">
         {title ? <p className="font-semibold">{title}</p> : null}

@@ -1,6 +1,7 @@
 import type { MapInspection } from '@ecosuitability/contracts';
-import { Alert, Button, InlinePulse } from '@ecosuitability/ui';
+import { Alert, InlinePulse } from '@ecosuitability/ui';
 import { MapInspector } from './MapInspector';
+import { QueryStateAlert } from '../analysis/QueryStateAlert';
 
 type Coordinates = { longitude: number; latitude: number };
 
@@ -29,19 +30,19 @@ export const MapInspectorPanel: React.FC<MapInspectorPanelProps> = ({
       <MapInspector inspection={inspection} />
     )}
     {error ? (
-      <Alert className="mt-3" title="Point unavailable" variant="destructive">
-        {error}
-        {inspectionCoordinates ? (
-          <Button
-            className="mt-2"
-            size="sm"
-            variant="secondary"
-            onClick={() => onRetry(inspectionCoordinates)}
-          >
-            Retry
-          </Button>
-        ) : null}
-      </Alert>
+      inspectionCoordinates ? (
+        <div className="mt-3">
+          <QueryStateAlert
+            message={error}
+            title="Point unavailable"
+            onRetry={() => onRetry(inspectionCoordinates)}
+          />
+        </div>
+      ) : (
+        <Alert className="mt-3" title="Point unavailable" variant="destructive">
+          {error}
+        </Alert>
+      )
     ) : null}
   </>
 );

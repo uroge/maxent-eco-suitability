@@ -173,7 +173,8 @@ describe('shared UI primitives', () => {
         </Alert>
       );
 
-      const alert = screen.getByRole('status');
+      // Errors interrupt assistive technology; other tones are announced politely.
+      const alert = screen.getByRole(variant === 'destructive' ? 'alert' : 'status');
       expect(alert.textContent).toContain('CRS mismatch');
       expect(alert.textContent).toContain('Reproject the predictor before uploading.');
       expect(alert.querySelector('svg[aria-hidden="true"]')).not.toBeNull();

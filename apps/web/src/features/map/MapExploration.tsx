@@ -3,6 +3,7 @@
 import { useState, type RefObject } from 'react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { Button, Card } from '@ecosuitability/ui';
+import { QueryStateAlert } from '../analysis/QueryStateAlert';
 import { useAnalysisOverview } from '../analysis/useAnalysisOverview';
 import { createExplorationAreaStore } from './exploration-area';
 import { ThresholdControls } from './ThresholdControls';
@@ -61,12 +62,11 @@ export const MapExploration: React.FC<MapExplorationProps> = ({
               publishedCutoff={overview.data.overview.metrics.threshold.threshold}
             />
           ) : overview.isError ? (
-            <p role="status">
-              Published cutoff unavailable.{' '}
-              <Button variant="ghost" size="sm" onClick={() => void overview.refetch()}>
-                Retry
-              </Button>
-            </p>
+            <QueryStateAlert
+              error={overview.error}
+              title="Published cutoff unavailable"
+              onRetry={() => void overview.refetch()}
+            />
           ) : (
             <p role="status">Loading the published cutoff…</p>
           )}
