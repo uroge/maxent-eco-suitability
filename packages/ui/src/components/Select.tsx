@@ -40,7 +40,7 @@ export const SelectContent: React.FC<React.ComponentProps<typeof Primitive.Conte
   <Primitive.Portal>
     <Primitive.Content
       className={cn(
-        'z-dropdown overflow-hidden rounded-xl border border-border bg-surface p-1 shadow-overlay',
+        'z-(--z-dropdown) overflow-hidden rounded-xl border border-border bg-surface p-1 shadow-overlay',
         className
       )}
       {...props}

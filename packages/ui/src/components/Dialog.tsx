@@ -37,11 +37,11 @@ export const DialogContent: React.FC<React.ComponentProps<typeof Primitive.Conte
   ...props
 }) => (
   <Primitive.Portal>
-    <Primitive.Overlay className="fixed inset-0 z-overlay bg-[var(--overlay)]" />
+    <Primitive.Overlay className="fixed inset-0 z-(--z-overlay) bg-[var(--overlay)]" />
     <Primitive.Content
       ref={ref}
       className={cn(
-        'fixed left-1/2 top-1/2 z-modal max-h-[85vh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-2xl border border-border bg-surface p-6 shadow-overlay outline-none sm:p-8',
+        'fixed left-1/2 top-1/2 z-(--z-modal) max-h-[85vh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-2xl border border-border bg-surface p-6 shadow-overlay outline-none sm:p-8',
         className
       )}
       {...props}
@@ -70,11 +70,11 @@ export const SheetContent: React.FC<SheetContentProps> = ({
   ...props
 }) => (
   <Primitive.Portal>
-    <Primitive.Overlay className="fixed inset-0 z-overlay bg-[var(--overlay)]" />
+    <Primitive.Overlay className="fixed inset-0 z-(--z-overlay) bg-[var(--overlay)]" />
     <Primitive.Content
       ref={ref}
       className={cn(
-        'fixed z-modal overflow-auto border-border bg-surface p-6 shadow-overlay outline-none',
+        'fixed z-(--z-modal) overflow-auto border-border bg-surface p-6 shadow-overlay outline-none',
         sheetSides[side],
         className
       )}

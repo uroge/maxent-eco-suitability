@@ -97,7 +97,6 @@ const textPairs = [
   ['--eyebrow', '--surface'],
   ['--hero-foreground', '--hero'],
   ['--inverse-muted', '--hero'],
-  ['--hero', '--inverse-surface'],
   ['--lichen-foreground', '--lichen'],
   ['--lichen-foreground', '--lichen-hover'],
   ['--information-foreground', '--information'],
@@ -141,6 +140,15 @@ describe.each(Object.entries(themes))('%s theme tokens', (_, theme) => {
     expect(resolve(theme, '--success')).not.toBe(resolve(theme, '--primary'));
     expect(contrast(theme, '--success', '--primary')).toBeGreaterThan(1.15);
   });
+});
+
+describe('retired tokens', () => {
+  it.each(['--space-\\d+', '--control-height', '--inverse-surface[\\w-]*', '--ring'])(
+    'no longer defines %s',
+    (name) => {
+      expect(stylesheet).not.toMatch(new RegExp(`${name}\\s*:`));
+    }
+  );
 });
 
 describe('radius scale', () => {
