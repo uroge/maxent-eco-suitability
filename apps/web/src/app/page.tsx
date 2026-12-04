@@ -1,10 +1,17 @@
 import Link from 'next/link';
-import { Activity, ArrowRight, Check, Clock, Fingerprint, Lock, Map, Upload } from 'lucide-react';
-import { Button, Card, ContourTexture } from '@ecosuitability/ui';
+import { Activity, ArrowRight, Clock, Fingerprint, Lock, Map, Upload } from 'lucide-react';
+import {
+  analysisArtifactSpecifications,
+  type AnalysisArtifactKind,
+} from '@ecosuitability/contracts';
+import { BrandMark, Button, Card, ContourTexture } from '@ecosuitability/ui';
 import { AppHeader } from '@/components/AppHeader';
 import { HeroSuitabilityMap } from '@/components/HeroSuitabilityMap';
+import { SectionHeading } from '@/components/SectionHeading';
 import { MapLegend } from '@/features/map/MapLegend';
 import { suitabilityLegendEntries } from '@/features/map/suitability-legend';
+import { artifactDescriptions } from '@/features/results/artifact-descriptions';
+import { ArtifactPreview } from '@/features/results/ArtifactPreview';
 
 const trustSignals = [
   { icon: Lock, label: 'Private by default' },
@@ -33,164 +40,243 @@ const workflow = [
   },
 ];
 
-const referenceSections = [
+const outputKinds: readonly AnalysisArtifactKind[] = [
+  'suitability-raster',
+  'suitability-threshold-raster',
+  'occurrences',
+  'response-curves',
+  'variable-importance',
+  'execution-summary',
+];
+
+const landingOutputs = outputKinds.flatMap((kind) =>
+  analysisArtifactSpecifications.filter((specification) => specification.kind === kind)
+);
+
+const methodologyTerms = [
+  { term: 'Algorithm', detail: 'MaxEnt fitted with the R maxnet package.' },
   {
-    items: [
-      'CSV, XLSX, GeoJSON, GPKG, or Shapefile occurrence data',
-      'GeoTIFF environmental predictors',
-      'ZIP archives containing one GeoTIFF predictor',
-      'WGS 84 coordinates where applicable',
-    ],
-    title: 'Accepted formats',
+    term: 'Threshold',
+    detail: 'Maximum sensitivity plus specificity, applied to the continuous map.',
   },
   {
-    items: [
-      'suitability.tif continuous raster output',
-      'occurrences.geojson validated occurrence records',
-      'metrics, variable importance, and response-curve JSON',
-      'threshold raster, vectors, provenance, logs, and a verified ZIP bundle',
-    ],
-    title: 'Outputs',
+    term: 'Projection',
+    detail: 'Your predictors’ coordinate system is kept; nothing is silently reprojected.',
   },
   {
-    items: [
-      'MaxEnt modelling via the R maxnet package',
-      'Maximum sensitivity plus specificity threshold',
-      'No silent reprojection or data modification',
-      'Reproducible seed, IDs, and checksums',
-    ],
-    title: 'Methodology',
+    term: 'Reproducibility',
+    detail: 'Fixed seed, analysis and dataset IDs, and a checksum for every output.',
   },
+  {
+    term: 'Inputs',
+    detail:
+      'CSV, XLSX, GeoJSON, GPKG or Shapefile occurrences, with GeoTIFF predictors (optionally zipped).',
+  },
+];
+
+const footerLinks = [
+  { href: '/methodology', label: 'Methodology' },
+  { href: '/privacy', label: 'Privacy' },
+  { href: '/terms', label: 'Terms' },
 ];
 
 export default function Home() {
   return (
-    <main className="min-h-screen overflow-x-hidden bg-background text-foreground">
+    <div className="min-h-screen overflow-x-hidden bg-background text-foreground">
       <AppHeader />
-      <section className="px-4 pb-10 pt-4 sm:px-6 lg:px-8">
-        <div className="relative isolate grid overflow-hidden rounded-2xl bg-hero text-hero-foreground lg:min-h-[36rem] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-          <ContourTexture className="-z-10 text-hero-foreground" />
-          <div className="flex min-w-0 flex-col justify-center px-6 py-12 sm:px-10 lg:px-14 lg:py-16">
-            <p className="text-label uppercase text-lichen">Species distribution modelling</p>
-            <h1 className="mt-4 max-w-[14ch] text-balance font-serif text-[clamp(2.5rem,5.2vw,var(--type-display))] font-normal leading-[1.04] tracking-[-0.025em]">
-              From field observations to habitat maps.
-            </h1>
-            <p className="mt-6 max-w-[34rem] text-body text-inverse-muted">
-              Upload occurrence records and environmental rasters. EcoSuitability checks your data,
-              fits a MaxEnt model with R maxnet, and returns georeferenced suitability maps with
-              everything needed to reproduce them.
-            </p>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Button
-                asChild
-                className="focus-visible:ring-lichen focus-visible:ring-offset-hero"
-                size="lg"
-                variant="accent"
-              >
-                <Link href="/analyses/new">
-                  Start analysis
-                  <ArrowRight aria-hidden="true" size={17} />
-                </Link>
-              </Button>
-              <Button asChild size="lg" variant="inverse">
-                <Link href="/analyses/new?example=1">Try the example dataset</Link>
-              </Button>
-            </div>
-            <a
-              className="mt-4 inline-flex min-h-11 items-center self-start rounded-lg text-sm font-medium text-inverse-muted underline decoration-inverse-foreground/30 underline-offset-4 transition-colors hover:text-inverse-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lichen focus-visible:ring-offset-2 focus-visible:ring-offset-hero"
-              href="#methodology"
-            >
-              Read the methodology
-            </a>
-            <ul
-              aria-label="What you can rely on"
-              className="mt-8 flex flex-wrap gap-x-6 gap-y-2 border-t border-inverse-foreground/15 pt-6 text-sm text-inverse-muted"
-            >
-              {trustSignals.map(({ icon: Icon, label }) => (
-                <li className="flex items-center gap-2" key={label}>
-                  <Icon aria-hidden="true" className="text-lichen" size={15} />
-                  {label}
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="relative m-3 min-w-0 aspect-square overflow-hidden rounded-xl sm:aspect-[4/3] lg:m-4 lg:ml-0 lg:aspect-auto">
-            <HeroSuitabilityMap className="absolute inset-0" />
-            <Card
-              aria-label="Example result"
-              className="absolute left-3 top-3 max-w-56 px-4 py-3 text-foreground sm:left-4 sm:top-4"
-              role="group"
-              variant="floating"
-            >
-              <p className="text-label uppercase text-eyebrow">Example result</p>
-              <p className="mt-1 font-serif text-heading-3 italic">Synthetic species</p>
-              <p className="mt-1 hidden text-xs text-muted-foreground sm:block">
-                Illustrative continuous suitability in the Terrain ramp
+      <main>
+        <section className="px-4 pb-10 pt-4 sm:px-6 lg:px-8">
+          <div className="relative isolate grid overflow-hidden rounded-2xl bg-hero text-hero-foreground lg:min-h-[36rem] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+            <ContourTexture className="-z-10 text-hero-foreground" />
+            <div className="flex min-w-0 flex-col justify-center px-6 py-12 sm:px-10 lg:px-14 lg:py-16">
+              <p className="text-label uppercase text-lichen">Species distribution modelling</p>
+              <h1 className="mt-4 max-w-[14ch] text-balance font-serif text-[clamp(2.5rem,5.2vw,var(--type-display))] font-normal leading-[1.04] tracking-[-0.025em]">
+                From field observations to habitat maps.
+              </h1>
+              <p className="mt-6 max-w-[34rem] text-body text-inverse-muted">
+                Upload occurrence records and environmental rasters. EcoSuitability checks your
+                data, fits a MaxEnt model with R maxnet, and returns georeferenced suitability maps
+                with everything needed to reproduce them.
               </p>
-            </Card>
-            <MapLegend
-              className="absolute bottom-3 right-3 w-44 sm:bottom-4 sm:right-4 sm:w-56"
-              legend={suitabilityLegendEntries('terrain')}
-              threshold={undefined}
-            />
-          </div>
-        </div>
-      </section>
-
-      <section className="border-b border-border px-6 py-14 sm:px-10 lg:px-16">
-        <p className="mb-8 text-label uppercase text-muted-foreground">How it works</p>
-        <div className="grid gap-8 lg:grid-cols-3">
-          {workflow.map(({ description, icon: Icon, step, title }) => (
-            <article className="flex min-w-0 gap-5" key={step}>
-              <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-                <Icon aria-hidden="true" size={24} />
-              </span>
-              <div className="min-w-0">
-                <p className="mb-1 text-label uppercase text-muted-foreground">{step}</p>
-                <h2 className="mb-2 text-base font-semibold text-foreground">{title}</h2>
-                <p className="text-sm leading-relaxed text-muted-foreground">{description}</p>
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <Button
+                  asChild
+                  className="focus-visible:ring-lichen focus-visible:ring-offset-hero"
+                  size="lg"
+                  variant="accent"
+                >
+                  <Link href="/analyses/new">
+                    Start analysis
+                    <ArrowRight aria-hidden="true" size={17} />
+                  </Link>
+                </Button>
+                <Button asChild size="lg" variant="inverse">
+                  <Link href="/analyses/new?example=1">Try the example dataset</Link>
+                </Button>
               </div>
-            </article>
-          ))}
-        </div>
-      </section>
+              <a
+                className="mt-4 inline-flex min-h-11 items-center self-start rounded-lg text-sm font-medium text-inverse-muted underline decoration-inverse-foreground/30 underline-offset-4 transition-colors hover:text-inverse-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lichen focus-visible:ring-offset-2 focus-visible:ring-offset-hero"
+                href="#methodology"
+              >
+                Read the methodology
+              </a>
+              <ul
+                aria-label="What you can rely on"
+                className="mt-8 flex flex-wrap gap-x-6 gap-y-2 border-t border-inverse-foreground/15 pt-6 text-sm text-inverse-muted"
+              >
+                {trustSignals.map(({ icon: Icon, label }) => (
+                  <li className="flex items-center gap-2" key={label}>
+                    <Icon aria-hidden="true" className="text-lichen" size={15} />
+                    {label}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="relative m-3 min-w-0 aspect-square overflow-hidden rounded-xl sm:aspect-[4/3] lg:m-4 lg:ml-0 lg:aspect-auto">
+              <HeroSuitabilityMap className="absolute inset-0" />
+              <Card
+                aria-label="Example result"
+                className="absolute left-3 top-3 max-w-56 px-4 py-3 text-foreground sm:left-4 sm:top-4"
+                role="group"
+                variant="floating"
+              >
+                <p className="text-label uppercase text-eyebrow">Example result</p>
+                <p className="mt-1 font-serif text-heading-3 italic">Synthetic species</p>
+                <p className="mt-1 hidden text-xs text-muted-foreground sm:block">
+                  Illustrative continuous suitability in the Terrain ramp
+                </p>
+              </Card>
+              <MapLegend
+                className="absolute bottom-3 right-3 w-44 sm:bottom-4 sm:right-4 sm:w-56"
+                legend={suitabilityLegendEntries('terrain')}
+                threshold={undefined}
+              />
+            </div>
+          </div>
+        </section>
 
-      <section
-        id="methodology"
-        className="grid divide-y divide-border border-b border-border lg:grid-cols-3 lg:divide-x lg:divide-y-0"
-      >
-        {referenceSections.map(({ items, title }) => (
-          <article className="px-6 py-10 sm:px-10 lg:px-12" key={title}>
-            <h2 className="text-label uppercase text-muted-foreground">{title}</h2>
-            <ul className="mt-4 space-y-2.5">
-              {items.map((item) => (
-                <li className="flex items-start gap-2.5 text-sm text-foreground" key={item}>
-                  <Check aria-hidden="true" className="mt-0.5 shrink-0 text-success" size={14} />
-                  <span>{item}</span>
+        <section
+          aria-labelledby="workflow-heading"
+          className="mx-auto max-w-7xl px-6 py-16 sm:px-10 lg:px-12 lg:py-24"
+        >
+          <SectionHeading eyebrow="How it works" id="workflow-heading">
+            Three steps from records to a map.
+          </SectionHeading>
+          <ol className="mt-10 grid gap-5 lg:grid-cols-3">
+            {workflow.map(({ description, icon: Icon, step, title }) => (
+              <li key={step}>
+                <Card className="flex h-full min-w-0 flex-col gap-6 p-6">
+                  <div className="flex items-start justify-between">
+                    <span
+                      aria-hidden="true"
+                      className="font-serif text-display font-light leading-none text-border-strong"
+                    >
+                      {step}
+                    </span>
+                    <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-border text-primary">
+                      <Icon aria-hidden="true" size={22} strokeWidth={1.6} />
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-heading-3">{title}</h3>
+                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                      {description}
+                    </p>
+                  </div>
+                </Card>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section
+          aria-labelledby="outputs-heading"
+          className="border-y border-border bg-surface-subtle"
+        >
+          <div className="mx-auto max-w-7xl px-6 py-16 sm:px-10 lg:px-12 lg:py-24">
+            <SectionHeading eyebrow="What you get" id="outputs-heading">
+              GIS-ready outputs you can verify.
+            </SectionHeading>
+            <p className="mt-4 max-w-2xl text-body text-muted-foreground">
+              Every run returns georeferenced rasters, validated records and model diagnostics, each
+              with a SHA-256 checksum and bundled into one verified ZIP.
+            </p>
+            <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {landingOutputs.map((output) => (
+                <li key={output.kind}>
+                  <Card className="flex h-full flex-col gap-4 p-5">
+                    <ArtifactPreview kind={output.kind} />
+                    <div>
+                      <p className="font-mono text-sm font-medium">{output.filename}</p>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        {artifactDescriptions[output.kind]}
+                      </p>
+                    </div>
+                  </Card>
                 </li>
               ))}
             </ul>
-          </article>
-        ))}
-      </section>
+          </div>
+        </section>
 
-      <footer
-        id="footer"
-        className="flex flex-col gap-4 px-6 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-10 lg:px-16"
-      >
-        <p>EcoSuitability — Species &amp; Environmental Suitability Analysis</p>
-        <nav aria-label="Footer navigation" className="flex gap-5">
-          <Link className="hover:text-foreground" href="/methodology">
-            Methodology
+        <section
+          aria-labelledby="methodology-heading"
+          className="mx-auto grid max-w-7xl scroll-mt-20 gap-10 px-6 py-16 sm:px-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:px-12 lg:py-24"
+          id="methodology"
+        >
+          <div>
+            <SectionHeading eyebrow="Methodology" id="methodology-heading">
+              Open, reproducible methodology.
+            </SectionHeading>
+            <p className="mt-4 text-body text-muted-foreground">
+              The model, its settings and every input check are recorded, so anyone can rerun an
+              analysis and get the same map.
+            </p>
+            <Link
+              className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              href="/methodology"
+            >
+              Read the full methodology
+              <ArrowRight aria-hidden="true" size={15} />
+            </Link>
+          </div>
+          <dl className="divide-y divide-border border-y border-border">
+            {methodologyTerms.map(({ term, detail }) => (
+              <div
+                className="grid gap-1 py-5 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-6"
+                key={term}
+              >
+                <dt className="text-label uppercase text-eyebrow">{term}</dt>
+                <dd className="text-sm text-foreground">{detail}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      </main>
+
+      <footer className="border-t border-border py-6 text-sm text-muted-foreground" id="footer">
+        <div className="mx-auto flex max-w-7xl flex-col px-6 sm:px-10 lg:px-12 gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <Link
+            aria-label="EcoSuitability home"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            href="/"
+          >
+            <BrandMark className="size-6 text-primary" variant="compact" />
+            <span className="font-serif text-base">EcoSuitability</span>
           </Link>
-          <Link className="hover:text-foreground" href="/privacy">
-            Privacy
-          </Link>
-          <Link className="hover:text-foreground" href="/terms">
-            Terms
-          </Link>
-        </nav>
+          <nav aria-label="Footer navigation" className="flex gap-2">
+            {footerLinks.map(({ href, label }) => (
+              <Link
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                href={href}
+                key={href}
+              >
+                {label}
+              </Link>
+            ))}
+          </nav>
+        </div>
       </footer>
-    </main>
+    </div>
   );
 }

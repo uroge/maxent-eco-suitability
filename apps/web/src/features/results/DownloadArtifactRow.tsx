@@ -9,21 +9,8 @@ import {
   cn,
 } from '@ecosuitability/ui';
 import { Download } from 'lucide-react';
+import { artifactDescriptions } from './artifact-descriptions';
 import { ArtifactPreview } from './ArtifactPreview';
-
-const descriptions: Record<AnalysisArtifact['kind'], string> = {
-  'execution-summary': 'Input checks, run details, and settings used to reproduce the analysis.',
-  metrics: 'Model test scores and the data behind the evaluation charts.',
-  'variable-importance': 'How much the model relied on each environmental layer.',
-  'response-curves':
-    'How the model score changes across the values of each environmental variable.',
-  'suitability-raster': 'GeoTIFF for mapping the full range of suitability scores.',
-  'suitability-threshold-raster': 'GeoTIFF for mapping which cells met the suitability cutoff.',
-  occurrences: 'GeoJSON map of the observations used in the model.',
-  background: 'GeoJSON map of the locations sampled for comparison.',
-  'run-log': 'A record of each processing step.',
-  'result-bundle': 'Download all nine result files and their verification details together.',
-};
 
 const bytes = (value: number): string => {
   if (value < 1024) {
@@ -85,7 +72,7 @@ export const DownloadArtifactRow: React.FC<DownloadArtifactRowProps> = ({
             <Badge>{fileExtensionLabel(artifact.filename)}</Badge>
           </span>
         </div>
-        <p className="mt-1 text-sm text-muted-foreground">{descriptions[artifact.kind]}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{artifactDescriptions[artifact.kind]}</p>
         <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground">
           <span className="font-mono">{bytes(artifact.size)}</span> · SHA-256 verified
           <InfoHelp label={`SHA-256 checksum for ${artifact.filename}`}>

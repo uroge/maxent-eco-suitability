@@ -17,7 +17,7 @@ export const MapLegend: React.FC<MapLegendProps> = ({ className, legend, thresho
   return (
     <Card
       aria-label="Habitat suitability legend"
-      className={cn('flex w-72 flex-col gap-2 px-4 py-3', className)}
+      className={cn('flex w-72 flex-col gap-2 px-4 py-3 text-foreground', className)}
       role="group"
       variant="floating"
     >
