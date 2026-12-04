@@ -13,4 +13,24 @@ describe('Clerk appearance', () => {
     );
     expect(clerkAppearance.options.elevation).toBe('flush');
   });
+
+  it('uses the brand fonts and the shared focus ring', () => {
+    expect(clerkAppearance.variables.fontFamily).toContain('var(--font-geist)');
+    expect(clerkAppearance.elements.headerTitle.fontFamily).toContain('var(--font-fraunces)');
+    expect(clerkAppearance.elements.formFieldInput['&:focus'].boxShadow).toBe(
+      '0 0 0 2px var(--background), 0 0 0 4px var(--focus)'
+    );
+    expect(clerkAppearance.elements.formButtonPrimary['&:focus-visible'].boxShadow).toBe(
+      '0 0 0 2px var(--background), 0 0 0 4px var(--focus)'
+    );
+    expect(clerkAppearance.elements.footerActionLink['&:focus-visible'].boxShadow).toBe(
+      '0 0 0 2px var(--background), 0 0 0 4px var(--focus)'
+    );
+  });
+
+  it('gives inputs and primary actions the 44px control height', () => {
+    expect(clerkAppearance.elements.formFieldInput.minHeight).toBe('2.75rem');
+    expect(clerkAppearance.elements.formButtonPrimary.minHeight).toBe('2.75rem');
+    expect(clerkAppearance.elements.otpCodeFieldInput.minHeight).toBe('2.75rem');
+  });
 });

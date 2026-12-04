@@ -61,12 +61,12 @@ test('renders the branded authentication shell without horizontal clipping', asy
   await page.goto('/analyses/new');
   await expect(page).toHaveURL(/\/sign-in/);
   await expect(
-    page.getByRole('heading', { name: 'Scientific modelling, made spatial.' })
+    page.getByRole('heading', { name: 'Every habitat map starts with a field record.' })
   ).toBeVisible();
 
   await page.setViewportSize({ height: 844, width: 390 });
   await expect(
-    page.getByRole('heading', { name: 'Scientific modelling, made spatial.' })
+    page.getByRole('heading', { name: 'Every habitat map starts with a field record.' })
   ).toBeHidden();
   await expect(page.getByRole('link', { name: 'EcoSuitability home' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
