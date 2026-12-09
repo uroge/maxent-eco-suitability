@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.19
 
-FROM rust:1.93.0-slim-trixie@sha256:760ad1d638d70ebbd0c61e06210e1289cbe45ff6425e3ea6e01241de3e14d08e AS raster
+FROM rust:1.100.1-slim-trixie@sha256:391b75c3f92c9be38199a8c5b93a4e05394f1b33e288aac99f327706f918a578 AS raster
 WORKDIR /raster
 COPY apps/web/raster-wasm/ ./
 RUN rustup target add wasm32-unknown-unknown \
