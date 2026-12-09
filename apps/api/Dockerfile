@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.19
 
-FROM node:24.19-trixie-slim@sha256:ab3eebe934147fee049b5eb83c570f68c849a13c930bdfa482de99fcdfa3b3de AS build
+FROM node:26.14-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS build
 WORKDIR /app
 COPY . .
 RUN --mount=type=cache,id=ecosuitability-pnpm-store,target=/pnpm/store,sharing=locked \
@@ -13,7 +13,7 @@ RUN --mount=type=cache,id=ecosuitability-pnpm-store,target=/pnpm/store,sharing=l
     && pnpm exec turbo run build --filter=@ecosuitability/api \
     && pnpm --filter @ecosuitability/api --prod deploy /deploy
 
-FROM node:24.19-trixie-slim@sha256:ab3eebe934147fee049b5eb83c570f68c849a13c930bdfa482de99fcdfa3b3de AS runtime
+FROM node:26.14-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --exclude=**/*.map --from=build /deploy ./
