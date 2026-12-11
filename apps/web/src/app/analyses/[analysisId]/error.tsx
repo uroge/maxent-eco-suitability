@@ -1,6 +1,9 @@
 'use client';
 
-import { Alert, Button } from '@ecosuitability/ui';
+import Link from 'next/link';
+import { Button } from '@ecosuitability/ui';
+import { AppHeaderLayout } from '@/components/AppHeaderLayout';
+import { StatePanel } from '@/components/StatePanel';
 
 type AnalysisErrorPageProps = {
   reset: () => void;
@@ -8,17 +11,22 @@ type AnalysisErrorPageProps = {
 
 export default function AnalysisErrorPage({ reset }: AnalysisErrorPageProps) {
   return (
-    <main className="mx-auto w-full max-w-3xl px-6 py-16">
-      <Alert variant="destructive">
-        <h1 className="text-lg font-semibold">Analysis service unavailable</h1>
-        <p className="mt-2">
-          The analysis could not be loaded. Its availability and ownership have not been inferred
-          from this temporary service failure.
-        </p>
-        <Button className="mt-4" variant="secondary" onClick={reset}>
-          Retry
-        </Button>
-      </Alert>
-    </main>
+    <AppHeaderLayout>
+      <main className="h-full overflow-y-auto">
+        <StatePanel
+          actions={
+            <>
+              <Button onClick={reset}>Try again</Button>
+              <Button asChild variant="secondary">
+                <Link href="/analyses/new">Start a new analysis</Link>
+              </Button>
+            </>
+          }
+          description="The analysis service didn’t respond. This is a temporary failure; it says nothing about whether the analysis still exists."
+          eyebrow="Service unavailable"
+          title="We couldn’t load this analysis"
+        />
+      </main>
+    </AppHeaderLayout>
   );
 }

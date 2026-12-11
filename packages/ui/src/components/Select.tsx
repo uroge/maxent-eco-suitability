@@ -4,6 +4,7 @@ import * as Primitive from '@radix-ui/react-select';
 import { Check, ChevronDown } from 'lucide-react';
 import type React from 'react';
 import { cn } from '../lib/cn';
+import { controlChrome } from '../lib/control';
 
 export const Select = Primitive.Root;
 
@@ -18,7 +19,8 @@ export const SelectTrigger: React.FC<React.ComponentProps<typeof Primitive.Trigg
   <Primitive.Trigger
     ref={ref}
     className={cn(
-      'flex min-h-10 w-full items-center justify-between rounded-lg border border-border bg-surface px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:bg-disabled',
+      controlChrome,
+      'flex items-center justify-between gap-2 data-[placeholder]:text-muted-foreground',
       className
     )}
     {...props}
@@ -38,7 +40,7 @@ export const SelectContent: React.FC<React.ComponentProps<typeof Primitive.Conte
   <Primitive.Portal>
     <Primitive.Content
       className={cn(
-        'z-dropdown overflow-hidden rounded-lg border border-border bg-surface p-1 shadow-overlay',
+        'z-(--z-dropdown) overflow-hidden rounded-xl border border-border bg-surface p-1 shadow-overlay',
         className
       )}
       {...props}
@@ -57,7 +59,7 @@ export const SelectItem: React.FC<React.ComponentProps<typeof Primitive.Item>> =
   <Primitive.Item
     ref={ref}
     className={cn(
-      'relative flex min-h-10 cursor-default items-center rounded-md py-2 pl-8 pr-3 text-sm outline-none data-[highlighted]:bg-muted data-[disabled]:text-disabled-foreground',
+      'relative flex min-h-11 cursor-default items-center rounded-md py-2 pl-8 pr-3 text-sm outline-none data-[highlighted]:bg-selected data-[highlighted]:text-selected-foreground data-[disabled]:text-disabled-foreground',
       className
     )}
     {...props}

@@ -1,17 +1,22 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  AnimatedBrandMark,
+  Alert,
   Badge,
-  BrandLockup,
-  BrandMark,
   BrandedLoading,
   Button,
   Card,
+  EmptyState,
   FormField,
   IconButton,
   InfoHelp,
   Input,
+  Progress,
+  SegmentedControl,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
 } from './index';
 
 afterEach(cleanup);
@@ -63,12 +68,20 @@ describe('shared UI primitives', () => {
     ],
     [
       'inverse',
-      'bg-inverse-surface',
-      'hover:bg-inverse-surface-hover',
-      'active:bg-inverse-surface-active',
+      'border-inverse-foreground/30',
+      'hover:bg-inverse-foreground/10',
+      'active:bg-inverse-foreground/15',
       'disabled:bg-inverse-disabled',
     ],
+    [
+      'accent',
+      'bg-lichen',
+      'hover:bg-lichen-hover',
+      'active:brightness-95',
+      'disabled:bg-disabled',
+    ],
     ['ghost', 'bg-transparent', 'hover:bg-muted', 'active:bg-accent', 'disabled:bg-disabled'],
+    ['floating', 'backdrop-blur-md', 'hover:bg-surface', 'active:bg-muted', 'disabled:bg-disabled'],
     [
       'destructive',
       'bg-destructive',
@@ -121,6 +134,134 @@ describe('shared UI primitives', () => {
       'shadow-card'
     );
     expect(screen.getByRole('button', { name: 'Open map inspector' })).toBeDefined();
+  });
+
+  it('gives buttons 44px targets by default and 52px when large', () => {
+    render(
+      <>
+        <Button>Default</Button>
+        <Button size="lg">Large</Button>
+        <IconButton label="Zoom in">+</IconButton>
+      </>
+    );
+
+    expect(screen.getByRole('button', { name: 'Default' }).className).toContain('min-h-11');
+    expect(screen.getByRole('button', { name: 'Large' }).className).toContain('min-h-13');
+    expect(screen.getByRole('button', { name: 'Zoom in' }).className).toContain('size-11');
+  });
+
+  it('renders pill badges with an optional decorative status dot', () => {
+    render(
+      <Badge dot variant="warning">
+        3 duplicates
+      </Badge>
+    );
+
+    const badge = screen.getByText('3 duplicates');
+    expect(badge.className).toContain('rounded-pill');
+    expect(badge.querySelector('[data-slot="badge-dot"]')?.getAttribute('aria-hidden')).toBe(
+      'true'
+    );
+  });
+
+  it.each(['information', 'success', 'warning', 'destructive'] as const)(
+    'renders a %s alert with a tone icon, a title and a body',
+    (variant) => {
+      render(
+        <Alert title="CRS mismatch" variant={variant}>
+          Reproject the predictor before uploading.
+        </Alert>
+      );
+
+      // Errors interrupt assistive technology; other tones are announced politely.
+      const alert = screen.getByRole(variant === 'destructive' ? 'alert' : 'status');
+      expect(alert.textContent).toContain('CRS mismatch');
+      expect(alert.textContent).toContain('Reproject the predictor before uploading.');
+      expect(alert.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    }
+  );
+
+  it('marks an active progress bar so it can animate, and bounds its value', () => {
+    render(<Progress active aria-label="Uploading predictor" value={140} />);
+
+    const progress = screen.getByRole('progressbar', { name: 'Uploading predictor' });
+    expect(progress.getAttribute('aria-valuenow')).toBe('100');
+    expect(progress.getAttribute('data-state')).toBe('active');
+  });
+
+  it('renders 44px inputs that expose their invalid state', () => {
+    render(<Input aria-label="Species name" invalid />);
+
+    const input = screen.getByRole('textbox', { name: 'Species name' });
+    expect(input.className).toContain('min-h-11');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('renders segmented tabs whose active trigger is raised', () => {
+    render(
+      <Tabs defaultValue="map">
+        <TabsList aria-label="Result sections" variant="segmented">
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="map">Map</TabsTrigger>
+        </TabsList>
+        <TabsContent value="overview">Overview panel</TabsContent>
+        <TabsContent value="map">Map panel</TabsContent>
+      </Tabs>
+    );
+
+    expect(screen.getByRole('tablist', { name: 'Result sections' }).className).toContain(
+      'bg-muted'
+    );
+    const active = screen.getByRole('tab', { name: 'Map' });
+    expect(active.getAttribute('aria-selected')).toBe('true');
+    expect(active.className).toContain('data-[state=active]:bg-surface');
+  });
+
+  it('offers a floating card variant with the panel radius and long shadow', () => {
+    render(
+      <Card aria-label="Layers" variant="floating">
+        Layers
+      </Card>
+    );
+
+    const card = screen.getByRole('region', { name: 'Layers' });
+    expect(card.className).toContain('rounded-2xl');
+    expect(card.className).toContain('shadow-overlay');
+  });
+
+  it('renders an empty state with an optional illustration', () => {
+    render(
+      <EmptyState
+        description="Start an analysis to see results here."
+        illustration={<svg aria-hidden="true" data-testid="leaf" />}
+        title="No results yet"
+      />
+    );
+
+    expect(screen.getByRole('heading', { name: 'No results yet' })).toBeDefined();
+    expect(screen.getByTestId('leaf')).toBeDefined();
+  });
+
+  it('renders a segmented single choice that reports the picked option', () => {
+    const onValueChange = vi.fn();
+    render(
+      <SegmentedControl
+        label="Colour ramp"
+        onValueChange={onValueChange}
+        options={[
+          { label: 'Terrain', value: 'terrain' },
+          { label: 'Viridis', value: 'viridis' },
+        ]}
+        value="terrain"
+      />
+    );
+
+    expect(screen.getByRole('radiogroup', { name: 'Colour ramp' })).toBeDefined();
+    expect(screen.getByRole('radio', { name: 'Terrain' }).getAttribute('aria-checked')).toBe(
+      'true'
+    );
+    fireEvent.click(screen.getByRole('radio', { name: 'Viridis' }));
+    expect(onValueChange).toHaveBeenCalledWith('viridis');
   });
 
   it('opens info help on focus and dismisses it with Escape', () => {
@@ -203,32 +344,9 @@ describe('shared UI primitives', () => {
     expect(submit).not.toHaveBeenCalled();
   });
 
-  it('renders accessible static and animated brand marks from the shared geometry', () => {
-    const { container } = render(
-      <>
-        <BrandMark data-testid="decorative-mark" />
-        <BrandMark title="EcoSuitability contour mark" />
-        <AnimatedBrandMark title="Loading EcoSuitability" />
-      </>
-    );
+  it('renders a branded live loading state', () => {
+    render(<BrandedLoading description="Retrieving result metadata." label="Loading analysis…" />);
 
-    expect(screen.getByTestId('decorative-mark').getAttribute('aria-hidden')).toBe('true');
-    expect(screen.getByRole('img', { name: 'EcoSuitability contour mark' })).toBeDefined();
-    expect(screen.getByRole('img', { name: 'Loading EcoSuitability' })).toBeDefined();
-    expect(container.querySelectorAll('svg path')).toHaveLength(9);
-  });
-
-  it('renders lockup tones and a branded live loading state', () => {
-    render(
-      <>
-        <BrandLockup descriptor="Suitability analysis" />
-        <BrandLockup descriptor="Inverse treatment" tone="inverse" />
-        <BrandedLoading description="Retrieving result metadata." label="Loading analysis…" />
-      </>
-    );
-
-    expect(screen.getByText('Suitability analysis').className).toContain('text-muted-foreground');
-    expect(screen.getByText('Inverse treatment').className).toContain('text-inverse-muted');
     expect(screen.getByRole('status').getAttribute('aria-live')).toBe('polite');
     expect(screen.getByText('Loading analysis…')).toBeDefined();
   });

@@ -164,6 +164,24 @@ describe('MapService', () => {
     ).toEqual([10, 15, 20]);
   });
 
+  it('describes suitability with the Terrain ramp used to render its tiles', async () => {
+    const service = new MapService(
+      { findOwned: vi.fn().mockResolvedValue(analysis) } as never,
+      {} as never,
+      config as never,
+    );
+    const result = await service.capabilities(principal, analysisId);
+    const suitability = result.layers.find(
+      (layer) => layer.kind === 'suitability',
+    );
+
+    expect(suitability?.legend.map((item) => item.color)).toEqual([
+      '#efe9d6',
+      '#73a666',
+      '#0f3d3b',
+    ]);
+  });
+
   it('samples outputs and predictors and calculates nearest occurrence distance', async () => {
     vi.stubGlobal(
       'fetch',
@@ -278,6 +296,41 @@ describe('MapService', () => {
     ).rejects.toMatchObject({ statusCode: 400 });
     expect(request).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [undefined, 'terrain'],
+    ['viridis', 'viridis'],
+  ] as const)(
+    'asks the tile service for the %s suitability ramp',
+    async (ramp, expected) => {
+      const request = vi
+        .fn()
+        .mockResolvedValue(new Response(new Uint8Array([137, 80, 78, 71])));
+      vi.stubGlobal('fetch', request);
+      const service = new MapService(
+        { findOwned: vi.fn().mockResolvedValue(analysis) } as never,
+        {} as never,
+        config as never,
+      );
+      const suitability = analysis.resultManifest.artifacts.find(
+        (artifact) => artifact.kind === 'suitability-raster',
+      )!;
+
+      await service.tile(
+        principal,
+        analysisId,
+        suitability.id,
+        0,
+        0,
+        0,
+        undefined,
+        ramp,
+      );
+
+      const url = new URL(String(request.mock.calls[0]![0]));
+      expect(url.searchParams.get('ramp')).toBe(expected);
+    },
+  );
 
   it('returns a transparent tile outside the published raster bounds', async () => {
     const request = vi.fn();

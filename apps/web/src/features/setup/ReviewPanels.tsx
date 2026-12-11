@@ -4,6 +4,7 @@ import type {
   AnalysisInputManifestResponse,
   AnalysisInputProfileResponse,
   AnalysisPreflight,
+  AnalysisCheckStatus,
 } from '@ecosuitability/contracts';
 import { Alert, Badge, Button, Card, Progress, InfoHelp } from '@ecosuitability/ui';
 import { analysisHelp } from '../analysis/analysis-help';
@@ -29,15 +30,15 @@ export const ReviewSummaryPanels: React.FC<ReviewSummaryPanelsProps> = ({
 }) => {
   const config = configuration?.configuration;
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
-      <Card className="p-6">
+    <div className="grid gap-6 xl:grid-cols-2">
+      <Card className="p-6 sm:p-7">
         <div className="flex justify-between gap-3">
-          <h2 className="font-semibold">Inputs and occurrence profile</h2>
+          <h2 className="text-heading-3">Inputs and occurrence profile</h2>
           <Button asChild size="sm" variant="ghost">
             <Link href={`/analyses/${analysisId}/setup/data`}>Edit</Link>
           </Button>
         </div>
-        <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+        <dl className="mt-5 grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2 [&_dd]:mt-0.5 [&_dd]:font-medium [&_dd]:tabular-nums">
           <div>
             <dt className="text-muted-foreground">
               Input revision{' '}
@@ -83,15 +84,15 @@ export const ReviewSummaryPanels: React.FC<ReviewSummaryPanelsProps> = ({
           </div>
         </dl>
       </Card>
-      <Card className="p-6">
+      <Card className="p-6 sm:p-7">
         <div className="flex justify-between gap-3">
-          <h2 className="font-semibold">Configuration</h2>
+          <h2 className="text-heading-3">Configuration</h2>
           <Button asChild size="sm" variant="ghost">
             <Link href={`/analyses/${analysisId}/setup/configuration`}>Edit</Link>
           </Button>
         </div>
         {config ? (
-          <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+          <dl className="mt-5 grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2 [&_dd]:mt-0.5 [&_dd]:font-medium [&_dd]:tabular-nums">
             <div>
               <dt className="text-muted-foreground">Species</dt>
               <dd>{config.speciesName}</dd>
@@ -212,15 +213,26 @@ type PreflightPanelProps = {
   onRetry: () => void;
 };
 
+export const isPreflightPending = (preflight: AnalysisPreflight | undefined): boolean =>
+  !preflight || ['queued', 'running'].includes(preflight.status);
+
+const checkVariant = {
+  pending: 'neutral',
+  running: 'information',
+  passed: 'success',
+  warning: 'warning',
+  blocked: 'error',
+} as const satisfies Record<AnalysisCheckStatus, React.ComponentProps<typeof Badge>['variant']>;
+
 export const PreflightPanel: React.FC<PreflightPanelProps> = ({
   analysisId,
   preflight,
   stale,
   onRetry,
 }) => (
-  <Card className="mt-6 overflow-hidden">
-    <div className="flex items-center justify-between border-b border-border p-6">
-      <h2 className="font-semibold">
+  <Card className="overflow-hidden">
+    <div className="flex items-center justify-between border-b border-border px-6 py-4">
+      <h2 className="text-heading-3">
         Authoritative preflight{' '}
         <InfoHelp label="Authoritative preflight">
           A check of the current files and settings before the analysis can start.
@@ -228,6 +240,8 @@ export const PreflightPanel: React.FC<PreflightPanelProps> = ({
       </h2>
       {preflight ? (
         <Badge
+          className="capitalize"
+          dot
           variant={
             preflight.status === 'passed'
               ? 'success'
@@ -240,23 +254,51 @@ export const PreflightPanel: React.FC<PreflightPanelProps> = ({
         </Badge>
       ) : null}
     </div>
-    {!preflight || ['queued', 'running'].includes(preflight.status) ? (
+    {(
+      preflight?.problems ?? preflight?.blockers.map((message) => ({ message, datasetIds: [] }))
+    )?.map((problem) => (
+      <Alert
+        className="mx-6 mt-4"
+        title="Blocking issue"
+        variant="destructive"
+        key={problem.message}
+      >
+        {problem.message}{' '}
+        {problem.datasetIds.length ? (
+          <Link className="underline" href={`/analyses/${analysisId}/setup/data`}>
+            Replace or remove the file
+          </Link>
+        ) : (
+          <Link className="underline" href={`/analyses/${analysisId}/setup/configuration`}>
+            Edit configuration
+          </Link>
+        )}
+      </Alert>
+    ))}
+    {isPreflightPending(preflight) ? (
       <div className="p-6">
         <p className="mb-2 text-sm text-muted-foreground">Checking current revisions…</p>
-        <Progress value={preflight?.progress ?? 0} />
+        <Progress active value={preflight?.progress ?? 0} />
       </div>
     ) : null}
     {stale ? (
-      <Alert className="m-6" variant="warning">
+      <Alert className="m-6" title="Out of date" variant="warning">
         The displayed preflight is stale. A new check for the current revisions is being requested.
       </Alert>
     ) : null}
     {preflight?.checks.length ? (
       <ul className="divide-y divide-border">
         {preflight.checks.map((check) => (
-          <li className="grid gap-1 p-4 sm:grid-cols-[12rem_7rem_1fr]" key={check.id}>
-            <span className="font-medium">{check.label}</span>
-            <span className="capitalize text-muted-foreground">{check.status}</span>
+          <li
+            className="grid gap-1 px-6 py-4 sm:grid-cols-[12rem_8rem_1fr] sm:items-center"
+            key={check.id}
+          >
+            <span className="text-sm font-semibold">{check.label}</span>
+            <span>
+              <Badge className="capitalize" dot variant={checkVariant[check.status]}>
+                {check.status}
+              </Badge>
+            </span>
             <span className="text-sm text-muted-foreground">{check.message}</span>
           </li>
         ))}
@@ -268,24 +310,8 @@ export const PreflightPanel: React.FC<PreflightPanelProps> = ({
       </div>
     ) : null}
     {preflight?.warnings.map((warning) => (
-      <Alert className="m-4" variant="warning" key={warning}>
+      <Alert className="mx-6 my-4" title="Warning" variant="warning" key={warning}>
         {warning}
-      </Alert>
-    ))}
-    {(
-      preflight?.problems ?? preflight?.blockers.map((message) => ({ message, datasetIds: [] }))
-    )?.map((problem) => (
-      <Alert className="m-4" variant="destructive" key={problem.message}>
-        {problem.message}{' '}
-        {problem.datasetIds.length ? (
-          <Link className="underline" href={`/analyses/${analysisId}/setup/data`}>
-            Replace or remove the file
-          </Link>
-        ) : (
-          <Link className="underline" href={`/analyses/${analysisId}/setup/configuration`}>
-            Edit configuration
-          </Link>
-        )}
       </Alert>
     ))}
     {preflight?.status === 'failed' ? (

@@ -1,4 +1,4 @@
-type MapColorToken = '--exploration-overlay' | '--exploration-area';
+type MapColorToken = '--exploration-overlay' | '--exploration-area' | '--exploration-area-halo';
 
 // Tokens can use any CSS color format, so the browser resolves them to sRGB bytes.
 export function mapColor(token: MapColorToken): `#${string}` {

@@ -1,13 +1,69 @@
-export const brandContourPaths = [
-  'M8 34C8 19.5 19.8 8 34.8 8C49 8 58 18.2 56.2 32.2C54.6 46.5 44 56.8 29.3 56C16 55.3 8 47 8 34Z',
-  'M17 34C17 23.8 24.2 16 35 16C45.2 16 51.1 23.2 49.3 33.2C47.8 42.9 41 49 31.1 48.4C22 47.9 17 42.8 17 34Z',
-  'M26 34C26 27.8 30 24 36 24C42 24 45.1 28.2 43.2 34.1C41.7 39.3 38 42 33 41.3C28.4 40.7 26 38.1 26 34Z',
+export const brandViewBox = '0 0 64 64';
+
+const focalPoint = { x: 36, y: 28 } as const;
+
+// Outer leaf: two mirrored cubic arcs on the 45° axis, as [start, c1, c2, tip, c3, c4].
+const leafControlPoints = [
+  [12, 52],
+  [12, 28],
+  [28, 12],
+  [52, 12],
+  [52, 36],
+  [36, 52],
 ] as const;
 
-export const brandPoint = {
-  cx: 35,
-  cy: 33,
-  r: 3.25,
-} as const;
+function leafPath(scale: number): string {
+  const [start, c1, c2, tip, c3, c4] = leafControlPoints.map(([x, y]) => {
+    const scaledX = focalPoint.x + (x - focalPoint.x) * scale;
+    const scaledY = focalPoint.y + (y - focalPoint.y) * scale;
 
-export const brandViewBox = '0 0 64 64';
+    return `${Number(scaledX.toFixed(1))} ${Number(scaledY.toFixed(1))}`;
+  });
+
+  return `M${start}C${c1} ${c2} ${tip}C${c3} ${c4} ${start}Z`;
+}
+
+const stemPath = 'M6 58L12 52';
+
+export type BrandMarkVariant = 'full' | 'compact' | 'favicon';
+
+type BrandStroke = {
+  d: string;
+  opacity: number;
+  part: 'stem' | 'leaf' | 'contour';
+};
+
+type BrandGeometry = {
+  strokes: readonly BrandStroke[];
+  strokeWidth: number;
+  point: { cx: number; cy: number; r: number };
+};
+
+const point = (r: number) => ({ cx: focalPoint.x, cy: focalPoint.y, r });
+
+export const brandGeometry: Record<BrandMarkVariant, BrandGeometry> = {
+  full: {
+    strokes: [
+      { d: stemPath, opacity: 1, part: 'stem' },
+      { d: leafPath(1), opacity: 1, part: 'leaf' },
+      { d: leafPath(0.66), opacity: 0.75, part: 'contour' },
+      { d: leafPath(0.33), opacity: 0.55, part: 'contour' },
+    ],
+    strokeWidth: 3,
+    point: point(3.2),
+  },
+  compact: {
+    strokes: [
+      { d: stemPath, opacity: 1, part: 'stem' },
+      { d: leafPath(1), opacity: 1, part: 'leaf' },
+      { d: leafPath(0.5), opacity: 0.7, part: 'contour' },
+    ],
+    strokeWidth: 4.4,
+    point: point(4),
+  },
+  favicon: {
+    strokes: [{ d: leafPath(1), opacity: 1, part: 'leaf' }],
+    strokeWidth: 7,
+    point: point(7.5),
+  },
+};

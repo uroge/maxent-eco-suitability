@@ -14,9 +14,8 @@ export const QueryStateAlert: React.FC<QueryStateAlertProps> = ({
   onRetry,
   title,
 }) => (
-  <Alert variant="destructive">
-    <p className="font-semibold">{title}</p>
-    <p className="mt-1">
+  <Alert title={title} variant="destructive">
+    <p>
       {message ??
         (error instanceof ApiClientError
           ? `${error.message} (${error.code})`

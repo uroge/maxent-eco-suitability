@@ -8,6 +8,8 @@ export const CreateAnalysisScript = readScript('create.lua');
 
 export const TransitionAnalysisScript = readScript('transition.lua');
 
+export const RenameAnalysisScript = readScript('rename.lua');
+
 export const ExpireAnalysisScript = readScript('expire.lua');
 
 export const CreateDatasetScript = readScript('create-dataset.lua');

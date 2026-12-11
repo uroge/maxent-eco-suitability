@@ -14,10 +14,12 @@ import {
 
 type Tab = 'evaluation' | 'importance' | 'responses';
 
-export const DiagnosticsScreen: React.FC<{ analysisId: string; tab: Tab }> = ({
-  analysisId,
-  tab,
-}) => {
+type DiagnosticsScreenProps = {
+  analysisId: string;
+  tab: Tab;
+};
+
+export const DiagnosticsScreen: React.FC<DiagnosticsScreenProps> = ({ analysisId, tab }) => {
   const api = useAnalysisApi();
   const query = useQuery({
     queryKey: analysisKeys.diagnostics(analysisId),
@@ -27,17 +29,24 @@ export const DiagnosticsScreen: React.FC<{ analysisId: string; tab: Tab }> = ({
   const value = query.data?.diagnostics;
 
   return (
-    <div className="mx-auto max-w-6xl px-5 py-8 sm:px-8">
-      <h1 className="text-3xl font-semibold tracking-tight">Diagnostics</h1>
-      <nav className="mt-6 flex border-b border-border" aria-label="Diagnostic views">
+    <div className="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-10">
+      <p className="text-label uppercase text-eyebrow">Model diagnostics</p>
+      <h1 className="mt-2 font-serif text-heading-2 font-normal sm:text-heading-1">
+        How well the model performs
+      </h1>
+      <p className="mt-2 max-w-2xl text-body text-muted-foreground">
+        Evaluation scores, the predictors that drive the model, and how suitability responds to each
+        one.
+      </p>
+      <nav className="mt-6 inline-flex gap-1 rounded-xl bg-muted p-1" aria-label="Diagnostic views">
         {(['evaluation', 'importance', 'responses'] as const).map((item) => (
           <Link
             key={item}
             href={`/analyses/${analysisId}/diagnostics?tab=${item}`}
             aria-current={item === tab ? 'page' : undefined}
             className={cn(
-              'min-h-10 border-b-2 border-transparent px-4 py-2 text-sm capitalize text-muted-foreground',
-              item === tab && 'border-primary text-foreground'
+              'flex min-h-11 items-center rounded-lg px-4 text-sm font-medium capitalize text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus',
+              item === tab && 'bg-surface font-semibold text-foreground shadow-card'
             )}
           >
             {item}

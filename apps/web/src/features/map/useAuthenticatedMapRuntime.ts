@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useEffectEvent, useReducer, useRef, type RefObject } from 'react';
-import type { MapCapabilities } from '@ecosuitability/contracts';
+import type { MapCapabilities, SuitabilityRamp } from '@ecosuitability/contracts';
 import type { Coordinates } from './map-types';
 import { disposeMapResources } from './map-resources';
 import { createMapTokenController, type MapTokenGetter } from './map-token-controller';
@@ -37,6 +37,7 @@ export type AuthenticatedMapRuntimeOptions = {
   navigationControls: boolean;
   onInspect?: (coordinates: Coordinates) => void;
   opacityRef: RefObject<number>;
+  rampRef: RefObject<SuitabilityRamp>;
   terrainRef: RefObject<boolean>;
 };
 
@@ -81,6 +82,7 @@ export const useAuthenticatedMapRuntime = ({
   navigationControls,
   onInspect,
   opacityRef,
+  rampRef,
   terrainRef,
 }: AuthenticatedMapRuntimeOptions) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -123,7 +125,8 @@ export const useAuthenticatedMapRuntime = ({
             analysisId,
             capabilities,
             activeLayersRef.current,
-            opacityRef.current
+            opacityRef.current,
+            rampRef.current
           ),
           bounds: capabilities.bounds,
           fitBoundsOptions: { padding: fitPadding },
@@ -150,7 +153,8 @@ export const useAuthenticatedMapRuntime = ({
             capabilities,
             activeLayersRef.current,
             opacityRef.current,
-            terrainRef.current
+            terrainRef.current,
+            rampRef.current
           );
           window.requestAnimationFrame(() => {
             if (!disposed) {
@@ -228,6 +232,7 @@ export const useAuthenticatedMapRuntime = ({
     activeLayersRef,
     analysisId,
     capabilities,
+    rampRef,
     fitPadding,
     inspection,
     interactive,
@@ -257,7 +262,8 @@ export const useAuthenticatedMapRuntime = ({
           capabilities,
           activeLayersRef.current,
           opacityRef.current,
-          terrainRef.current
+          terrainRef.current,
+          rampRef.current
         );
         map.resize();
         map.triggerRepaint();
@@ -270,7 +276,8 @@ export const useAuthenticatedMapRuntime = ({
           analysisId,
           capabilities,
           activeLayersRef.current,
-          opacityRef.current
+          opacityRef.current,
+          rampRef.current
         )
       );
     };
@@ -281,7 +288,7 @@ export const useAuthenticatedMapRuntime = ({
       attributeFilter: ['data-theme'],
     });
     return () => observer.disconnect();
-  }, [activeLayersRef, analysisId, basemap, capabilities, mapRef, opacityRef, terrainRef]);
+  }, [activeLayersRef, analysisId, basemap, capabilities, mapRef, opacityRef, rampRef, terrainRef]);
 
   return { containerRef, coordinateOutputRef, state };
 };

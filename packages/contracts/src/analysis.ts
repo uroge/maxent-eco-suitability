@@ -96,6 +96,14 @@ export const createAnalysisRequestSchema = z
 
 export type CreateAnalysisRequest = z.infer<typeof createAnalysisRequestSchema>;
 
+export const renameAnalysisRequestSchema = z
+  .object({
+    displayName: z.string().trim().min(1).max(120),
+  })
+  .strict();
+
+export type RenameAnalysisRequest = z.infer<typeof renameAnalysisRequestSchema>;
+
 export const idempotencyKeySchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{7,127}$/);
 
 export type IdempotencyKey = z.infer<typeof idempotencyKeySchema>;

@@ -38,7 +38,13 @@ export const OccurrenceConfigurationFields: React.FC<OccurrenceConfigurationFiel
   const selectedSource = sources.find((item) => item.source === (worksheet || layer)) ?? sources[0];
 
   return (
-    <Card className="grid gap-5 p-6 lg:grid-cols-2">
+    <Card className="grid gap-5 p-6 sm:p-7 xl:grid-cols-2">
+      <div className="xl:col-span-2">
+        <h2 className="text-heading-3">Occurrences</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Which records describe the species, and where their coordinates are.
+        </p>
+      </div>
       <FormField
         htmlFor="species"
         label="Species name"

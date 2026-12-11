@@ -1,20 +1,24 @@
 'use client';
 
 import { useReducer, useRef, type RefObject } from 'react';
-import type { MapCapabilities } from '@ecosuitability/contracts';
+import type { MapCapabilities, SuitabilityRamp } from '@ecosuitability/contracts';
+import { readRampPreference, writeRampPreference } from './ramp-preference';
+import { rasterTileUrl } from './result-map-style';
 
 type ControlState = {
   activeLayers: Set<string>;
   opacity: number;
   terrainEnabled: boolean;
   selectedBasemap?: string;
+  ramp: SuitabilityRamp;
 };
 
 type ControlAction =
   | { type: 'layers'; activeLayers: Set<string> }
   | { type: 'opacity'; opacity: number }
   | { type: 'terrain'; enabled: boolean }
-  | { type: 'basemap'; basemapId: string };
+  | { type: 'basemap'; basemapId: string }
+  | { type: 'ramp'; ramp: SuitabilityRamp };
 
 const reducer = (state: ControlState, action: ControlAction): ControlState => {
   switch (action.type) {
@@ -26,6 +30,8 @@ const reducer = (state: ControlState, action: ControlAction): ControlState => {
       return { ...state, terrainEnabled: action.enabled };
     case 'basemap':
       return { ...state, selectedBasemap: action.basemapId };
+    case 'ramp':
+      return { ...state, ramp: action.ramp };
   }
 };
 
@@ -37,6 +43,9 @@ const initialState = (capabilities: MapCapabilities): ControlState => ({
   ),
   opacity: 0.85,
   terrainEnabled: false,
+  // The workspace renders only after its capabilities load in the browser, so reading
+  // session storage here cannot disagree with a server render.
+  ramp: readRampPreference(),
 });
 
 export const useMapControls = (
@@ -47,6 +56,7 @@ export const useMapControls = (
   const activeLayersRef = useRef(state.activeLayers);
   const opacityRef = useRef(state.opacity);
   const terrainRef = useRef(state.terrainEnabled);
+  const rampRef = useRef(state.ramp);
   const basemap =
     capabilities.basemaps.find((item) => item.id === state.selectedBasemap) ??
     capabilities.basemaps[0];
@@ -83,6 +93,20 @@ export const useMapControls = (
     mapRef.current?.easeTo({ pitch: enabled ? 55 : 0, duration: 500 });
   };
 
+  const setRamp = (ramp: SuitabilityRamp): void => {
+    rampRef.current = ramp;
+    dispatch({ type: 'ramp', ramp });
+    writeRampPreference(ramp);
+    for (const layer of capabilities.layers.filter((item) => item.kind === 'suitability')) {
+      const source = mapRef.current?.getSource(`source-${layer.id}`);
+      if (source && 'setTiles' in source) {
+        (source as import('maplibre-gl').RasterTileSource).setTiles([
+          rasterTileUrl(capabilities.analysisId, layer, ramp),
+        ]);
+      }
+    }
+  };
+
   const reset = (resetBearing: boolean): void => {
     if (resetBearing) {
       terrainRef.current = false;
@@ -102,6 +126,8 @@ export const useMapControls = (
     activeLayersRef,
     opacityRef,
     terrainRef,
+    rampRef,
+    setRamp,
     setLayer,
     setOpacity,
     toggleTerrain,

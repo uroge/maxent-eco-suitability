@@ -8,6 +8,7 @@ import type {
   IdempotencyKey,
   Principal,
   QueueAnalysisRequest,
+  RenameAnalysisRequest,
 } from '@ecosuitability/contracts';
 import { ApiException } from '../platform/errors/api.exception';
 import { AnalysisRepository } from './analysis.repository';
@@ -105,6 +106,32 @@ export class AnalysisService {
     }
 
     return this.publicAnalysis(analysis);
+  }
+
+  public async rename(
+    principal: Principal,
+    analysisId: string,
+    request: RenameAnalysisRequest,
+  ): Promise<Analysis> {
+    const result = await this.repository.rename(
+      analysisId,
+      principal.userId,
+      request.displayName,
+    );
+
+    if (result === 'missing') {
+      throw this.notFound();
+    }
+
+    if (result === 'invalid') {
+      throw new ApiException(
+        409,
+        'CONFLICT',
+        'An expired analysis can no longer be renamed.',
+      );
+    }
+
+    return this.publicAnalysis(result);
   }
 
   public async cancel(

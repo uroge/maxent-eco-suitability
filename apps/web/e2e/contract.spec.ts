@@ -18,7 +18,7 @@ test('completes the authenticated analysis workflow against the contract API', a
   }
 
   await page.goto('/analyses/new?example=1');
-  await expect(page.getByRole('heading', { name: 'Validate source data' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Check your data' })).toBeVisible();
   await expect(page.getByText('Raster alignment')).toBeVisible();
   await expect(
     page.getByRole('img', { name: 'Occurrence and predictor spatial profile' })
@@ -32,7 +32,7 @@ test('completes the authenticated analysis workflow against the contract API', a
   await expect(page.getByText('passed', { exact: true }).first()).toBeVisible();
 
   await page.getByRole('button', { name: 'Queue analysis' }).click();
-  await expect(page.getByRole('heading', { name: 'Analysis execution' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Run milestones' })).toBeVisible();
   await expect(page).toHaveURL(`/analyses/${analysisId}`, { timeout: 20_000 });
 
   await expect(page.getByRole('heading', { name: 'Lynx lynx' })).toBeVisible();
@@ -45,7 +45,8 @@ test('completes the authenticated analysis workflow against the contract API', a
   await expect(page.getByText(/Worker failed to load/)).toHaveCount(0);
   await page.getByRole('link', { name: 'Explore map' }).click();
   await expect(page.getByRole('heading', { name: 'Map layers' })).toBeVisible();
-  await page.locator('.maplibregl-canvas').click({ position: { x: 200, y: 200 } });
+  // The layers panel floats over the map's left edge, so inspect the map centre.
+  await page.locator('.maplibregl-canvas').click();
   await expect(page.getByText('0.8200')).toBeVisible();
   await expect(page.getByText(/Worker failed to load/)).toHaveCount(0);
 

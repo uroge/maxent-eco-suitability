@@ -2,12 +2,44 @@
 @import '@ecosuitability/ui/styles.css';
 @source '../../../../packages/ui/src';
 
+@font-face {
+  font-family: 'Geist Fallback';
+  src: local('Arial');
+  ascent-override: 95.94%;
+  descent-override: 28.16%;
+  line-gap-override: 0%;
+  size-adjust: 104.76%;
+}
+
 html {
-  --font-inter: 'Inter Variable';
-  --font-jetbrains-mono: 'JetBrains Mono Variable';
+  --font-geist: 'Geist Variable', 'Geist Fallback';
+  --font-fraunces: 'Fraunces Variable';
+  --font-geist-mono: 'Geist Mono Variable';
   background: var(--background);
 }
 
 body {
   overflow-x: hidden;
+}
+
+/* MapLibre's zoom and compass buttons default to 29px; give them the 44px touch target. */
+.maplibregl-ctrl.maplibregl-ctrl-group button {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+/* Match the floating map controls in both themes. */
+.maplibregl-ctrl.maplibregl-ctrl-group {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-overlay);
+}
+
+.maplibregl-ctrl.maplibregl-ctrl-group button + button {
+  border-top-color: var(--border);
+}
+
+[data-theme='dark'] .maplibregl-ctrl-group .maplibregl-ctrl-icon {
+  filter: invert(1);
 }

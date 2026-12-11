@@ -1,12 +1,16 @@
 'use client';
 
-import { Alert, Button } from '@ecosuitability/ui';
+import { Alert } from '@ecosuitability/ui';
 import { QueryStateAlert } from '../analysis/QueryStateAlert';
 import { AttachedDatasetsPanel } from './AttachedDatasetsPanel';
+import { DataReadinessRail } from './DataReadinessRail';
+import { LocalOccurrencePreview } from './LocalOccurrencePreview';
+import { useLocalOccurrencePoints } from './useLocalOccurrencePoints';
 import { DatasetSelectionPanels } from './DatasetSelectionPanels';
 import { ExampleDatasetFlow } from './ExampleDatasetFlow';
 import { IncompleteUploadsPanel } from './IncompleteUploadsPanel';
 import { SetupShell } from './SetupShell';
+import { SetupSplitLayout } from './SetupSplitLayout';
 import { UploadTasksPanel } from './UploadTasksPanel';
 import { useDataUploads } from './useDataUploads';
 
@@ -16,6 +20,10 @@ export const DataScreen: React.FC<{ analysisId: string; example?: boolean }> = (
 }) => {
   const uploads = useDataUploads(analysisId);
   const { actions, derived, queries, state } = uploads;
+  const localPoints = useLocalOccurrencePoints(state.format, state.occurrenceFiles);
+  const hasAttachedPredictor = Boolean(
+    queries.inputs.data?.inputs.datasets.some((entry) => entry.dataset.kind === 'predictor')
+  );
 
   if (queries.inputs.isError || queries.activeUploads.isError) {
     return (
@@ -41,7 +49,7 @@ export const DataScreen: React.FC<{ analysisId: string; example?: boolean }> = (
     <SetupShell
       analysisId={analysisId}
       current="data"
-      title="Add analysis data"
+      title="Add your data"
       description="Add the locations where you observed the species and the environmental maps you want to use. Uploaded files are available for 48 hours."
     >
       {example ? (
@@ -62,52 +70,57 @@ export const DataScreen: React.FC<{ analysisId: string; example?: boolean }> = (
               {state.message}
             </Alert>
           ) : null}
-          <IncompleteUploadsPanel
-            uploads={queries.activeUploads.data?.uploads ?? []}
-            onResume={(upload, files) => void actions.resumeServerUpload(upload, files)}
-            onDiscard={(datasetId) => void actions.discardUpload(datasetId)}
-          />
-          <AttachedDatasetsPanel
-            manifest={queries.inputs.data?.inputs}
-            onReplace={(datasetId, kind, format, files) =>
-              void actions.replace(datasetId, kind, format, files)
+          <SetupSplitLayout
+            rail={
+              <>
+                <DataReadinessRail
+                  busyLabel={
+                    derived.starting
+                      ? 'Uploading files…'
+                      : derived.finishing
+                        ? 'Starting profile…'
+                        : undefined
+                  }
+                  hasOccurrence={derived.hasOccurrence || state.occurrenceFiles.length > 0}
+                  hasPredictor={hasAttachedPredictor || state.predictorFiles.length > 0}
+                  hasUnresolvedTasks={derived.hasUnresolvedTasks}
+                  loading={derived.starting || derived.finishing}
+                  onContinue={() => void actions.startSelected()}
+                  selectedFileCount={state.occurrenceFiles.length + state.predictorFiles.length}
+                />
+                {localPoints ? <LocalOccurrencePreview points={localPoints} /> : null}
+                <p className="px-1 text-xs leading-5 text-muted-foreground">
+                  {localPoints
+                    ? 'Previewed in your browser from the selected file. Validation confirms the final counts.'
+                    : 'Point counts, duplicates and coordinate columns are confirmed in Validation.'}
+                </p>
+              </>
             }
-            onRemove={(datasetId) => void actions.remove(datasetId)}
-          />
-          <DatasetSelectionPanels
-            hasOccurrence={derived.hasOccurrence}
-            format={state.format}
-            occurrenceFiles={state.occurrenceFiles}
-            predictorFiles={state.predictorFiles}
-            preparation={state.preparation}
-            onFormatChange={actions.setFormat}
-            onOccurrenceFilesChange={actions.setOccurrenceFiles}
-            onPredictorFilesChange={actions.setPredictorFiles}
-          />
-          <UploadTasksPanel tasks={state.tasks} onPause={actions.pause} onRetry={actions.retry} />
-          <div className="mt-8 flex justify-end">
-            <div className="max-w-md text-right">
-              <p className="mb-2 text-xs text-muted-foreground">
-                Completing this step starts profiling and opens Validation, where progress and
-                detected metadata are shown.
-              </p>
-              <Button
-                loading={derived.starting || derived.finishing}
-                disabled={derived.hasUnresolvedTasks}
-                onClick={() => void actions.startSelected()}
-              >
-                {derived.hasUnresolvedTasks
-                  ? 'Resolve uploads above'
-                  : derived.starting
-                    ? 'Uploading files…'
-                    : derived.finishing
-                      ? 'Starting profile…'
-                      : state.occurrenceFiles.length || state.predictorFiles.length
-                        ? 'Upload and continue to Validation'
-                        : 'Continue to Validation'}
-              </Button>
-            </div>
-          </div>
+          >
+            <IncompleteUploadsPanel
+              uploads={queries.activeUploads.data?.uploads ?? []}
+              onResume={(upload, files) => void actions.resumeServerUpload(upload, files)}
+              onDiscard={(datasetId) => void actions.discardUpload(datasetId)}
+            />
+            <AttachedDatasetsPanel
+              manifest={queries.inputs.data?.inputs}
+              onReplace={(datasetId, kind, format, files) =>
+                void actions.replace(datasetId, kind, format, files)
+              }
+              onRemove={(datasetId) => void actions.remove(datasetId)}
+            />
+            <DatasetSelectionPanels
+              hasOccurrence={derived.hasOccurrence}
+              format={state.format}
+              occurrenceFiles={state.occurrenceFiles}
+              predictorFiles={state.predictorFiles}
+              preparation={state.preparation}
+              onFormatChange={actions.setFormat}
+              onOccurrenceFilesChange={actions.setOccurrenceFiles}
+              onPredictorFilesChange={actions.setPredictorFiles}
+            />
+            <UploadTasksPanel tasks={state.tasks} onPause={actions.pause} onRetry={actions.retry} />
+          </SetupSplitLayout>
         </>
       ) : null}
     </SetupShell>

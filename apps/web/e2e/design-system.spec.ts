@@ -21,20 +21,39 @@ test('keeps landing actions readable in both themes', async ({ page }) => {
     }, theme);
     await page.goto('/');
 
-    const action = page.getByRole('link', { name: 'Try example dataset' });
-    await expect(action).toBeVisible();
-    await action.hover();
-    await action.focus();
-    await expect(action).toBeFocused();
+    for (const name of ['Start analysis', 'Try the example dataset']) {
+      const action = page.getByRole('link', { name });
+      await expect(action).toBeVisible();
+      await action.hover();
+      await action.focus();
+      await expect(action).toBeFocused();
 
-    const colors = await action.evaluate((element) => {
-      const styles = window.getComputedStyle(element);
-      return {
-        border: styles.borderColor,
-        foreground: styles.color,
-      };
-    });
-    expect(colors.foreground).not.toBe(colors.border);
+      // Transparent outline actions sit on the canopy panel, so measure against it.
+      const ratio = await action.evaluate((element) => {
+        const rgb = (value: string): number[] =>
+          (value.match(/[\d.]+/g) ?? []).slice(0, 4).map(Number);
+        const isTransparent = (value: string): boolean => (rgb(value)[3] ?? 1) === 0;
+        let surface: Element | null = element;
+        while (surface && isTransparent(window.getComputedStyle(surface).backgroundColor)) {
+          surface = surface.parentElement;
+        }
+        const luminance = (value: string): number => {
+          const [r = 0, g = 0, b = 0] = rgb(value).map((channel) => {
+            const c = channel / 255;
+            return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const foreground = luminance(window.getComputedStyle(element).color);
+        const background = luminance(
+          window.getComputedStyle(surface ?? document.body).backgroundColor
+        );
+        return (
+          (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05)
+        );
+      });
+      expect(ratio).toBeGreaterThanOrEqual(4.5);
+    }
   }
 });
 
@@ -42,12 +61,12 @@ test('renders the branded authentication shell without horizontal clipping', asy
   await page.goto('/analyses/new');
   await expect(page).toHaveURL(/\/sign-in/);
   await expect(
-    page.getByRole('heading', { name: 'Scientific modelling, made spatial.' })
+    page.getByRole('heading', { name: 'Every habitat map starts with a field record.' })
   ).toBeVisible();
 
   await page.setViewportSize({ height: 844, width: 390 });
   await expect(
-    page.getByRole('heading', { name: 'Scientific modelling, made spatial.' })
+    page.getByRole('heading', { name: 'Every habitat map starts with a field record.' })
   ).toBeHidden();
   await expect(page.getByRole('link', { name: 'EcoSuitability home' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
@@ -61,7 +80,7 @@ test('renders the branded authentication shell without horizontal clipping', asy
   );
 });
 
-test('keeps both scientific atlas compositions inside their responsive safe areas', async ({
+test('keeps the hero map and its floating cards inside the panel at every width', async ({
   page,
 }) => {
   await page.goto('/');
@@ -70,23 +89,60 @@ test('keeps both scientific atlas compositions inside their responsive safe area
       window.localStorage.setItem('app:appearance', selectedTheme);
     }, theme);
     for (const viewport of [
-      { composition: 'desktop', height: 900, width: 1440 },
-      { composition: 'mobile', height: 844, width: 390 },
+      { height: 900, width: 1440 },
+      { height: 844, width: 390 },
     ]) {
-      await page.setViewportSize({ height: viewport.height, width: viewport.width });
+      await page.setViewportSize(viewport);
       await page.reload();
 
-      const atlas = page.locator(`[data-atlas-composition="${viewport.composition}"]`);
-      await expect(atlas).toBeVisible();
-      await expect(atlas).toHaveAttribute('preserveAspectRatio', 'xMidYMid meet');
-      for (const element of ['legend', 'scale', 'occurrence-focus']) {
-        const feature = atlas.locator(`[data-atlas-element="${element}"]`);
-        await expect(feature).toBeVisible();
-        await expectInside(atlas, feature);
+      const map = page.getByRole('img', { name: /scientific atlas illustration/i });
+      await expect(map).toBeVisible();
+      for (const name of ['Example result', 'Habitat suitability legend']) {
+        const card = page.getByRole('group', { name });
+        await expect(card).toBeVisible();
+        await expectInside(map, card);
+      }
+
+      if (viewport.width < 768) {
+        const headingBox = await page.getByRole('heading', { level: 1 }).boundingBox();
+        const mapBox = await map.boundingBox();
+        expect(mapBox!.y).toBeGreaterThan(headingBox!.y + headingBox!.height);
       }
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
       ).toBe(true);
     }
   }
+});
+
+test('switches and remembers the colour theme from the header', async ({ page }) => {
+  await page.goto('/help');
+
+  // Clicks made before hydration are lost, so each one is retried until it takes effect.
+  await expect(async () => {
+    await page.getByRole('radio', { name: 'Dark' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark', { timeout: 1000 });
+  }).toPass();
+
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.getByRole('radio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true');
+});
+
+test('fits the header at phone width and moves navigation into a menu', async ({ page }) => {
+  await page.setViewportSize({ height: 844, width: 390 });
+  await page.goto('/help');
+
+  await expect(page.getByRole('link', { name: 'New analysis' })).toBeVisible();
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    await expect(page.getByRole('navigation', { name: 'Mobile navigation' })).toBeVisible({
+      timeout: 1000,
+    });
+  }).toPass();
+  await page.getByRole('radio', { name: 'Light' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true
+  );
 });

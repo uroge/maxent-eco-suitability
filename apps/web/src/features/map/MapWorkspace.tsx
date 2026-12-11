@@ -3,6 +3,7 @@
 import { useRef } from 'react';
 import { useAuth } from '@clerk/nextjs';
 import type { MapCapabilities } from '@ecosuitability/contracts';
+import { useAnalysisOverview } from '../analysis/useAnalysisOverview';
 import { MapExploration } from './MapExploration';
 import { MapViewport } from './MapViewport';
 import { useAuthenticatedMapRuntime } from './useAuthenticatedMapRuntime';
@@ -16,6 +17,8 @@ type MapWorkspaceProps = {
 
 export const MapWorkspace: React.FC<MapWorkspaceProps> = ({ analysisId, capabilities }) => {
   const { getToken } = useAuth();
+  // The published cutoff marks the legend; the exploration panel shares this query.
+  const overview = useAnalysisOverview(analysisId);
   const mapRef = useRef<import('maplibre-gl').Map | null>(null);
   const drawingRef = useRef(false);
   const controls = useMapControls(mapRef, capabilities);
@@ -26,6 +29,7 @@ export const MapWorkspace: React.FC<MapWorkspaceProps> = ({ analysisId, capabili
     mapRef,
     activeLayersRef: controls.activeLayersRef,
     opacityRef: controls.opacityRef,
+    rampRef: controls.rampRef,
     terrainRef: controls.terrainRef,
     basemap: controls.basemap,
     fitPadding: 30,
@@ -76,6 +80,9 @@ export const MapWorkspace: React.FC<MapWorkspaceProps> = ({ analysisId, capabili
       onInspectorOpenChange={inspection.setInspectorOpen}
       onInspectRetry={inspection.inspect}
       onReset={controls.reset}
+      threshold={overview.data?.overview.metrics.threshold.threshold}
+      ramp={controls.state.ramp}
+      onRampChange={controls.setRamp}
     />
   );
 };

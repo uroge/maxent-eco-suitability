@@ -48,7 +48,7 @@ export const ExampleDatasetFlow: React.FC<ExampleDatasetFlowProps> = ({
         direct-upload, completion, and profiling flow. It never injects result data.
       </p>
       <p className="mt-5 text-sm font-medium">{stageLabel(phase)}</p>
-      <Progress className="mt-2" value={progress} />
+      <Progress active={phase !== 'failed' && progress < 100} className="mt-2" value={progress} />
       {phase === 'failed' && message ? (
         <Alert className="mt-5" variant="destructive">
           {message}

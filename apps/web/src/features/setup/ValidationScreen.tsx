@@ -2,15 +2,17 @@
 
 import { useRef } from 'react';
 import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { analysisInputProfileResponseSchema } from '@ecosuitability/contracts';
-import { Alert, Button, Card, Progress } from '@ecosuitability/ui';
-import { LoaderCircle } from 'lucide-react';
+import { Alert, Button, Card, InlinePulse, Progress } from '@ecosuitability/ui';
 import { QueryStateAlert } from '../analysis/QueryStateAlert';
 import { responseError } from '@/lib/api-error';
 import { analysisKeys, idempotencyKey, useAnalysisApi } from '../analysis/api';
 import { useAnalysis } from '../analysis/useAnalysis';
+import { SetupRail } from './SetupRail';
 import { SetupShell } from './SetupShell';
+import { SetupSplitLayout } from './SetupSplitLayout';
 import { ValidationProfileResults } from './ValidationProfileResults';
 
 export const ValidationScreen: React.FC<{ analysisId: string }> = ({ analysisId }) => {
@@ -73,45 +75,84 @@ export const ValidationScreen: React.FC<{ analysisId: string }> = ({ analysisId 
     <SetupShell
       analysisId={analysisId}
       current="validation"
-      title="Validate source data"
+      title="Check your data"
       description="Check what the app found in your files. If the locations and environmental maps look right, continue to Configuration."
     >
-      {profile.isError ? (
-        <QueryStateAlert
-          error={profile.error}
-          title="Input profile unavailable"
-          onRetry={() => void retry()}
-        />
-      ) : null}
-      {!value && !profile.isError ? (
-        <ProfileProgress title="Preparing input profile" progress={0}>
-          This bounded worker job may wait behind another analysis.
-        </ProfileProgress>
-      ) : null}
-      {profiling ? (
-        <ProfileProgress title="Profiling inputs" progress={value.progress}>
-          Revision {value.inputRevision}
-        </ProfileProgress>
-      ) : null}
-      {stale ? (
-        <Alert className="mb-5" variant="warning">
-          This profile belongs to an older input revision. Refresh profiling before continuing.
-          <Button className="ml-3" size="sm" variant="secondary" onClick={() => void retry()}>
-            Refresh profile
-          </Button>
-        </Alert>
-      ) : null}
-      {value && !profiling ? (
-        <ValidationProfileResults profile={value} onRetry={() => void retry()} />
-      ) : null}
-      <div className="mt-8 flex justify-between">
-        <Button asChild variant="secondary">
-          <Link href={`/analyses/${analysisId}/setup/data`}>Edit data</Link>
-        </Button>
-        <Button asChild disabled={!value || stale || profiling || value.status === 'failed'}>
-          <Link href={`/analyses/${analysisId}/setup/configuration`}>Configure analysis</Link>
-        </Button>
-      </div>
+      <SetupSplitLayout
+        rail={
+          <>
+            <SetupRail
+              action={(blocked) =>
+                blocked ? (
+                  <Button disabled size="lg">
+                    Configure analysis
+                  </Button>
+                ) : (
+                  <Button asChild size="lg">
+                    <Link href={`/analyses/${analysisId}/setup/configuration`}>
+                      Configure analysis
+                      <ArrowRight aria-hidden="true" size={16} />
+                    </Link>
+                  </Button>
+                )
+              }
+              checks={[
+                {
+                  blockedReason: profile.isError
+                    ? 'The profile could not be loaded. Retry above.'
+                    : 'Profiling is still reading your files.',
+                  done: Boolean(value) && !profiling,
+                  label: 'Files profiled',
+                },
+                {
+                  blockedReason: 'Refresh the profile for your latest uploads.',
+                  done: !stale,
+                  label: 'Profile matches your latest uploads',
+                },
+                {
+                  blockedReason: 'Profiling failed. Retry, or edit your data.',
+                  done: value?.status !== 'failed',
+                  label: 'No profiling errors',
+                },
+              ]}
+              readyNote="Mappings flagged above are confirmed in Configuration."
+              title="Ready to configure"
+            />
+            <Button asChild variant="secondary">
+              <Link href={`/analyses/${analysisId}/setup/data`}>Edit data</Link>
+            </Button>
+          </>
+        }
+      >
+        {profile.isError ? (
+          <QueryStateAlert
+            error={profile.error}
+            title="Input profile unavailable"
+            onRetry={() => void retry()}
+          />
+        ) : null}
+        {!value && !profile.isError ? (
+          <ProfileProgress title="Preparing input profile" progress={0}>
+            This bounded worker job may wait behind another analysis.
+          </ProfileProgress>
+        ) : null}
+        {profiling ? (
+          <ProfileProgress title="Profiling inputs" progress={value.progress}>
+            Revision {value.inputRevision}
+          </ProfileProgress>
+        ) : null}
+        {stale ? (
+          <Alert title="Profile out of date" variant="warning">
+            This profile belongs to an older input revision. Refresh profiling before continuing.
+            <Button className="ml-3" size="sm" variant="secondary" onClick={() => void retry()}>
+              Refresh profile
+            </Button>
+          </Alert>
+        ) : null}
+        {value && !profiling ? (
+          <ValidationProfileResults profile={value} onRetry={() => void retry()} />
+        ) : null}
+      </SetupSplitLayout>
     </SetupShell>
   );
 };
@@ -121,14 +162,14 @@ const ProfileProgress: React.FC<React.PropsWithChildren<{ title: string; progres
   progress,
   children,
 }) => (
-  <Card className="p-8">
+  <Card className="p-6">
     <div className="flex items-center gap-3">
-      <LoaderCircle className="animate-spin text-primary" />
+      <InlinePulse className="size-6 text-primary" />
       <div>
-        <h2 className="font-semibold">{title}</h2>
+        <h2 className="text-heading-3">{title}</h2>
         <p className="text-sm text-muted-foreground">{children}</p>
       </div>
     </div>
-    <Progress className="mt-5" value={progress} />
+    <Progress active className="mt-5" value={progress} />
   </Card>
 );

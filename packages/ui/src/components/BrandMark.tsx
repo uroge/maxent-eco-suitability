@@ -1,11 +1,22 @@
 import type React from 'react';
-import { brandContourPaths, brandPoint, brandViewBox } from './brand-geometry';
+import { brandGeometry, brandViewBox, type BrandMarkVariant } from './brand-geometry';
 
 interface BrandMarkProps extends React.ComponentPropsWithoutRef<'svg'> {
+  accentColor?: string;
+  pointRing?: boolean;
   title?: string;
+  variant?: BrandMarkVariant;
 }
 
-export const BrandMark: React.FC<BrandMarkProps> = ({ title, ...props }) => {
+export const BrandMark: React.FC<BrandMarkProps> = ({
+  accentColor = 'var(--lichen)',
+  pointRing = false,
+  title,
+  variant = 'full',
+  ...props
+}) => {
+  const { point, strokeWidth, strokes } = brandGeometry[variant];
+
   return (
     <svg
       aria-hidden={title ? undefined : true}
@@ -21,13 +32,18 @@ export const BrandMark: React.FC<BrandMarkProps> = ({ title, ...props }) => {
         stroke="currentColor"
         strokeLinecap="round"
         strokeLinejoin="round"
-        strokeWidth="2.5"
+        strokeWidth={strokeWidth}
       >
-        {brandContourPaths.map((path) => (
-          <path d={path} key={path} vectorEffect="non-scaling-stroke" />
+        {strokes.map(({ d, opacity }) => (
+          <path d={d} key={d} strokeOpacity={opacity} />
         ))}
       </g>
-      <circle {...brandPoint} fill="currentColor" />
+      <circle
+        {...point}
+        fill={accentColor}
+        stroke={pointRing ? 'currentColor' : undefined}
+        strokeWidth={pointRing ? strokeWidth / 3 : undefined}
+      />
     </svg>
   );
 };

@@ -2,10 +2,9 @@
 
 import { useState, type RefObject } from 'react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import { useQuery } from '@tanstack/react-query';
-import { analysisResultOverviewResponseSchema } from '@ecosuitability/contracts';
-import { Button } from '@ecosuitability/ui';
-import { analysisKeys, useAnalysisApi } from '../analysis/api';
+import { Button, Card } from '@ecosuitability/ui';
+import { QueryStateAlert } from '../analysis/QueryStateAlert';
+import { useAnalysisOverview } from '../analysis/useAnalysisOverview';
 import { createExplorationAreaStore } from './exploration-area';
 import { ThresholdControls } from './ThresholdControls';
 
@@ -29,24 +28,14 @@ export const MapExploration: React.FC<MapExplorationProps> = ({
   const [open, setOpen] = useState(false);
   const [cutoff, setCutoff] = useState<number | null>(null);
   const [areaStore] = useState(createExplorationAreaStore);
-  const api = useAnalysisApi();
-  const overview = useQuery({
-    enabled: open,
-    queryKey: analysisKeys.overview(analysisId),
-    queryFn: ({ signal }) =>
-      api.json(
-        `/v1/analyses/${analysisId}/results/overview`,
-        analysisResultOverviewResponseSchema,
-        { signal }
-      ),
-  });
+  const overview = useAnalysisOverview(analysisId);
 
   return (
-    <div className="absolute bottom-10 left-3 top-25 z-10 flex max-w-[min(18rem,calc(100%-4rem))] flex-col items-start gap-2 pointer-events-none lg:top-3">
+    <div className="flex min-h-0 flex-col items-start gap-2">
       <Button
         className="pointer-events-auto"
         size="sm"
-        variant="secondary"
+        variant="floating"
         aria-expanded={open}
         disabled={!ready && !open}
         onClick={() => setOpen(!open)}
@@ -54,9 +43,10 @@ export const MapExploration: React.FC<MapExplorationProps> = ({
         Explore threshold
       </Button>
       {open ? (
-        <section
+        <Card
           aria-label="Threshold exploration"
-          className="pointer-events-auto w-full overflow-y-auto rounded-lg border border-border bg-surface p-3 text-sm shadow"
+          className="pointer-events-auto max-h-[40dvh] w-full overflow-y-auto p-4 text-sm"
+          variant="floating"
         >
           {overview.data ? (
             <ThresholdControls
@@ -72,16 +62,15 @@ export const MapExploration: React.FC<MapExplorationProps> = ({
               publishedCutoff={overview.data.overview.metrics.threshold.threshold}
             />
           ) : overview.isError ? (
-            <p role="status">
-              Published cutoff unavailable.{' '}
-              <Button variant="ghost" size="sm" onClick={() => void overview.refetch()}>
-                Retry
-              </Button>
-            </p>
+            <QueryStateAlert
+              error={overview.error}
+              title="Published cutoff unavailable"
+              onRetry={() => void overview.refetch()}
+            />
           ) : (
             <p role="status">Loading the published cutoff…</p>
           )}
-        </section>
+        </Card>
       ) : null}
     </div>
   );

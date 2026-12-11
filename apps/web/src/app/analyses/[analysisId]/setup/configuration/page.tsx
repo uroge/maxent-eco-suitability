@@ -11,6 +11,8 @@ export default async function ConfigurationPage({
   return (await analysisRoute(analysisId, { area: 'setup', step: 'configuration' })) ? (
     <ConfigurationScreen analysisId={analysisId} />
   ) : (
-    <AnalysisUnavailable />
+    <main className="h-full overflow-y-auto">
+      <AnalysisUnavailable />
+    </main>
   );
 }

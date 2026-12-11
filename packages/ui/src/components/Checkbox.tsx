@@ -13,7 +13,7 @@ export const Checkbox: React.FC<React.ComponentProps<typeof CheckboxPrimitive.Ro
   <CheckboxPrimitive.Root
     ref={ref}
     className={cn(
-      'flex size-5 shrink-0 items-center justify-center rounded border border-border-strong bg-surface outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:bg-disabled data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground',
+      'relative flex size-5 shrink-0 items-center justify-center rounded-sm border border-border-strong bg-surface outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:bg-disabled data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground after:absolute after:-inset-3 after:content-[""]',
       className
     )}
     {...props}

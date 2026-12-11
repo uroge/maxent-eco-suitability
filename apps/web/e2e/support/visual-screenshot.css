@@ -1,0 +1,4 @@
+/* WebGL tiles render nondeterministically, so screenshot baselines hide only the map canvas. */
+.maplibregl-canvas {
+  visibility: hidden;
+}

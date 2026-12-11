@@ -1,6 +1,6 @@
 import type React from 'react';
 import { cn } from '../lib/cn';
-import { AnimatedBrandMark } from './AnimatedBrandMark';
+import { BrandTrace } from './BrandTrace';
 
 type BrandedLoadingProps = React.ComponentPropsWithoutRef<'div'> & {
   description?: string;
@@ -27,10 +27,8 @@ export const BrandedLoading: React.FC<BrandedLoadingProps> = ({
       {...props}
     >
       <div className="flex max-w-sm flex-col items-center">
-        <span className="inline-flex size-16 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-panel">
-          <AnimatedBrandMark className="size-11" />
-        </span>
-        <p className="mt-5 text-sm font-semibold text-foreground">{label}</p>
+        <BrandTrace className="size-16 text-primary" />
+        <p className="mt-4 text-sm font-semibold text-foreground">{label}</p>
         {description ? (
           <p className="mt-1.5 text-sm leading-6 text-muted-foreground">{description}</p>
         ) : null}

@@ -1,33 +1,26 @@
 'use client';
 
 import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import {
   analysisDiagnosticsResponseSchema,
   analysisResultOverviewResponseSchema,
 } from '@ecosuitability/contracts';
-import {
-  InfoHelp,
-  Button,
-  Card,
-  Skeleton,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@ecosuitability/ui';
+import { InfoHelp, Button, Card, Skeleton } from '@ecosuitability/ui';
 import { analysisHelp } from '../analysis/analysis-help';
-import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts';
 import { analysisKeys, useAnalysisApi } from '../analysis/api';
 import { QueryStateAlert } from '../analysis/QueryStateAlert';
 import { studyAreaLabel } from '../setup/study-area-labels';
 import { PreparationSummary } from '../analysis/PreparationSummary';
-import { ResultChart } from './ResultChart';
+import { ImportanceBars } from './ImportanceBars';
+import { MetricCard } from './MetricCard';
+import { aucInterpretation } from './metric-interpretation';
+import { featuredResponseCurve } from './importance-ranking';
+import { ResponseCurveChart } from './ResponseCurveChart';
 import { ResultMapPreview } from './ResultMapPreview';
 
-const metric = (value: number): string => value.toFixed(3);
+const formatMetric = (value: number): string => value.toFixed(3);
 
 export const OverviewScreen: React.FC<{ analysisId: string }> = ({ analysisId }) => {
   const api = useAnalysisApi();
@@ -43,8 +36,14 @@ export const OverviewScreen: React.FC<{ analysisId: string }> = ({ analysisId })
   });
   const value = overview.data?.overview;
   const importance = diagnostics.data?.diagnostics.importance;
+  const topCurve = diagnostics.data
+    ? featuredResponseCurve(
+        diagnostics.data.diagnostics.importance.variables,
+        diagnostics.data.diagnostics.responseCurves.curves
+      )
+    : undefined;
   return (
-    <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
+    <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-10">
       {overview.isError ? (
         <QueryStateAlert
           error={overview.error}
@@ -56,93 +55,99 @@ export const OverviewScreen: React.FC<{ analysisId: string }> = ({ analysisId })
         <>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h1 className="text-3xl font-semibold tracking-tight">
-                {value.displayName ?? value.configuration.speciesName}
+              <p className="text-label uppercase text-eyebrow">Model summary</p>
+              <h1 className="mt-2 font-serif text-heading-2 font-normal sm:text-heading-1">
+                <em>{value.displayName ?? value.configuration.speciesName}</em>
               </h1>
               <p className="mt-2 text-sm text-muted-foreground">
-                Completed {new Date(value.completedAt).toLocaleString()} · expires{' '}
+                {aucInterpretation(value.metrics.auc.mean).label} · AUC{' '}
+                {formatMetric(value.metrics.auc.mean)}{' '}
+                {value.metrics.method === 'k-fold'
+                  ? `across ${value.metrics.folds} folds`
+                  : 'on one held-out split'}{' '}
+                · {value.validation.acceptedOccurrences.toLocaleString()} accepted occurrences
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Completed {new Date(value.completedAt).toLocaleString()} · results expire{' '}
                 {new Date(value.resultExpiresAt).toLocaleString()}
               </p>
             </div>
-            <Button asChild>
-              <Link href={`/analyses/${analysisId}/map`}>Explore map</Link>
+            <Button asChild variant="outline">
+              <Link href={`/analyses/${analysisId}/map`}>
+                Explore map
+                <ArrowRight aria-hidden="true" size={16} />
+              </Link>
             </Button>
           </div>
-          <div className="mt-7 overflow-hidden rounded-xl border border-border">
+          <Card className="relative mt-7 overflow-hidden">
             <ResultMapPreview analysisId={analysisId} />
-          </div>
-          <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Card className="p-5">
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                Mean AUC <InfoHelp label="Mean AUC">{analysisHelp.meanAuc}</InfoHelp>
-              </p>
-              <p className="mt-2 font-mono text-3xl font-semibold">
-                {metric(value.metrics.auc.mean)}
-              </p>
-            </Card>
-            <Card className="p-5">
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                AUC standard deviation{' '}
-                <InfoHelp label="AUC standard deviation">{analysisHelp.aucSpread}</InfoHelp>
-              </p>
-              <p className="mt-2 font-mono text-3xl font-semibold">
-                {metric(value.metrics.auc.standardDeviation)}
-              </p>
-            </Card>
-            <Card className="p-5">
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                Threshold <InfoHelp label="Threshold">{analysisHelp.threshold}</InfoHelp>
-              </p>
-              <p className="mt-2 font-mono text-3xl font-semibold">
-                {metric(value.metrics.threshold.threshold)}
-              </p>
-            </Card>
-            <Card className="p-5">
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                Accepted occurrences{' '}
-                <InfoHelp label="Accepted occurrences">{analysisHelp.accepted}</InfoHelp>
-              </p>
-              <p className="mt-2 font-mono text-3xl font-semibold">
-                {value.validation.acceptedOccurrences}
-              </p>
-            </Card>
+            <Button asChild className="absolute right-3 top-3 z-10" size="sm" variant="floating">
+              <Link href={`/analyses/${analysisId}/map`}>Open full map</Link>
+            </Button>
+          </Card>
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <MetricCard
+              help={analysisHelp.meanAuc}
+              label="Mean AUC"
+              note={aucInterpretation(value.metrics.auc.mean).label}
+              tone={aucInterpretation(value.metrics.auc.mean).tone}
+              value={formatMetric(value.metrics.auc.mean)}
+            />
+            <MetricCard
+              help={analysisHelp.aucSpread}
+              label="AUC standard deviation"
+              note={
+                value.metrics.method === 'k-fold'
+                  ? `across ${value.metrics.folds} folds`
+                  : 'single held-out split'
+              }
+              value={formatMetric(value.metrics.auc.standardDeviation)}
+            />
+            <MetricCard
+              help={analysisHelp.threshold}
+              label="Threshold"
+              note="maximum sensitivity + specificity"
+              value={formatMetric(value.metrics.threshold.threshold)}
+            />
+            <MetricCard
+              help={analysisHelp.accepted}
+              label="Records used"
+              note={`${value.validation.deduplicatedOccurrences} duplicates removed`}
+              value={value.validation.acceptedOccurrences.toLocaleString()}
+            />
           </div>
           <Card className="mt-6 p-6">
-            <h2 className="font-semibold">Occurrence validation</h2>
-            <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-5">
+            <h2 className="text-heading-3">Occurrence validation</h2>
+            <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-5 [&_dd]:mt-1 [&_dd]:font-mono [&_dd]:text-xl [&_dd]:font-medium">
               <div>
                 <dt className="text-muted-foreground">Accepted</dt>
-                <dd className="font-mono text-xl">{value.validation.acceptedOccurrences}</dd>
+                <dd>{value.validation.acceptedOccurrences}</dd>
               </div>
               <div>
                 <dt className="text-muted-foreground">
                   Duplicates removed{' '}
                   <InfoHelp label="Duplicates removed">{analysisHelp.duplicates}</InfoHelp>
                 </dt>
-                <dd className="font-mono text-xl">{value.validation.deduplicatedOccurrences}</dd>
+                <dd>{value.validation.deduplicatedOccurrences}</dd>
               </div>
               <div>
                 <dt className="text-muted-foreground">
                   Invalid coordinates{' '}
                   <InfoHelp label="Invalid coordinates">{analysisHelp.invalidCoordinates}</InfoHelp>
                 </dt>
-                <dd className="font-mono text-xl">
-                  {value.validation.invalidCoordinateOccurrences}
-                </dd>
+                <dd>{value.validation.invalidCoordinateOccurrences}</dd>
               </div>
               <div>
                 <dt className="text-muted-foreground">
                   Uncovered <InfoHelp label="Uncovered">{analysisHelp.uncovered}</InfoHelp>
                 </dt>
-                <dd className="font-mono text-xl">{value.validation.uncoveredOccurrences}</dd>
+                <dd>{value.validation.uncoveredOccurrences}</dd>
               </div>
               <div>
                 <dt className="text-muted-foreground">
                   Coverage <InfoHelp label="Coverage">{analysisHelp.coverage}</InfoHelp>
                 </dt>
-                <dd className="font-mono text-xl">
-                  {value.validation.coveragePercent.toFixed(1)}%
-                </dd>
+                <dd>{value.validation.coveragePercent.toFixed(1)}%</dd>
               </div>
             </dl>
           </Card>
@@ -153,54 +158,32 @@ export const OverviewScreen: React.FC<{ analysisId: string }> = ({ analysisId })
           ) : null}
           <div className="mt-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
             <Card className="p-6">
-              <h2 className="font-semibold">
+              <h2 className="text-heading-3">
                 Variable importance{' '}
                 <InfoHelp label="Variable importance">{analysisHelp.importance}</InfoHelp>
               </h2>
-              <div className="mt-4 h-64">
-                <ResultChart>
-                  <BarChart
-                    data={importance?.variables ?? []}
-                    layout="vertical"
-                    margin={{ left: 20 }}
-                  >
-                    <CartesianGrid stroke="var(--border)" horizontal={false} />
-                    <XAxis type="number" unit="%" />
-                    <YAxis dataKey="variable" type="category" width={100} />
-                    <Tooltip />
-                    <Bar dataKey="percent" fill="var(--suitability-2)" radius={[0, 4, 4, 0]} />
-                  </BarChart>
-                </ResultChart>
+              <div className="mt-5">
+                {importance ? (
+                  <ImportanceBars variables={importance.variables} />
+                ) : (
+                  <Skeleton className="h-32 w-full" />
+                )}
               </div>
-              <div className="mt-4 overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Variable</TableHead>
-                      <TableHead>Importance</TableHead>
-                      <TableHead>
-                        Percent{' '}
-                        <InfoHelp label="Importance percent">
-                          {analysisHelp.importancePercent}
-                        </InfoHelp>
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {importance?.variables.map((item) => (
-                      <TableRow key={item.variable}>
-                        <TableCell>{item.variable}</TableCell>
-                        <TableCell>{item.importance.toFixed(4)}</TableCell>
-                        <TableCell>{item.percent.toFixed(1)}%</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+              {topCurve ? (
+                <div className="mt-8 border-t border-border pt-6">
+                  <h3 className="text-sm font-semibold">
+                    Response · <span className="font-mono text-data">{topCurve.variable}</span>{' '}
+                    <InfoHelp label="Response curve">{analysisHelp.response}</InfoHelp>
+                  </h3>
+                  <div className="mt-3">
+                    <ResponseCurveChart curve={topCurve} />
+                  </div>
+                </div>
+              ) : null}
             </Card>
             <Card className="p-6">
-              <h2 className="font-semibold">Frozen configuration</h2>
-              <dl className="mt-4 space-y-3 text-sm">
+              <h2 className="text-heading-3">Frozen configuration</h2>
+              <dl className="mt-4 space-y-3 text-sm [&_dd]:mt-0.5 [&_dd]:font-medium">
                 <div>
                   <dt className="text-muted-foreground">
                     Evaluation <InfoHelp label="Evaluation">{analysisHelp.evaluation}</InfoHelp>

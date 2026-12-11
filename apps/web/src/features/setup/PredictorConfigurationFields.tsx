@@ -57,8 +57,8 @@ export const PredictorConfigurationFields: React.FC<PredictorConfigurationFields
   };
 
   return (
-    <Card className="p-6">
-      <h2 className="text-lg font-semibold">
+    <Card className="p-6 sm:p-7">
+      <h2 className="text-heading-3">
         Predictors <InfoHelp label="Predictors">{analysisHelp.predictor}</InfoHelp>
       </h2>
       <p className="mt-2 text-sm text-muted-foreground">
@@ -79,7 +79,7 @@ export const PredictorConfigurationFields: React.FC<PredictorConfigurationFields
           const typeId = `predictor-type-${entry.dataset.id}`;
           return (
             <div className="rounded-lg border border-border p-4" key={entry.dataset.id}>
-              <label className="flex min-h-10 items-center gap-3">
+              <label className="flex min-h-11 items-center gap-3">
                 <Checkbox
                   checked={selected}
                   onCheckedChange={(checked) => togglePredictor(entry.dataset.id, checked === true)}

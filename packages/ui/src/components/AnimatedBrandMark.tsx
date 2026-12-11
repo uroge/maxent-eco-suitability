@@ -1,16 +1,20 @@
 import type React from 'react';
-import { brandContourPaths, brandPoint, brandViewBox } from './brand-geometry';
+import { brandGeometry, brandViewBox } from './brand-geometry';
 import { cn } from '../lib/cn';
 
 interface AnimatedBrandMarkProps extends React.ComponentPropsWithoutRef<'svg'> {
+  accentColor?: string;
   title?: string;
 }
 
 export const AnimatedBrandMark: React.FC<AnimatedBrandMarkProps> = ({
+  accentColor = 'var(--lichen)',
   className,
   title,
   ...props
 }) => {
+  const { point, strokeWidth, strokes } = brandGeometry.full;
+
   return (
     <svg
       aria-hidden={title ? undefined : true}
@@ -27,19 +31,29 @@ export const AnimatedBrandMark: React.FC<AnimatedBrandMarkProps> = ({
         stroke="currentColor"
         strokeLinecap="round"
         strokeLinejoin="round"
-        strokeWidth="2.5"
+        strokeWidth={strokeWidth}
       >
-        {brandContourPaths.map((path, index) => (
+        {strokes.map(({ d, opacity }, index) => (
           <path
             className={`brand-mark-animated__contour brand-mark-animated__contour--${index + 1}`}
-            d={path}
-            key={path}
+            d={d}
+            key={d}
             pathLength="1"
-            vectorEffect="non-scaling-stroke"
+            strokeOpacity={opacity}
           />
         ))}
       </g>
-      <circle {...brandPoint} className="brand-mark-animated__point" fill="currentColor" />
+      {[1, 2].map((ring) => (
+        <circle
+          {...point}
+          className={`brand-mark-animated__ring brand-mark-animated__ring--${ring}`}
+          fill="none"
+          key={ring}
+          stroke={accentColor}
+          strokeWidth={0.6}
+        />
+      ))}
+      <circle {...point} className="brand-mark-animated__point" fill={accentColor} />
     </svg>
   );
 };

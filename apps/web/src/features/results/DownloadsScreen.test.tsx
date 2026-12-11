@@ -78,7 +78,7 @@ describe('DownloadsScreen', () => {
     json.mockResolvedValueOnce(result).mockRejectedValueOnce(new Error('unavailable'));
     renderScreen();
 
-    const buttons = await screen.findAllByRole('button', { name: 'Download' });
+    const buttons = await screen.findAllByRole('button', { name: /^Download / });
     fireEvent.click(buttons[0]!);
 
     expect(await screen.findByText(/signed download link could not be created/i)).not.toBeNull();

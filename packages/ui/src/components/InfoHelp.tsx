@@ -20,7 +20,7 @@ export const InfoHelp: React.FC<InfoHelpProps> = ({ label, children }) => {
       <Tooltip open={open} onOpenChange={setOpen}>
         <TooltipTrigger asChild>
           <IconButton
-            className="relative size-5 shrink-0 align-middle after:absolute after:-inset-2.5 after:content-['']"
+            className="relative size-5 shrink-0 align-middle after:absolute after:-inset-3 after:content-['']"
             label={`About ${label}`}
             onPointerDown={() => {
               // Radix closes the tooltip on pointer down, before the click fires.

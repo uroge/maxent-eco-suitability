@@ -51,7 +51,7 @@ const state = initialState();
 const cors = {
   'Access-Control-Allow-Origin': `http://127.0.0.1:${process.env.E2E_WEB_PORT ?? 3000}`,
   'Access-Control-Allow-Headers': 'Authorization, Content-Type, Idempotency-Key',
-  'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
   'Access-Control-Expose-Headers': 'ETag, Content-Disposition',
 };
 
@@ -63,7 +63,7 @@ const sendJson = (response, value, status = 200) => {
 const analysis = () => ({
   id: analysisId,
   status: state.status,
-  displayName: state.configuration?.speciesName ?? null,
+  displayName: state.displayName ?? state.configuration?.speciesName ?? null,
   inputRevision: state.inputRevision,
   configurationRevision: state.configurationRevision,
   createdAt,
@@ -332,6 +332,12 @@ createServer(async (request, response) => {
     if (['queued', 'running'].includes(state.status)) {
       state.runReads += 1;
     }
+    sendJson(response, { analysis: analysis() });
+    return;
+  }
+  if (url.pathname === `/v1/analyses/${analysisId}` && request.method === 'PATCH') {
+    const body = await readJson(request);
+    state.displayName = body.displayName;
     sendJson(response, { analysis: analysis() });
     return;
   }

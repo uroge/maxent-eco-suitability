@@ -31,42 +31,47 @@ vi.mock('@clerk/nextjs', () => {
 vi.mock('../analysis/api', () => ({
   analysisKeys: { map: (id: string) => ['map', id], overview: (id: string) => ['overview', id] },
   useAnalysisApi: (() => {
+    const capabilities = {
+      capabilities: {
+        analysisId: 'an_0123456789abcdef0123456789abcdef',
+        basemaps: [
+          {
+            id: 'light',
+            label: 'Light',
+            styleUrl: 'https://maps.example/light.json',
+            darkStyleUrl: 'https://maps.example/dark.json',
+            attribution: 'Example Maps',
+          },
+          {
+            id: 'satellite',
+            label: 'Satellite',
+            styleUrl: 'https://maps.example/satellite.json',
+            darkStyleUrl: null,
+            attribution: 'Satellite Provider',
+          },
+        ],
+        layers: [
+          {
+            id: 'ml_11111111111111111111111111111111',
+            label: 'Elevation',
+            kind: 'predictor',
+            dataType: 'raster',
+            legend: [
+              { label: '100', value: 100, color: '#440154' },
+              { label: '500', value: 500, color: '#fde725' },
+            ],
+          },
+        ],
+        terrain: { available: false, layerId: null, unavailableReason: 'No DEM selected.' },
+        bounds: [-10, -10, 10, 10],
+      },
+    };
     const api = {
-      json: vi.fn().mockResolvedValue({
-        capabilities: {
-          analysisId: 'an_0123456789abcdef0123456789abcdef',
-          basemaps: [
-            {
-              id: 'light',
-              label: 'Light',
-              styleUrl: 'https://maps.example/light.json',
-              darkStyleUrl: 'https://maps.example/dark.json',
-              attribution: 'Example Maps',
-            },
-            {
-              id: 'satellite',
-              label: 'Satellite',
-              styleUrl: 'https://maps.example/satellite.json',
-              darkStyleUrl: null,
-              attribution: 'Satellite Provider',
-            },
-          ],
-          layers: [
-            {
-              id: 'ml_11111111111111111111111111111111',
-              label: 'Elevation',
-              kind: 'predictor',
-              dataType: 'raster',
-              legend: [
-                { label: '100', value: 100, color: '#440154' },
-                { label: '500', value: 500, color: '#fde725' },
-              ],
-            },
-          ],
-          terrain: { available: false, layerId: null, unavailableReason: 'No DEM selected.' },
-          bounds: [-10, -10, 10, 10],
-        },
-      }),
+      json: vi.fn(async (path: string) =>
+        path.endsWith('/results/overview')
+          ? { overview: { metrics: { threshold: { threshold: 0.4 } } } }
+          : capabilities
+      ),
     };
     return () => api;
   })(),

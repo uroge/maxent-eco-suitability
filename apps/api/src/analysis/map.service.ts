@@ -10,6 +10,9 @@ import type {
 import {
   geographicBoundsSchema,
   suitabilityWindowFormat,
+  defaultSuitabilityRamp,
+  suitabilityRampColor,
+  type SuitabilityRamp,
 } from '@ecosuitability/contracts';
 import { geodesicDistanceMetres } from '@ecosuitability/geo-utils';
 import type { ApiEnvironment } from '../env';
@@ -28,6 +31,9 @@ const transparentPng = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYGD4DwABBAEAHnOcQAAAAABJRU5ErkJggg==',
   'base64',
 );
+
+// Suitability tiles are rendered with this ramp; legends must use the same one.
+const suitabilityRamp: SuitabilityRamp = defaultSuitabilityRamp;
 
 @Injectable()
 export class MapService {
@@ -53,9 +59,21 @@ export class MapService {
                 kind: 'suitability' as const,
                 dataType: 'raster' as const,
                 legend: [
-                  { label: 'Low', value: 0, color: '#440154' },
-                  { label: 'Medium', value: 0.5, color: '#21918c' },
-                  { label: 'High', value: 1, color: '#fde725' },
+                  {
+                    label: 'Low',
+                    value: 0,
+                    color: suitabilityRampColor(suitabilityRamp, 0),
+                  },
+                  {
+                    label: 'Medium',
+                    value: 0.5,
+                    color: suitabilityRampColor(suitabilityRamp, 0.5),
+                  },
+                  {
+                    label: 'High',
+                    value: 1,
+                    color: suitabilityRampColor(suitabilityRamp, 1),
+                  },
                 ],
               },
             ];
@@ -68,8 +86,16 @@ export class MapService {
                 kind: 'threshold' as const,
                 dataType: 'raster' as const,
                 legend: [
-                  { label: 'Below threshold', value: 0, color: '#f5f5f5' },
-                  { label: 'Suitable', value: 1, color: '#21918c' },
+                  {
+                    label: 'Below threshold',
+                    value: 0,
+                    color: suitabilityRampColor(suitabilityRamp, 0),
+                  },
+                  {
+                    label: 'Suitable',
+                    value: 1,
+                    color: suitabilityRampColor(suitabilityRamp, 0.8),
+                  },
                 ],
               },
             ];
@@ -196,6 +222,7 @@ export class MapService {
     x: number,
     y: number,
     requestId: string | undefined,
+    ramp: SuitabilityRamp = suitabilityRamp,
   ): Promise<{ body: Uint8Array; contentType: string }> {
     this.validateTileCoordinates(z, x, y);
     const analysis = await this.analysis(principal, analysisId);
@@ -227,6 +254,9 @@ export class MapService {
       this.config.getOrThrow('TILE_SERVICE_URL'),
     );
     url.searchParams.set('key', storageKey);
+    if (style === 'suitability') {
+      url.searchParams.set('ramp', ramp);
+    }
     if (mapAsset) {
       url.searchParams.set('minimum', String(mapAsset.raster.minimum));
       url.searchParams.set('maximum', String(mapAsset.raster.maximum));
